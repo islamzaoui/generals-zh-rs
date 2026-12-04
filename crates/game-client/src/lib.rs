@@ -4,7 +4,7 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
-/// High-level menu screen states (note: legacy GameSpy `Online` screen is removed).
+/// High-level menu screen states (note: legacy `GameSpy` `Online` screen is removed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuScreen {
     /// Main menu (`MainMenu.wnd`).
