@@ -1,9 +1,11 @@
 //! Cross-platform wgpu surface, device, depth buffer, and scene pass.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
+
+use sage_w3d::W3dShader;
 
 use crate::{
     mesh::{GpuMaterialBatch, GpuMesh},
@@ -31,6 +33,10 @@ pub struct MeshDraw<'a> {
     pub texture: Option<&'a GpuTexture>,
     /// Optional four-layer texture set used by terrain splatting.
     pub texture_set: Option<&'a GpuTextureSet>,
+    /// Optional decoded W3D fixed-function shader state.
+    pub shader: Option<W3dShader>,
+    /// Optional W3D fixed-function shader state.
+    pub shader: Option<W3dShader>,
 }
 
 /// Owns a device, swapchain, depth target, and base 3D render pipeline.
@@ -48,7 +54,11 @@ pub struct WgpuRenderer {
     transform_layout: wgpu::BindGroupLayout,
     bone_layout: wgpu::BindGroupLayout,
     texture_layout: wgpu::BindGroupLayout,
+    material_layout: wgpu::BindGroupLayout,
+    pipeline_layout: wgpu::PipelineLayout,
+    shader_module: wgpu::ShaderModule,
     mesh_pipeline: wgpu::RenderPipeline,
+    material_pipelines: HashMap<W3dShader, wgpu::RenderPipeline>,
     white_texture: GpuTexture,
 }
 impl WgpuRenderer {
@@ -183,22 +193,31 @@ impl WgpuRenderer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
             ],
         });
+        let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sage-render-material-layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("sage-render-scene-shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/scene.wgsl").into()),
         });
-        const ATTRIBUTES: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x2,
-            3 => Float32x4, 4 => Float32x4, 5 => Uint32
-        ];
         let vertex_layout = wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<crate::RenderVertex>() as u64,
             step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &ATTRIBUTES,
+            attributes: &VERTEX_ATTRIBUTES,
         };
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sage-render-pipeline-layout"),
-            bind_group_layouts: &[&camera_layout, &transform_layout, &bone_layout, &texture_layout],
+            bind_group_layouts: &[&camera_layout, &transform_layout, &bone_layout, &texture_layout, &material_layout],
             push_constant_ranges: &[],
         });
         let mesh_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -245,7 +264,8 @@ impl WgpuRenderer {
         Ok(Self {
             window, surface, adapter, device, queue, config, camera_buffer, camera_bind_group,
             _depth_texture: depth_texture, depth_view, transform_layout, bone_layout,
-            texture_layout, mesh_pipeline, white_texture,
+            texture_layout, material_layout, pipeline_layout, shader_module: shader,
+            mesh_pipeline, material_pipelines: HashMap::new(), white_texture,
         })
     }
 
@@ -268,6 +288,40 @@ impl WgpuRenderer {
     /// # Errors
     /// Returns an error for unrecoverable surface acquisition or presentation failures.
     pub fn render(&mut self, clear: [f64; 4], draws: &[MeshDraw<'_>]) -> Result<(), RenderError> {
+        for draw in draws {
+            if let Some(shader) = draw.shader {
+                if !self.material_pipelines.contains_key(&shader) {
+                    let pipeline = create_material_pipeline(
+                        &self.device, &self.pipeline_layout, &self.shader_module,
+                        self.config.format, shader,
+                    )?;
+                    self.material_pipelines.insert(shader, pipeline);
+                }
+            }
+        }
+        let material_bindings: Vec<MaterialBinding> = draws.iter().map(|draw| {
+            let flags = draw.shader.map_or([1_u32, 1, 0, 0], |shader| [
+                u32::from(shader.primary_gradient),
+                u32::from(shader.texturing),
+                u32::from(shader.alpha_test),
+                u32::from(shader.secondary_gradient),
+            ]);
+            let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("sage-render-material-uniform"),
+                contents: bytemuck::cast_slice(&flags),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+            let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("sage-render-material-bind-group"),
+                layout: &self.material_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            });
+            MaterialBinding { _buffer: buffer, bind_group }
+        }).collect();
+
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
@@ -306,8 +360,10 @@ impl WgpuRenderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            pass.set_pipeline(&self.mesh_pipeline);
-            for draw in draws {
+            for (draw, material) in draws.iter().zip(&material_bindings) {
+                let pipeline = draw.shader.and_then(|shader| self.material_pipelines.get(&shader))
+                    .unwrap_or(&self.mesh_pipeline);
+                pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &self.camera_bind_group, &[]);
                 pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
                 pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
@@ -315,6 +371,7 @@ impl WgpuRenderer {
                     .or_else(|| draw.texture.map(GpuTexture::bind_group))
                     .unwrap_or_else(|| self.white_texture.bind_group());
                 pass.set_bind_group(3, texture_group, &[]);
+                pass.set_bind_group(4, &material.bind_group, &[]);
                 pass.set_vertex_buffer(0, draw.mesh.vertex_buffer().slice(..));
                 pass.set_index_buffer(draw.mesh.index_buffer().slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
@@ -397,6 +454,123 @@ impl WgpuRenderer {
     /// Returns the skin palette layout for custom uploaders.
     #[must_use]
     pub fn bone_layout(&self) -> &wgpu::BindGroupLayout { &self.bone_layout }
+}
+
+
+struct MaterialBinding {
+    _buffer: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+}
+
+const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
+    0 => Float32x3, 1 => Float32x3, 2 => Float32x2,
+    3 => Float32x4, 4 => Float32x3, 5 => Float32x4, 6 => Uint32
+];
+
+fn depth_compare(value: u8) -> Option<wgpu::CompareFunction> {
+    Some(match value {
+        0 => wgpu::CompareFunction::Never,
+        1 => wgpu::CompareFunction::Less,
+        2 => wgpu::CompareFunction::Equal,
+        3 => wgpu::CompareFunction::LessEqual,
+        4 => wgpu::CompareFunction::Greater,
+        5 => wgpu::CompareFunction::NotEqual,
+        6 => wgpu::CompareFunction::GreaterEqual,
+        7 => wgpu::CompareFunction::Always,
+        _ => return None,
+    })
+}
+
+fn source_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
+    Some(match value {
+        0 => wgpu::BlendFactor::Zero,
+        1 => wgpu::BlendFactor::One,
+        2 => wgpu::BlendFactor::SrcAlpha,
+        3 => wgpu::BlendFactor::OneMinusSrcAlpha,
+        _ => return None,
+    })
+}
+
+fn destination_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
+    Some(match value {
+        0 => wgpu::BlendFactor::Zero,
+        1 => wgpu::BlendFactor::One,
+        2 | 6 => wgpu::BlendFactor::Src,
+        3 => wgpu::BlendFactor::OneMinusSrc,
+        4 => wgpu::BlendFactor::SrcAlpha,
+        5 => wgpu::BlendFactor::OneMinusSrcAlpha,
+        _ => return None,
+    })
+}
+
+fn create_material_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+    state: W3dShader,
+) -> Result<wgpu::RenderPipeline, RenderError> {
+    let depth = depth_compare(state.depth_compare)
+        .ok_or(RenderError::InvalidShaderState("unknown depth comparison value"))?;
+    if state.depth_mask > 1 || state.alpha_test > 1
+        || state.texturing > 1 || state.primary_gradient > 5 || state.secondary_gradient > 1
+    {
+        return Err(RenderError::InvalidShaderState("unknown W3D shader flag value"));
+    }
+    let source = source_blend_factor(state.source_blend)
+        .ok_or(RenderError::InvalidShaderState("unknown source blend value"))?;
+    let destination = destination_blend_factor(state.destination_blend)
+        .ok_or(RenderError::InvalidShaderState("unknown destination blend value"))?;
+    let blend = if source == wgpu::BlendFactor::One && destination == wgpu::BlendFactor::Zero {
+        None
+    } else {
+        let component = wgpu::BlendComponent {
+            src_factor: source,
+            dst_factor: destination,
+            operation: wgpu::BlendOperation::Add,
+        };
+        Some(wgpu::BlendState { color: component, alpha: component })
+    };
+    let vertex_layout = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<crate::RenderVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &VERTEX_ATTRIBUTES,
+    };
+    Ok(device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("sage-render-w3d-material-pipeline"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[vertex_layout],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: state.depth_mask != 0,
+            depth_compare: depth,
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview: None,
+        cache: None,
+    }))
 }
 
 fn create_depth_target(

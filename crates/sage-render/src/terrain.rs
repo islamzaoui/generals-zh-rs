@@ -85,6 +85,7 @@ impl TerrainMesh {
                     normal,
                     uv: [x as f32, z as f32],
                     color: [1.0; 4],
+                    specular: [0.0; 3],
                     splat_weights: weights,
                     bone_index: 0,
                 });

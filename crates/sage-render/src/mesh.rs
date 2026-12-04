@@ -25,6 +25,8 @@ pub struct RenderVertex {
     pub uv: [f32; 2],
     /// Vertex color and alpha.
     pub color: [f32; 4],
+    /// Per-vertex specular color for secondary-gradient shading.
+    pub specular: [f32; 3],
     /// Four normalized terrain splat weights; zero for ordinary meshes.
     pub splat_weights: [f32; 4],
     /// Single W3D bone index; defaults to identity bone zero.
@@ -36,7 +38,8 @@ impl RenderVertex {
     #[must_use]
     pub const fn new(position: [f32; 3], normal: [f32; 3], uv: [f32; 2]) -> Self {
         Self {
-            position, normal, uv, color: [1.0; 4], splat_weights: [0.0; 4], bone_index: 0,
+            position, normal, uv, color: [1.0; 4], specular: [0.0; 3],
+            splat_weights: [0.0; 4], bone_index: 0,
         }
     }
 }
@@ -52,6 +55,10 @@ pub struct GpuMaterialBatch {
     pub texture_id: Option<u32>,
     /// FX shader identifier, when the pass supplies one.
     pub fx_shader_id: Option<u32>,
+    /// Decoded fixed-function shader state.
+    pub shader: Option<sage_w3d::W3dShader>,
+    /// Referenced texture filename, when the texture table contains the ID.
+    pub texture_name: Option<String>,
     /// Uploaded geometry for this material group.
     pub mesh: GpuMesh,
 }
@@ -112,6 +119,20 @@ impl GpuMesh {
                     normal,
                     uv,
                     color,
+                    specular: pass.specular_colors.get(source_index).map_or_else(
+                        || source.vertex_materials.get(vertex_material_id)
+                            .and_then(|material| material.info)
+                            .map_or([0.0; 3], |material| [
+                                f32::from(material.specular[0]) / 255.0,
+                                f32::from(material.specular[1]) / 255.0,
+                                f32::from(material.specular[2]) / 255.0,
+                            ]),
+                        |specular| [
+                            f32::from(specular[0]) / 255.0,
+                            f32::from(specular[1]) / 255.0,
+                            f32::from(specular[2]) / 255.0,
+                        ],
+                    ),
                     splat_weights: [0.0; 4],
                     bone_index: bone,
                 });
@@ -213,6 +234,7 @@ impl GpuMesh {
                     normal,
                     uv,
                     color,
+                    specular: [0.0; 3],
                     splat_weights: [0.0; 4],
                     bone_index: bone,
                 });
@@ -225,8 +247,11 @@ impl GpuMesh {
             let mesh = Self::from_vertices(
                 device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
             )?;
+            let shader = shader_id.and_then(|id| source.shaders.get(id as usize).copied());
+            let texture_name = texture_id.and_then(|id| source.textures.get(id as usize))
+                .map(|texture| texture.name.clone());
             batches.push(GpuMaterialBatch {
-                pass_index, shader_id, texture_id, fx_shader_id, mesh,
+                pass_index, shader_id, texture_id, fx_shader_id, shader, texture_name, mesh,
             });
         }
         Ok(batches)

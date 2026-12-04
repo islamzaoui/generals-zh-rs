@@ -152,7 +152,7 @@ pub struct W3dMaterialInfo {
 }
 
 /// One 16-byte fixed-function W3D shader record.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct W3dShader {
     /// Depth comparison enum value.
     pub depth_compare: u8,

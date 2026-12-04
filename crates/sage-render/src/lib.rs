@@ -32,6 +32,9 @@ pub enum RenderError {
     /// CPU image decoding or GPU texture upload failed.
     #[error("texture error: {0}")]
     Texture(String),
+    /// A W3D shader contains a blend/depth/gradient enum value not supported by the adapter mapping.
+    #[error("unsupported W3D shader state: {0}")]
+    InvalidShaderState(&'static str),
     /// Mesh geometry cannot be represented by the active renderer.
     #[error("invalid render mesh: {0}")]
     InvalidMesh(String),
