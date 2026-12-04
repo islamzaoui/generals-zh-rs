@@ -1,3 +1,8 @@
+//! Shared render-pipeline construction and W3D material blend-state mapping.
+
+use crate::RenderError;
+use sage_w3d::W3dShader;
+
 /// Creates the single-sample depth target used by the 3D scene passes.
 pub(crate) fn create_depth_target(
     device: &wgpu::Device,
@@ -21,11 +26,6 @@ pub(crate) fn create_depth_target(
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     (texture, view)
 }
-
-//! Shared render-pipeline construction and W3D material blend-state mapping.
-
-use crate::RenderError;
-use sage_w3d::W3dShader;
 
 pub(crate) struct MaterialBinding {
     pub(crate) _buffer: wgpu::Buffer,
@@ -89,14 +89,13 @@ impl MaterialUniform {
 
 pub(crate) fn depth_compare(value: u8) -> Option<wgpu::CompareFunction> {
     Some(match value {
-        0 => wgpu::CompareFunction::Never,
-        1 => wgpu::CompareFunction::Less,
-        2 => wgpu::CompareFunction::Equal,
-        3 => wgpu::CompareFunction::LessEqual,
-        4 => wgpu::CompareFunction::Greater,
-        5 => wgpu::CompareFunction::NotEqual,
-        6 => wgpu::CompareFunction::GreaterEqual,
-        7 => wgpu::CompareFunction::Always,
+        0 => wgpu::CompareFunction::Less,
+        1 => wgpu::CompareFunction::Equal,
+        2 => wgpu::CompareFunction::LessEqual,
+        3 => wgpu::CompareFunction::Greater,
+        4 => wgpu::CompareFunction::NotEqual,
+        5 => wgpu::CompareFunction::GreaterEqual,
+        6 => wgpu::CompareFunction::Always,
         _ => return None,
     })
 }
@@ -230,5 +229,22 @@ mod shader_validation_tests {
         );
         validator.validate(&module)
             .unwrap_or_else(|error| panic!("W3D scene shader failed validation: {error}"));
+    }
+}
+
+#[cfg(test)]
+mod w3d_enum_tests {
+    use super::depth_compare;
+
+    #[test]
+    fn depth_comparison_values_match_the_pinned_w3d_enumeration() {
+        assert_eq!(depth_compare(0), Some(wgpu::CompareFunction::Less));
+        assert_eq!(depth_compare(1), Some(wgpu::CompareFunction::Equal));
+        assert_eq!(depth_compare(2), Some(wgpu::CompareFunction::LessEqual));
+        assert_eq!(depth_compare(3), Some(wgpu::CompareFunction::Greater));
+        assert_eq!(depth_compare(4), Some(wgpu::CompareFunction::NotEqual));
+        assert_eq!(depth_compare(5), Some(wgpu::CompareFunction::GreaterEqual));
+        assert_eq!(depth_compare(6), Some(wgpu::CompareFunction::Always));
+        assert_eq!(depth_compare(7), None);
     }
 }
