@@ -32,12 +32,13 @@ pub(crate) struct MaterialBinding {
     pub(crate) bind_group: wgpu::BindGroup,
 }
 
-pub(crate) const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 15] = wgpu::vertex_attr_array![
+pub(crate) const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 18] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2,
     3 => Float32x2, 4 => Float32x2, 5 => Float32x2,
     6 => Float32x4, 7 => Float32x3, 8 => Float32x3,
     9 => Float32x3, 10 => Float32x4, 11 => Uint32,
-    12 => Uint32x4, 13 => Float32x4, 14 => Float32x4
+    12 => Uint32x4, 13 => Float32x4, 14 => Float32x4,
+    15 => Float32x4, 16 => Float32x4, 17 => Uint32
 ];
 
 /// Specialized GPU pass types used by the scene submission path.
@@ -139,7 +140,6 @@ pub(crate) fn create_material_pipeline_for_pass(
         .ok_or(RenderError::InvalidShaderState("unknown depth comparison value"))?;
     if state.depth_mask > 1 || state.alpha_test > 1
         || state.texturing > 1 || state.primary_gradient > 5 || state.secondary_gradient > 1
-        || state.detail_color_function > 12 || state.detail_alpha_function > 3
         || state.post_detail_color_function > 12 || state.post_detail_alpha_function > 3
     {
         return Err(RenderError::InvalidShaderState("unknown W3D shader flag or detail operation"));

@@ -92,6 +92,9 @@ impl TerrainMesh {
                     mapper_codes: [0; 4],
                     mapper_params0: [1.0, 1.0, 0.0, 0.0],
                     mapper_params1: [1.0, 1.0, 0.0, 0.0],
+                    mapper_extra_params0: [1.0, 1.0, 0.0, 0.0],
+                    mapper_extra_params1: [1.0, 1.0, 0.0, 0.0],
+                    material_flags: 0,
                 });
             }
         }

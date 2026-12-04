@@ -6,6 +6,13 @@ use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use sage_w3d::W3dShader;
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CameraUniform {
+    view_projection: [[f32; 4]; 4],
+    view_position: [f32; 4],
+}
+
 use crate::pipeline::{
     create_depth_target, create_material_pipeline_for_pass, MaterialBinding, MaterialUniform,
     RenderPassKind, VERTEX_ATTRIBUTES,
@@ -160,10 +167,13 @@ impl WgpuRenderer {
                 count: None,
             }],
         });
-        let camera_matrix = glam::Mat4::IDENTITY.to_cols_array_2d();
+        let camera_uniform = CameraUniform {
+            view_projection: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            view_position: [0.0, 0.0, 0.0, 1.0],
+        };
         let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-camera-buffer"),
-            contents: bytemuck::bytes_of(&camera_matrix),
+            contents: bytemuck::bytes_of(&camera_uniform),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -177,10 +187,13 @@ impl WgpuRenderer {
         // Sprite geometry is already transformed into clip space by its
         // pixel-space orthographic model matrix; it must not inherit the
         // world camera view/projection.
-        let sprite_camera_matrix = glam::Mat4::IDENTITY.to_cols_array_2d();
+        let sprite_camera_uniform = CameraUniform {
+            view_projection: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            view_position: [0.0, 0.0, 0.0, 1.0],
+        };
         let sprite_camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-sprite-camera-buffer"),
-            contents: bytemuck::bytes_of(&sprite_camera_matrix),
+            contents: bytemuck::bytes_of(&sprite_camera_uniform),
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let sprite_camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -604,6 +617,22 @@ impl WgpuRenderer {
     pub fn set_view_projection(&self, matrix: glam::Mat4) {
         let data = matrix.to_cols_array_2d();
         self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&data));
+    }
+
+    /// Updates view-projection and eye position for environment and reflection mappers.
+    ///
+    /// # Errors
+    /// Returns an error when the supplied camera position is non-finite.
+    pub fn set_camera(&self, view_projection: glam::Mat4, position: glam::Vec3) -> Result<(), RenderError> {
+        if !position.is_finite() {
+            return Err(RenderError::InvalidBatch("camera position must be finite".into()));
+        }
+        let uniform = CameraUniform {
+            view_projection: view_projection.to_cols_array_2d(),
+            view_position: [position.x, position.y, position.z, 1.0],
+        };
+        self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
+        Ok(())
     }
 
     /// Returns the window whose surface is presented.

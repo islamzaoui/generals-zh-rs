@@ -47,17 +47,24 @@ pub struct RenderVertex {
     pub mapper_params0: [f32; 4],
     /// Mapper parameters for texture stage one.
     pub mapper_params1: [f32; 4],
+    /// Extended mapper parameters for texture stage zero.
+    pub mapper_extra_params0: [f32; 4],
+    /// Extended mapper parameters for texture stage one.
+    pub mapper_extra_params1: [f32; 4],
+    /// W3D vertex-material attribute bits affecting lighting and color.
+    pub material_flags: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct MapperConfig {
     code: u32,
     params: [f32; 4],
+    extra: [f32; 4],
 }
 
 impl Default for MapperConfig {
     fn default() -> Self {
-        Self { code: 0, params: [1.0, 1.0, 0.0, 0.0] }
+        Self { code: 0, params: [1.0, 1.0, 0.0, 0.0], extra: [1.0, 1.0, 0.0, 0.0] }
     }
 }
 
@@ -66,8 +73,11 @@ fn parse_mapper_arguments(arguments: Option<&str>) -> std::collections::BTreeMap
     let Some(arguments) = arguments else { return parsed; };
     for token in arguments.split(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';') {
         let Some((key, value)) = token.split_once('=') else { continue; };
-        let Ok(value) = value.trim().trim_end_matches(';').parse::<f32>() else { continue; };
-        if value.is_finite() {
+        let value = value.trim().trim_end_matches(';');
+        let parsed_value = value.parse::<f32>().ok().filter(|value| value.is_finite())
+            .or_else(|| value.eq_ignore_ascii_case("true").then_some(1.0))
+            .or_else(|| value.eq_ignore_ascii_case("false").then_some(0.0));
+        if let Some(value) = parsed_value {
             parsed.insert(key.trim().to_ascii_lowercase(), value);
         }
     }
@@ -92,55 +102,84 @@ fn mapper_config(
     }
     let args = parse_mapper_arguments(arguments);
     let value = |name: &str, default: f32| args.get(&name.to_ascii_lowercase()).copied().unwrap_or(default);
-    // Parameters are packed into four floats per stage. They map directly to the
-    // pinned mapper documentation: scales/speeds, grid timing, or rotation data.
-    let params = match code {
-        3 | 6 => [value("UScale", 1.0), value("VScale", 1.0), 0.0, 0.0],
-        4 => [
-            value("UScale", 1.0), value("VScale", 1.0),
-            value("UPerSec", 0.0), value("VPerSec", 0.0),
-        ],
-        7 | 14 | 15 | 19 | 20 => [
-            value("FPS", 1.0),
-            2.0_f32.powf(value("Log2Width", 1.0).clamp(0.0, 10.0)),
-            value("Last", 3.0).max(0.0),
-            value("Offset", 0.0),
-        ],
-        8 => [
-            value("Speed", 0.1),
-            value("UCenter", 0.0),
-            value("VCenter", 0.0),
-            value("UScale", 1.0),
-        ],
-        9 => [
-            value("UAmp", 1.0),
-            value("UFreq", 1.0),
-            value("VAmp", 1.0),
-            value("VFreq", 1.0),
-        ],
-        10 => [
-            value("UStep", 0.0), value("VStep", 0.0),
-            value("SPS", 0.0), 0.0,
-        ],
-        11 => [
-            value("UPerSec", 0.0), value("VPerSec", 0.0),
-            value("Period", 1.0).max(0.001), 0.0,
-        ],
-        16 => [
-            value("FPS", 0.0), value("UPerSec", 0.0),
-            value("VPerSec", 0.0), 0.0,
-        ],
-        17 => [
-            value("VPerSec", 0.0), value("VStart", 0.0),
-            value("UseReflect", 0.0), 0.0,
-        ],
-        18 => [
-            value("BumpRotation", 0.0), value("BumpScale", 1.0),
-            value("UPerSec", 0.0), value("VPerSec", 0.0),
-        ],
-        _ => [1.0, 1.0, 0.0, 0.0],
-    };
-    Ok(MapperConfig { code, params })
+    // Mapper parameters mirror WW3D2/mapper.cpp and MAPPERS.TXT.
+    // The second vec4 carries arguments that do not fit in the first four slots.
+    let scale = [value("UScale", 1.0), value("VScale", 1.0)];
+    let mut params = [scale[0], scale[1], 0.0, 0.0];
+    let mut extra = [1.0, 1.0, 0.0, 0.0];
+    match code {
+        0 | 1 | 2 | 5 | 12 | 13 | 14 | 15 | 19 | 20 => {}
+        3 => {}
+        4 => {
+            params = [scale[0], scale[1], value("UPerSec", 0.0), value("VPerSec", 0.0)];
+        }
+        6 => {}
+        7 | 14 | 15 | 19 | 20 => {
+            let log2_width = value("Log2Width", 1.0).clamp(0.0, 10.0);
+            let width = 2.0_f32.powf(log2_width);
+            params = [
+                value("FPS", 1.0), width,
+                value("Last", width * width).max(1.0),
+                value("Offset", 0.0),
+            ];
+        }
+        8 => {
+            params = [
+                value("Speed", 0.1),
+                value("UCenter", 0.0),
+                value("VCenter", 0.0),
+                scale[0],
+            ];
+            extra[0] = scale[1];
+        }
+        9 => {
+            params = [
+                value("UAmp", 1.0), value("UFreq", 1.0),
+                value("UPhase", 0.0), value("VAmp", 1.0),
+            ];
+            extra[0] = value("VFreq", 1.0);
+            extra[1] = value("VPhase", 0.0);
+            extra[2] = scale[0];
+            extra[3] = scale[1];
+        }
+        10 => {
+            params = [value("UStep", 0.0), value("VStep", 0.0), value("SPS", 0.0), 0.0];
+            extra[0] = scale[0];
+            extra[1] = scale[1];
+        }
+        11 => {
+            params = [
+                value("UPerSec", 0.0), value("VPerSec", 0.0),
+                value("Period", 0.0).abs(), 0.0,
+            ];
+            extra[0] = scale[0];
+            extra[1] = scale[1];
+        }
+        16 => {
+            params = [value("FPS", 0.0), value("UPerSec", 0.0), value("VPerSec", 0.0), 0.0];
+        }
+        17 => {
+            params = [
+                value("VPerSec", 0.0), value("VStart", 0.0),
+                value("UseReflect", 0.0), 0.0,
+            ];
+        }
+        18 => {
+            params = [
+                value("BumpRotation", 0.0), value("BumpScale", 1.0),
+                value("UPerSec", 0.0), value("VPerSec", 0.0),
+            ];
+            extra[0] = scale[0];
+            extra[1] = scale[1];
+        }
+        _ => {}
+    }
+    if !params.iter().chain(extra.iter()).all(|value| value.is_finite()) {
+        return Err(RenderError::InvalidMesh(format!(
+            "W3D texture stage {stage} has non-finite mapper parameters"
+        )));
+    }
+    Ok(MapperConfig { code, params, extra })
 }
 
 impl RenderVertex {
@@ -153,6 +192,9 @@ impl RenderVertex {
             specular: [0.0; 3], splat_weights: [0.0; 4], bone_index: 0,
             mapper_codes: [0; 4], mapper_params0: [1.0, 1.0, 0.0, 0.0],
             mapper_params1: [1.0, 1.0, 0.0, 0.0],
+            mapper_extra_params0: [1.0, 1.0, 0.0, 0.0],
+            mapper_extra_params1: [1.0, 1.0, 0.0, 0.0],
+            material_flags: 0,
         }
     }
 }
@@ -244,6 +286,9 @@ impl GpuMesh {
                     mapper_codes: [0; 4],
                     mapper_params0: [1.0, 1.0, 0.0, 0.0],
                     mapper_params1: [1.0, 1.0, 0.0, 0.0],
+                    mapper_extra_params0: [1.0, 1.0, 0.0, 0.0],
+                    mapper_extra_params1: [1.0, 1.0, 0.0, 0.0],
+                    material_flags: 0,
                 });
                 indices.push((vertices.len() - 1) as u32);
             }
@@ -356,6 +401,8 @@ impl GpuMesh {
                     splat_weights: [0.0; 4], bone_index: bone,
                     mapper_codes: [mapper0.code, mapper1.code, 0, 0],
                     mapper_params0: mapper0.params, mapper_params1: mapper1.params,
+                    mapper_extra_params0: mapper0.extra, mapper_extra_params1: mapper1.extra,
+                    material_flags: material.map_or(0, |info| info.attributes),
                 });
                 indices.push((vertices.len() - 1) as u32);
             }
