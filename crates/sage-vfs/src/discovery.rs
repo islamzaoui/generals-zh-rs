@@ -87,10 +87,10 @@ impl AssetDiscoveryOptions {
 
 #[derive(Debug, Default)]
 struct ConfigPaths {
-    generals_dir: Option<PathBuf>,
-    zero_hour_dir: Option<PathBuf>,
-    mods_dir: Option<PathBuf>,
-    user_maps_dir: Option<PathBuf>,
+    generals: Option<PathBuf>,
+    zero_hour: Option<PathBuf>,
+    mods: Option<PathBuf>,
+    user_maps: Option<PathBuf>,
 }
 
 /// Discovers game paths, validates required archives, and returns mount roots.
@@ -118,8 +118,8 @@ pub fn discover_asset_locations(
         _ => ConfigPaths::default(),
     };
 
-    let mut generals_dir = options.generals_dir.or(config.generals_dir);
-    let mut zero_hour_dir = options.zero_hour_dir.or(config.zero_hour_dir);
+    let mut generals_dir = options.generals_dir.or(config.generals);
+    let mut zero_hour_dir = options.zero_hour_dir.or(config.zero_hour);
 
     if generals_dir.is_none() || zero_hour_dir.is_none() {
         let (registry_generals, registry_zero_hour) = registry_install_paths();
@@ -160,11 +160,11 @@ pub fn discover_asset_locations(
     let current_dir = env::current_dir()?;
     let mods_dir = options
         .mods_dir
-        .or(config.mods_dir)
+        .or(config.mods)
         .unwrap_or_else(|| current_dir.join("mods"));
     let user_maps_dir = options
         .user_maps_dir
-        .or(config.user_maps_dir)
+        .or(config.user_maps)
         .or_else(|| default_user_maps_dir().filter(|path| path.is_dir()));
 
     let locations = AssetLocations {
@@ -194,10 +194,10 @@ fn read_config(path: &Path) -> Result<ConfigPaths, VfsError> {
             .map(PathBuf::from)
     };
     Ok(ConfigPaths {
-        generals_dir: get_path("generals_dir"),
-        zero_hour_dir: get_path("zero_hour_dir").or_else(|| get_path("zh_dir")),
-        mods_dir: get_path("mods_dir"),
-        user_maps_dir: get_path("user_maps_dir"),
+        generals: get_path("generals_dir"),
+        zero_hour: get_path("zero_hour_dir").or_else(|| get_path("zh_dir")),
+        mods: get_path("mods_dir"),
+        user_maps: get_path("user_maps_dir"),
     })
 }
 
@@ -451,12 +451,11 @@ fn vdf_tokens(contents: &str) -> Vec<String> {
                         '"' => break,
                         '\\' => match chars.next() {
                             Some('"') => token.push('"'),
-                            Some('\\') => token.push('\\'),
+                            Some('\\') | None => token.push('\\'),
                             Some(other) => {
                                 token.push('\\');
                                 token.push(other);
                             }
-                            None => token.push('\\'),
                         },
                         other => token.push(other),
                     }
@@ -598,14 +597,14 @@ mod tests {
         fs::write(&path, source).unwrap();
         let parsed = read_config(&path).unwrap();
         assert_eq!(
-            parsed.generals_dir,
+            parsed.generals,
             Some(PathBuf::from("C:/Games/Generals"))
         );
         assert_eq!(
-            parsed.zero_hour_dir,
+            parsed.zero_hour,
             Some(PathBuf::from("D:/Games/Zero Hour"))
         );
-        assert_eq!(parsed.mods_dir, Some(PathBuf::from("./mods")));
+        assert_eq!(parsed.mods, Some(PathBuf::from("./mods")));
         fs::remove_file(path).unwrap();
     }
 
