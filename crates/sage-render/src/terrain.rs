@@ -89,6 +89,9 @@ impl TerrainMesh {
                     specular: [0.0; 3],
                     splat_weights: weights,
                     bone_index: 0,
+                    mapper_codes: [0; 4],
+                    mapper_params0: [1.0, 1.0, 0.0, 0.0],
+                    mapper_params1: [1.0, 1.0, 0.0, 0.0],
                 });
             }
         }

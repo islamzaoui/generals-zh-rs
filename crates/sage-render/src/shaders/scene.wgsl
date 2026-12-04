@@ -78,7 +78,7 @@ fn map_uv(
     params: vec4<f32>,
 ) -> vec2<f32> {
     switch mapper {
-        case 1u, 2u, 12u, 13u, 14u, 15u, 19u, 20u: {
+        case 1u, 2u, 12u, 13u: {
             return normalize(normal).xy * 0.5 + vec2<f32>(0.5);
         }
         case 3u: {

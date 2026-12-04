@@ -239,9 +239,9 @@ impl GpuMesh {
                     specular: [0.0; 3],
                     splat_weights: [0.0; 4],
                     bone_index: bone,
-                    mapper_codes: [mapper0.code, mapper1.code, 0, 0],
-                    mapper_params0: mapper0.params,
-                    mapper_params1: mapper1.params,
+                    mapper_codes: [0; 4],
+                    mapper_params0: [1.0, 1.0, 0.0, 0.0],
+                    mapper_params1: [1.0, 1.0, 0.0, 0.0],
                 });
                 indices.push((vertices.len() - 1) as u32);
             }
