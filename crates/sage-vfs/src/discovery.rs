@@ -285,6 +285,9 @@ fn scan_directories(root: &Path, max_depth: usize) -> Vec<PathBuf> {
             if matches!(name.as_str(), "steamapps" | "workshop" | "compatdata" | ".git" | "redist") {
                 continue;
             }
+            if depth == 0 && !name.contains("generals") && !name.contains("command") && !name.contains("cnc") {
+                continue;
+            }
             pending.push((child, depth + 1));
         }
     }
@@ -335,6 +338,11 @@ fn steam_common_roots() -> Vec<PathBuf> {
                 steam_roots.push(base.join("Steam"));
                 steam_roots.push(base.join("Programs").join("Steam"));
             }
+        }
+        if let Some(steam_path) =
+            query_windows_registry_value(r"Software\Valve\Steam", "SteamPath")
+        {
+            steam_roots.push(steam_path);
         }
     }
     #[cfg(target_os = "linux")]
@@ -454,17 +462,21 @@ fn registry_install_paths() -> (Option<PathBuf>, Option<PathBuf>) {
     let zero_hour_key =
         r"SOFTWARE\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour";
     (
-        query_windows_registry_install_path(generals_key),
-        query_windows_registry_install_path(zero_hour_key),
+        query_windows_registry_value(generals_key, "InstallPath"),
+        query_windows_registry_value(zero_hour_key, "InstallPath"),
     )
 }
 
 #[cfg(windows)]
-fn query_windows_registry_install_path(subkey: &str) -> Option<PathBuf> {
+fn query_windows_registry_value(subkey: &str, value_name: &str) -> Option<PathBuf> {
     for hive in ["HKCU", "HKLM"] {
         for view in ["32", "64"] {
             let output = Command::new("reg.exe")
-                .args(["query", &format!("{hive}\\{subkey}"), "/v", "InstallPath", &format!("/reg:{view}")])
+                .arg("query")
+                .arg(format!("{hive}\\{subkey}"))
+                .arg("/v")
+                .arg(value_name)
+                .arg(format!("/reg:{view}"))
                 .output()
                 .ok()?;
             if !output.status.success() {
