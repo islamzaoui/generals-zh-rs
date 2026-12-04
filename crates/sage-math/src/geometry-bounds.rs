@@ -375,25 +375,10 @@ impl Sphere {
     /// Transforms the center and conservatively scales radius by the largest basis length.
     #[must_use]
     pub fn transformed(self, transform: Matrix3D) -> Self {
-        let linear = transform.linear();
-        let sx = Vec3::new(
-            linear.get(0, 0).unwrap(),
-            linear.get(1, 0).unwrap(),
-            linear.get(2, 0).unwrap(),
-        )
-        .length();
-        let sy = Vec3::new(
-            linear.get(0, 1).unwrap(),
-            linear.get(1, 1).unwrap(),
-            linear.get(2, 1).unwrap(),
-        )
-        .length();
-        let sz = Vec3::new(
-            linear.get(0, 2).unwrap(),
-            linear.get(1, 2).unwrap(),
-            linear.get(2, 2).unwrap(),
-        )
-        .length();
+        let [basis_x, basis_y, basis_z] = transform.linear().columns();
+        let sx = basis_x.length();
+        let sy = basis_y.length();
+        let sz = basis_z.length();
         Self {
             center: transform.transform_point(self.center),
             radius: self.radius * sx.max(sy).max(sz),
