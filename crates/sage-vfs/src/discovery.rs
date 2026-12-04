@@ -67,6 +67,9 @@ impl AssetDiscoveryOptions {
                 let value = arguments.next().ok_or_else(|| {
                     VfsError::InvalidArgument(flag.to_string())
                 })?;
+                if value.to_string_lossy().starts_with("--") {
+                    return Err(VfsError::InvalidArgument(flag.to_string()));
+                }
                 *destination = Some(PathBuf::from(value));
             }
         }
@@ -202,11 +205,13 @@ fn default_config_path() -> Option<PathBuf> {
 }
 
 fn default_user_maps_dir() -> Option<PathBuf> {
-    UserDirs::new().and_then(|directories| {
-        directories
-            .document_dir()
-            .map(|documents| documents.join("Command and Conquer Generals Zero Hour Data").join("Maps"))
-    })
+    let documents = UserDirs::new()
+        .and_then(|directories| directories.document_dir().map(Path::to_path_buf))
+        .or_else(|| {
+            directories::BaseDirs::new()
+                .map(|directories| directories.home_dir().join("Documents"))
+        })?;
+    Some(documents.join("Command and Conquer Generals Zero Hour Data").join("Maps"))
 }
 
 fn nested_generals_install(zero_hour_dir: &Path) -> Option<PathBuf> {
