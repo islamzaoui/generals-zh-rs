@@ -1,0 +1,92 @@
+//! Hierarchy and animation decoding fixtures.
+
+use super::*;
+
+#[test]
+fn classic_bit_channel_decodes_frame_visibility() {
+    let mut channel = vec![0; 10];
+    channel[0..2].copy_from_slice(&2_u16.to_le_bytes());
+    channel[2..4].copy_from_slice(&4_u16.to_le_bytes());
+    channel[6..8].copy_from_slice(&7_u16.to_le_bytes());
+    channel[8] = 1;
+    channel[9] = 0b0000_0101;
+    let root = container(0x200, vec![leaf(0x203, channel)]);
+    let decoded = decode_classic_bit_channels(&root).unwrap();
+    assert_eq!(decoded[0].pivot, 7);
+    assert_eq!(decoded[0].values, [true, false, true]);
+}
+
+#[test]
+fn compressed_bit_channel_extracts_time_code_state_bit() {
+    let mut channel = vec![0; 16];
+    channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
+    channel[4..6].copy_from_slice(&3_u16.to_le_bytes());
+    channel[8..12].copy_from_slice(&5_u32.to_le_bytes());
+    channel[12..16].copy_from_slice(&(0x8000_0000_u32 | 9).to_le_bytes());
+    let root = container(0x280, vec![leaf(0x283, channel)]);
+    let decoded = decode_compressed_bit_channels(&root).unwrap();
+    assert_eq!(decoded[0].pivot, 3);
+    assert_eq!(decoded[0].time_codes, [5, 9]);
+    assert_eq!(decoded[0].values, [false, true]);
+}
+
+#[test]
+fn adaptive_delta_channel_decodes_signed_nibbles() {
+    let mut channel = vec![0; 12 + 4 + 9];
+    channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
+    channel[4..6].copy_from_slice(&3_u16.to_le_bytes());
+    channel[6] = 1;
+    channel[8..12].copy_from_slice(&1.0_f32.to_le_bytes());
+    channel[12..16].copy_from_slice(&2.0_f32.to_le_bytes());
+    channel[16] = 8;
+    channel[17] = 0x01;
+    let decoded = decode_adaptive_delta_channel(&channel, 0x280).unwrap();
+    assert_eq!(decoded.pivot,3);
+    assert_eq!(decoded.values[0],[2.0]);
+    assert_eq!(decoded.values[1],[3.0]);
+}
+
+#[test]
+fn hierarchy_decodes_pivots_and_root_marker() {
+    let mut h = vec![0; 36];
+    h[4..7].copy_from_slice(b"Rig");
+    h[20..24].copy_from_slice(&1_u32.to_le_bytes());
+    let mut p = vec![0; 60];
+    p[..4].copy_from_slice(b"Root");
+    p[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
+    let decoded =
+        decode_asset(&container(0x100, vec![leaf(0x101, h), leaf(0x102, p)])).unwrap();
+    let W3dAsset::Hierarchy(rig) = decoded else {
+        panic!("hierarchy expected")
+    };
+    assert_eq!(rig.pivots[0].name, "Root");
+    assert_eq!(rig.pivots[0].parent_index, u32::MAX);
+}
+
+#[test]
+fn rejects_pivot_count_mismatch() {
+    let mut h = vec![0; 36];
+    h[20..24].copy_from_slice(&2_u32.to_le_bytes());
+    let root = container(0x100, vec![leaf(0x101, h), leaf(0x102, vec![0; 60])]);
+    assert_eq!(decode_asset(&root), Err(W3dError::InvalidPivotData));
+}
+
+#[test]
+fn animation_headers_decode_classic_and_compressed_metadata() {
+    let mut h = vec![0; 44];
+    h[4..8].copy_from_slice(b"Walk");
+    h[20..23].copy_from_slice(b"Rig");
+    h[36..40].copy_from_slice(&30_u32.to_le_bytes());
+    h[40..44].copy_from_slice(&30_u32.to_le_bytes());
+    let decoded = decode_asset(&container(0x200, vec![leaf(0x201, h.clone())])).unwrap();
+    let W3dAsset::Animation(anim) = decoded else {
+        panic!("animation expected")
+    };
+    assert_eq!(anim.frame_count, 30);
+    assert_eq!(anim.frame_rate, 30);
+    let decoded = decode_asset(&container(0x280, vec![leaf(0x281, h)])).unwrap();
+    let W3dAsset::CompressedAnimation(anim) = decoded else {
+        panic!("compressed animation expected")
+    };
+    assert_eq!(anim.frame_rate, 30);
+}

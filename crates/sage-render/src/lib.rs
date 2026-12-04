@@ -4,6 +4,7 @@
 
 mod batch;
 mod mesh;
+mod pipeline;
 mod renderer;
 mod terrain;
 mod texture;
