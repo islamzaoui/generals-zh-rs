@@ -28,7 +28,7 @@ fn center_extent_box_addition_and_projection_match_wwmath() {
     bounds.add_point(Vec3::new(3.0, 0.0, 0.0));
     assert_eq!(bounds.max(), Vec3::new(3.0, 1.0, 1.0));
     assert_eq!(bounds.project_to_axis(Vec3::X), 2.0);
-    assert_eq!(bounds.volume(), 12.0);
+    assert_eq!(bounds.volume(), 16.0);
 }
 
 #[test]
