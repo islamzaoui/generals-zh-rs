@@ -14,6 +14,9 @@ pub enum PlatformError {
     /// Window creation failed.
     #[error("window creation failed: {0}")]
     WindowInit(String),
+    /// A zero-duration frame interval is not valid for event-loop pacing.
+    #[error("window frame interval must be greater than zero")]
+    InvalidFrameInterval,
     /// Event-loop initialization or execution failed.
     #[error("window event loop failed: {0}")]
     EventLoop(#[from] winit::error::EventLoopError),

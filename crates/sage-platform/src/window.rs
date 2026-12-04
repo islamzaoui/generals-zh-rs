@@ -1,6 +1,6 @@
 //! Desktop window creation, event dispatch, and input capture.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::{Duration, Instant}};
 
 use winit::{
     application::ApplicationHandler,
@@ -27,6 +27,8 @@ pub struct WindowConfig {
     pub cursor_visible: bool,
     /// Optional cursor capture mode for relative mouse input.
     pub cursor_grab: Option<CursorGrabMode>,
+    /// Target update/redraw interval; `None` waits only for OS events.
+    pub frame_interval: Option<Duration>,
 }
 
 impl Default for WindowConfig {
@@ -38,6 +40,7 @@ impl Default for WindowConfig {
             resizable: true,
             cursor_visible: true,
             cursor_grab: None,
+            frame_interval: Some(Duration::from_millis(16)),
         }
     }
 }
@@ -55,6 +58,9 @@ pub trait PlatformEventHandler {
 
     /// Called for events associated with the application window.
     fn window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
+
+    /// Called when the window receives a redraw request.
+    fn redraw_requested(&mut self, _window: &Window) {}
 
     /// Called for raw device events, including relative mouse motion.
     fn device_event(&mut self, _event: &DeviceEvent) {}
@@ -95,8 +101,15 @@ impl WindowRuntime {
         config: WindowConfig,
         handler: H,
     ) -> Result<(), PlatformError> {
+        if config.frame_interval.map_or(false, |interval| interval.is_zero()) {
+            return Err(PlatformError::InvalidFrameInterval);
+        }
         let event_loop = EventLoop::new()?;
-        event_loop.set_control_flow(ControlFlow::Wait);
+        let initial_control_flow = match config.frame_interval {
+            Some(interval) => ControlFlow::WaitUntil(Instant::now() + interval),
+            None => ControlFlow::Wait,
+        };
+        event_loop.set_control_flow(initial_control_flow);
         event_loop.listen_device_events(winit::event_loop::DeviceEvents::WhenFocused);
         let mut app = WindowApplication {
             config,
@@ -172,6 +185,7 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
                 self.handler.scale_factor_changed(window, *scale_factor);
             }
             WindowEvent::Focused(focused) => self.handler.focused(*focused),
+            WindowEvent::RedrawRequested => self.handler.redraw_requested(window),
             _ => {}
         }
         self.handler.window_event(window, &event);
@@ -195,7 +209,14 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         if let Some(window) = self.window.as_ref() {
             self.handler.about_to_wait(window);
         }
-        if self.handler.exit_requested() { event_loop.exit(); }
+        if self.handler.exit_requested() {
+            event_loop.exit();
+        } else if let Some(interval) = self.config.frame_interval {
+            if let Some(window) = self.window.as_ref() {
+                window.request_redraw();
+            }
+            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + interval));
+        }
     }
 
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
@@ -215,5 +236,6 @@ mod tests {
         assert_eq!(config.height, 720.0);
         assert!(config.cursor_visible);
         assert!(config.cursor_grab.is_none());
+        assert_eq!(config.frame_interval, Some(Duration::from_millis(16)));
     }
 }
