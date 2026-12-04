@@ -120,7 +120,7 @@ pub struct Obb {
     pub axes: [Vec3; 3],
 }
 
-/// Compatibility spelling used by WWMath.
+/// Compatibility spelling used by `WWMath`.
 pub type OBBox = Obb;
 
 #[cfg(test)]
