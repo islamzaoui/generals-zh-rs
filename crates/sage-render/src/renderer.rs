@@ -61,7 +61,7 @@ pub struct RenderScene<'a> {
 
 fn default_w3d_shader() -> W3dShader {
     W3dShader {
-        depth_compare: 2, depth_mask: 1, color_mask: 0, destination_blend: 0,
+        depth_compare: 3, depth_mask: 1, color_mask: 0, destination_blend: 0,
         fog_function: 0, primary_gradient: 1, secondary_gradient: 0,
         source_blend: 1, texturing: 1, detail_color_function: 0,
         detail_alpha_function: 0, shader_preset: 0, alpha_test: 0,
