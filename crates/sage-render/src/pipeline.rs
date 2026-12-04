@@ -192,3 +192,19 @@ pub(crate) fn create_material_pipeline_for_pass(
         cache: None,
     }))
 }
+
+#[cfg(test)]
+mod shader_validation_tests {
+    #[test]
+    fn scene_shader_parses_and_validates_as_wgsl() {
+        let source = include_str!("shaders/scene.wgsl");
+        let module = naga::front::wgsl::parse_str(source)
+            .unwrap_or_else(|error| panic!("W3D scene shader failed WGSL parsing: {error}"));
+        let mut validator = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        );
+        validator.validate(&module)
+            .unwrap_or_else(|error| panic!("W3D scene shader failed validation: {error}"));
+    }
+}
