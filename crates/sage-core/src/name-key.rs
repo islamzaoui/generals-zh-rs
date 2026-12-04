@@ -83,6 +83,7 @@ impl NameKeyGenerator {
     }
 
     fn intern(&mut self, name: &str) -> NameKey {
+        assert_ne!(self.next_id, NAMEKEY_INVALID, "NameKeyGenerator::init must run before name interning");
         if let Some(key) = self.by_name.get(name) { return *key; }
         assert!(self.next_id <= NAMEKEY_MAX, "retail 24-bit name-key space exhausted");
         let key = NameKey(self.next_id);
