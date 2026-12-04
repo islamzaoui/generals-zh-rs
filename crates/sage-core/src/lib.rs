@@ -15,7 +15,10 @@ pub mod random;
 pub mod strings;
 pub mod subsystem;
 
+pub use bit_flags::BitFlags;
 pub use name_key::{NAMEKEY_INVALID, NAMEKEY_MAX, NameKey, NameKeyGenerator};
+/// Compatibility spelling used by the original NameKeyType typedef.
+pub type NameKeyType = NameKey;
 pub use random::{GameRandom, RandomStream};
 pub use strings::{AsciiString, UnicodeString};
 pub use subsystem::{Subsystem, SubsystemManager};
