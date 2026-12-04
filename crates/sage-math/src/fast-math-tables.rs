@@ -22,7 +22,10 @@ fn arc_half_size_as_isize() -> isize {
 // Inputs are range-checked by the lookup functions before this conversion.
 #[allow(clippy::cast_possible_truncation)]
 fn bounded_floor_as_isize(value: f32) -> isize {
-    value as isize
+    #[allow(clippy::cast_possible_truncation)]
+    {
+        floor_f32(value) as isize
+    }
 }
 
 fn isize_to_exact_f32(value: isize) -> f32 {

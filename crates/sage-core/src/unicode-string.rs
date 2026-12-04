@@ -33,7 +33,7 @@ impl UnicodeString {
 
     /// Creates a UTF-16 string from Rust text.
     #[must_use]
-    pub fn from_str(value: &str) -> Self {
+    pub fn from_text(value: &str) -> Self {
         let end = value.find('\0').unwrap_or(value.len());
         Self(Arc::new(
             value[..end].encode_utf16().take(Self::MAX_LEN).collect(),
@@ -89,7 +89,7 @@ impl UnicodeString {
 
     /// Replaces the contents.
     pub fn set(&mut self, value: &str) {
-        self.0 = Self::from_str(value).0;
+        self.0 = Self::from_text(value).0;
     }
 
     /// Appends text without exceeding the UTF-16 code-unit limit.
@@ -221,7 +221,7 @@ impl UnicodeString {
 
 impl From<&str> for UnicodeString {
     fn from(value: &str) -> Self {
-        Self::from_str(value)
+        Self::from_text(value)
     }
 }
 impl std::fmt::Display for UnicodeString {
@@ -234,6 +234,6 @@ impl std::str::FromStr for UnicodeString {
     type Err = std::convert::Infallible;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Ok(UnicodeString::from_str(value))
+        Ok(UnicodeString::from_text(value))
     }
 }

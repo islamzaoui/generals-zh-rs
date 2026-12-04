@@ -44,7 +44,7 @@ pub trait Vector2Ext: Sized {
     /// Scales X and Y independently.
     #[must_use]
     fn scale_components(self, x: f32, y: f32) -> Self;
-    /// Rotate toward a normalized target; returns (vector, reached, positive_turn).
+    /// Rotate toward a normalized target; returns (vector, reached, `positive_turn`).
     #[must_use]
     fn rotate_towards(self, target: Self, max_radians: f32) -> (Self, bool, bool);
 }
