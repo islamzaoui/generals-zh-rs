@@ -493,7 +493,31 @@ mod tests {
         let assets = parse_assets(&bytes).unwrap();
         assert!(matches!(
             &assets[0],
-            W3dAsset::Other { chunk_type: 0xfeed_beef, data, .. } if data == &[9, 8, 7, 6]
+            W3dAsset::Other {
+                chunk_type: 0xfeed_beef,
+                chunk_size: 4,
+                data,
+                ..
+            } if data == &[9, 8, 7, 6]
         ));
+    }
+
+    #[test]
+    fn rejects_chunk_count_over_limit_before_allocating_another_node() {
+        let bytes = chunk(0xfeed, &[], false);
+        let mut count = MAX_CHUNK_COUNT;
+        assert_eq!(
+            parse_region(&bytes, 0, &mut count),
+            Err(W3dError::TooManyChunks)
+        );
+    }
+
+    #[test]
+    fn rejects_nesting_beyond_the_parser_limit() {
+        let mut bytes = chunk(0xfeed, &[], false);
+        for _ in 0..=MAX_CHUNK_DEPTH {
+            bytes = chunk(0xfeed, &bytes, true);
+        }
+        assert_eq!(parse_chunks(&bytes), Err(W3dError::NestingTooDeep));
     }
 }
