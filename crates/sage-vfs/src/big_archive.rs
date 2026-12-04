@@ -56,7 +56,8 @@ impl BigArchive {
         let mut cursor = directory_offset;
         let mut entries = BTreeMap::new();
         for _ in 0..file_count {
-            let fixed_end = cursor.checked_add(8)
+            let fixed_end = cursor
+                .checked_add(8)
                 .filter(|end| *end <= archive_size)
                 .ok_or_else(|| super::VfsError::InvalidBigDirectory(path.clone()))?;
             let offset = read_be_u32(&map, cursor)
@@ -73,7 +74,8 @@ impl BigArchive {
                 .ok_or_else(|| super::VfsError::InvalidBigDirectory(path.clone()))?;
             let name = std::str::from_utf8(&map[fixed_end..name_end])
                 .map_err(|_| super::VfsError::InvalidBigDirectory(path.clone()))?;
-            let data_end = offset.checked_add(size)
+            let data_end = offset
+                .checked_add(size)
                 .filter(|end| *end <= archive_size)
                 .ok_or_else(|| super::VfsError::InvalidBigDirectory(path.clone()))?;
 

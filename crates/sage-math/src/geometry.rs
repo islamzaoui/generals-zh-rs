@@ -153,11 +153,8 @@ mod tests {
 
     #[test]
     fn plane_normal_is_normalized() {
-        let plane = Plane::from_point_normal(
-            Vec3::new(0.0, 0.0, 2.0),
-            Vec3::new(0.0, 0.0, 4.0),
-        )
-        .unwrap();
+        let plane =
+            Plane::from_point_normal(Vec3::new(0.0, 0.0, 2.0), Vec3::new(0.0, 0.0, 4.0)).unwrap();
 
         assert_eq!(plane.normal, Vec3::Z);
         assert_eq!(plane.signed_distance(Vec3::new(0.0, 0.0, 5.0)), 3.0);

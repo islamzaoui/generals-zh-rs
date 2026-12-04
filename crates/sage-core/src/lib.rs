@@ -60,7 +60,9 @@ impl NameKeyGenerator {
         if let Some(&key) = self.map.get(&normalized) {
             return key;
         }
-        let key = NameKey(u32::try_from(self.names.len()).expect("name-key registry exceeds u32 capacity"));
+        let key = NameKey(
+            u32::try_from(self.names.len()).expect("name-key registry exceeds u32 capacity"),
+        );
         self.names.push(normalized.clone());
         self.map.insert(normalized, key);
         key
@@ -69,7 +71,10 @@ impl NameKeyGenerator {
     /// Resolves a `NameKey` back to its normalized string.
     #[must_use]
     pub fn key_to_name(&self, key: NameKey) -> Option<&str> {
-        usize::try_from(key.0).ok().and_then(|index| self.names.get(index)).map(String::as_str)
+        usize::try_from(key.0)
+            .ok()
+            .and_then(|index| self.names.get(index))
+            .map(String::as_str)
     }
 }
 
