@@ -5,6 +5,10 @@
 
 #![warn(missing_docs)]
 
+mod assets;
+
+pub use assets::{decode_assets, W3dAnimation, W3dAsset, W3dBox, W3dCompressedAnimation, W3dEmitter, W3dHierarchy, W3dHlod, W3dMesh, W3dPivot};
+
 /// Maximum accepted nesting depth for untrusted W3D data.
 pub const MAX_CHUNK_DEPTH: usize = 64;
 
@@ -52,6 +56,8 @@ pub enum W3dChunkType {
     CompressedAnimationChannel = 0x282,
     /// Particle emitter root chunk.
     Emitter = 0x500,
+    /// Particle emitter header.
+    EmitterHeader = 0x501,
     /// HLOD root chunk.
     Hlod = 0x700,
     /// Box render-object chunk.
@@ -77,6 +83,15 @@ pub enum W3dError {
         /// Remaining bytes in the parent region.
         remaining: usize,
     },
+    /// A required typed child chunk is absent.
+    #[error("W3D parent chunk {parent:#x} is missing required child {child:#x}")]
+    MissingRequiredChunk { parent: u32, child: u32 },
+    /// A typed chunk header is shorter than its fixed structure.
+    #[error("W3D chunk {child:#x} under {parent:#x} needs {expected} bytes, found {actual}")]
+    InvalidHeaderSize { parent: u32, child: u32, expected: usize, actual: usize },
+    /// A hierarchy pivot array disagrees with the declared pivot count.
+    #[error("W3D hierarchy pivot array does not match its declared count")]
+    InvalidPivotData,
     /// The nested chunk hierarchy exceeds the parser safety limit.
     #[error("W3D chunk nesting exceeds the limit of {MAX_CHUNK_DEPTH}")]
     NestingTooDeep,
