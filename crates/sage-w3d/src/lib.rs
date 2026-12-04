@@ -8,8 +8,9 @@
 mod assets;
 
 pub use assets::{
-    W3dAnimation, W3dAsset, W3dBox, W3dCompressedAnimation, W3dEmitter, W3dHierarchy, W3dHlod,
-    W3dMesh, W3dPivot, decode_assets,
+    W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox, W3dCompressedAnimation,
+    W3dCompressedChannel, W3dEmitter, W3dHierarchy, W3dHlod, W3dMesh, W3dPivot,
+    W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
 };
 
 /// Maximum accepted nesting depth for untrusted W3D data.
@@ -109,6 +110,12 @@ pub enum W3dError {
     /// A hierarchy pivot array disagrees with the declared pivot count.
     #[error("W3D hierarchy pivot array does not match its declared count")]
     InvalidPivotData,
+    /// A fixed-record W3D array has an invalid byte length.
+    #[error("W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes")]
+    InvalidArraySize { parent: u32, child: u32, element_size: usize, actual: usize },
+    /// A triangle references a vertex beyond the mesh inventory.
+    #[error("W3D triangle {triangle} references vertex {index}, but mesh has {vertex_count} vertices")]
+    InvalidVertexIndex { triangle: usize, index: u32, vertex_count: u32 },
     /// The nested chunk hierarchy exceeds the parser safety limit.
     #[error("W3D chunk nesting exceeds the limit of {MAX_CHUNK_DEPTH}")]
     NestingTooDeep,

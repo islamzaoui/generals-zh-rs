@@ -63,8 +63,93 @@ pub struct W3dMesh {
     pub sphere_center: [f32; 3],
     /// Bounding-sphere radius.
     pub sphere_radius: f32,
-    /// Original child chunks, including geometry and materials.
+    /// Decoded object-space vertex positions.
+    pub vertices: Vec<W3dVertex>,
+    /// Decoded object-space vertex normals.
+    pub normals: Vec<W3dVertex>,
+    /// Decoded triangle records and face planes.
+    pub triangles: Vec<W3dTriangle>,
+    /// Optional per-vertex skin bone indices.
+    pub skin_influences: Vec<W3dSkinInfluence>,
+    /// Texture filenames declared in the material table.
+    pub textures: Vec<W3dTexture>,
+    /// Vertex-material names declared in the material table.
+    pub vertex_material_names: Vec<String>,
+    /// Original child chunks, including unsupported materials and extensions.
     pub chunks: Vec<W3dChunk>,
+}
+
+
+/// A decoded W3D vertex position or normal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dVertex {
+    /// XYZ components in file coordinate order.
+    pub value: [f32; 3],
+}
+
+/// A decoded W3D triangle, including its face plane.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dTriangle {
+    /// Three indices into the mesh vertex array.
+    pub vertex_indices: [u32; 3],
+    /// Westwood face flags, including the surface type.
+    pub attributes: u32,
+    /// Face-plane normal.
+    pub normal: [f32; 3],
+    /// Face-plane distance.
+    pub distance: f32,
+}
+
+/// One W3D skin influence, stored per vertex.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W3dSkinInfluence {
+    /// Index of the hierarchy pivot controlling this vertex.
+    pub bone_index: u16,
+}
+
+/// A W3D texture reference declared by a mesh.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dTexture {
+    /// Texture filename as stored in the W3D material table.
+    pub name: String,
+    /// Optional texture flags.
+    pub attributes: Option<u16>,
+    /// Optional texture animation type.
+    pub animation_type: Option<u16>,
+    /// Optional texture animation frame count.
+    pub frame_count: Option<u32>,
+    /// Optional texture animation rate.
+    pub frame_rate: Option<f32>,
+}
+
+/// A decoded vector channel from a classic W3D animation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dAnimationChannel {
+    /// First frame represented by this channel.
+    pub first_frame: u16,
+    /// Last frame represented by this channel.
+    pub last_frame: u16,
+    /// Number of floats in each sample.
+    pub vector_len: u16,
+    /// Channel type (translation, rotation, or quaternion component).
+    pub flags: u16,
+    /// Hierarchy pivot affected by this channel.
+    pub pivot: u16,
+    /// Per-frame sample vectors.
+    pub values: Vec<Vec<f32>>,
+}
+
+/// A decoded channel from either W3D compressed-animation flavor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dCompressedChannel {
+    /// Hierarchy pivot affected by this channel.
+    pub pivot: u16,
+    /// Channel type.
+    pub flags: u8,
+    /// Decoded per-frame or per-key sample vectors.
+    pub values: Vec<Vec<f32>>,
+    /// Time codes for the time-coded flavor; empty for adaptive-delta.
+    pub time_codes: Vec<u32>,
 }
 
 /// One hierarchy pivot in bind pose.
@@ -112,6 +197,8 @@ pub struct W3dAnimation {
     pub frame_rate: u32,
     /// Original animation channel chunks.
     pub channels: Vec<W3dChunk>,
+    /// Fully decoded vector channels.
+    pub decoded_channels: Vec<W3dAnimationChannel>,
 }
 
 /// Compressed animation header and channel chunks.
@@ -131,6 +218,8 @@ pub struct W3dCompressedAnimation {
     pub flavor: u16,
     /// Original compressed channel chunks.
     pub channels: Vec<W3dChunk>,
+    /// Decoded time-coded or adaptive-delta vector channels.
+    pub decoded_channels: Vec<W3dCompressedChannel>,
 }
 
 /// HLOD object with retained LOD, aggregate, and proxy definitions.
@@ -207,6 +296,20 @@ fn child(root: &W3dChunk, kind: u32) -> Result<&[u8], W3dError> {
         })
 }
 
+fn optional_child(root: &W3dChunk, kind: u32) -> Option<&[u8]> {
+    root.children.iter().find(|chunk| chunk.header.chunk_type == kind)
+        .map(|chunk| chunk.data.as_slice())
+}
+
+fn invalid_array(parent: u32, child: u32, element_size: usize, actual: usize) -> W3dError {
+    W3dError::InvalidArraySize { parent, child, element_size, actual }
+}
+
+fn decode_vec3_array(data: &[u8], parent: u32, child: u32) -> Result<Vec<W3dVertex>, W3dError> {
+    if data.len() % 12 != 0 { return Err(invalid_array(parent, child, 12, data.len())); }
+    Ok(data.chunks_exact(12).map(|entry| W3dVertex { value: vec3(entry, 0) }).collect())
+}
+
 fn u32_at(data: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(
         data[offset..offset + 4]
@@ -254,27 +357,84 @@ fn ensure(data: &[u8], expected: usize, parent: u32, child: u32) -> Result<(), W
 fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
     let data = child(root, 0x1f)?;
     ensure(data, 116, root.header.chunk_type, 0x1f)?;
+    let vertex_count = u32_at(data, 44);
+    let triangle_count = u32_at(data, 40);
+    let vertices = optional_child(root, 0x002)
+        .map(|bytes| decode_vec3_array(bytes, 0x000, 0x002)).transpose()?.unwrap_or_default();
+    if !vertices.is_empty() && vertices.len() != vertex_count as usize {
+        return Err(invalid_array(0x000, 0x002, 12, vertices.len() * 12));
+    }
+    let normals = optional_child(root, 0x003)
+        .map(|bytes| decode_vec3_array(bytes, 0x000, 0x003)).transpose()?.unwrap_or_default();
+    let triangles = if let Some(bytes) = optional_child(root, 0x020) {
+        if bytes.len() % 32 != 0 { return Err(invalid_array(0x000, 0x020, 32, bytes.len())); }
+        let parsed: Vec<W3dTriangle> = bytes.chunks_exact(32).map(|entry| W3dTriangle {
+            vertex_indices: [u32_at(entry, 0), u32_at(entry, 4), u32_at(entry, 8)],
+            attributes: u32_at(entry, 12), normal: vec3(entry, 16), distance: f32_at(entry, 28),
+        }).collect();
+        for (triangle_index, triangle) in parsed.iter().enumerate() {
+            for index in triangle.vertex_indices {
+                if index >= vertex_count {
+                    return Err(W3dError::InvalidVertexIndex { triangle: triangle_index, index, vertex_count });
+                }
+            }
+        }
+        if !parsed.is_empty() && parsed.len() != triangle_count as usize {
+            return Err(invalid_array(0x000, 0x020, 32, bytes.len()));
+        }
+        parsed
+    } else { Vec::new() };
+    let skin_influences = if let Some(bytes) = optional_child(root, 0x00e) {
+        if bytes.len() % 8 != 0 { return Err(invalid_array(0x000, 0x00e, 8, bytes.len())); }
+        let parsed: Vec<_> = bytes.chunks_exact(8)
+            .map(|entry| W3dSkinInfluence { bone_index: u16_at(entry, 0) }).collect();
+        if parsed.len() != vertex_count as usize {
+            return Err(invalid_array(0x000, 0x00e, 8, bytes.len()));
+        }
+        parsed
+    } else { Vec::new() };
+
+    let mut textures = Vec::new();
+    if let Some(table) = root.children.iter().find(|c| c.header.chunk_type == 0x030) {
+        for texture in table.children.iter().filter(|c| c.header.chunk_type == 0x031) {
+            let texture_name = texture.children.iter().find(|c| c.header.chunk_type == 0x032)
+                .map(|c| name(&c.data)).unwrap_or_default();
+            let info = texture.children.iter().find(|c| c.header.chunk_type == 0x033);
+            if let Some(info) = info {
+                ensure(&info.data, 12, 0x031, 0x033)?;
+                textures.push(W3dTexture {
+                    name: texture_name, attributes: Some(u16_at(&info.data, 0)),
+                    animation_type: Some(u16_at(&info.data, 2)),
+                    frame_count: Some(u32_at(&info.data, 4)),
+                    frame_rate: Some(f32_at(&info.data, 8)),
+                });
+            } else {
+                textures.push(W3dTexture { name: texture_name, attributes: None,
+                    animation_type: None, frame_count: None, frame_rate: None });
+            }
+        }
+    }
+    let mut vertex_material_names = Vec::new();
+    if let Some(table) = root.children.iter().find(|c| c.header.chunk_type == 0x02a) {
+        for material in table.children.iter().filter(|c| c.header.chunk_type == 0x02b) {
+            if let Some(entry) = material.children.iter().find(|c| c.header.chunk_type == 0x02c) {
+                vertex_material_names.push(name(&entry.data));
+            }
+        }
+    }
     Ok(W3dMesh {
-        version: u32_at(data, 0),
-        attributes: u32_at(data, 4),
-        name: name(&data[8..24]),
-        container_name: name(&data[24..40]),
-        triangle_count: u32_at(data, 40),
-        vertex_count: u32_at(data, 44),
-        material_count: u32_at(data, 48),
+        version: u32_at(data, 0), attributes: u32_at(data, 4),
+        name: name(&data[8..24]), container_name: name(&data[24..40]),
+        triangle_count, vertex_count, material_count: u32_at(data, 48),
         damage_stage_count: u32_at(data, 52),
         sort_level: i32::from_le_bytes(data[56..60].try_into().expect("validated header")),
-        prelit_version: u32_at(data, 60),
-        vertex_channels: u32_at(data, 68),
-        face_channels: u32_at(data, 72),
-        bounds_min: vec3(data, 76),
-        bounds_max: vec3(data, 88),
-        sphere_center: vec3(data, 100),
-        sphere_radius: f32_at(data, 112),
-        chunks: root.children.clone(),
+        prelit_version: u32_at(data, 60), vertex_channels: u32_at(data, 68),
+        face_channels: u32_at(data, 72), bounds_min: vec3(data, 76),
+        bounds_max: vec3(data, 88), sphere_center: vec3(data, 100),
+        sphere_radius: f32_at(data, 112), vertices, normals, triangles,
+        skin_influences, textures, vertex_material_names, chunks: root.children.clone(),
     })
 }
-
 fn decode_hierarchy(root: &W3dChunk) -> Result<W3dHierarchy, W3dError> {
     let data = child(root, 0x101)?;
     ensure(data, 36, 0x100, 0x101)?;
@@ -306,6 +466,111 @@ fn decode_hierarchy(root: &W3dChunk) -> Result<W3dHierarchy, W3dError> {
     })
 }
 
+fn decode_classic_channels(root: &W3dChunk) -> Result<Vec<W3dAnimationChannel>, W3dError> {
+    let mut result = Vec::new();
+    for channel in root.children.iter().filter(|c| c.header.chunk_type == 0x202) {
+        let data = channel.data.as_slice();
+        ensure(data, 16, root.header.chunk_type, 0x202)?;
+        let first = u16_at(data, 0);
+        let last = u16_at(data, 2);
+        let vector_len = u16_at(data, 4);
+        if last < first || vector_len == 0 { return Err(invalid_array(root.header.chunk_type, 0x202, 4, data.len())); }
+        let frames = usize::from(last - first) + 1;
+        let count = frames.checked_mul(usize::from(vector_len))
+            .ok_or_else(|| invalid_array(root.header.chunk_type, 0x202, 4, data.len()))?;
+        let expected = 12usize.checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
+            .ok_or_else(|| invalid_array(root.header.chunk_type, 0x202, 4, data.len()))?;
+        if data.len() < expected { return Err(invalid_array(root.header.chunk_type, 0x202, expected, data.len())); }
+        let mut values = Vec::with_capacity(frames);
+        for frame in 0..frames {
+            values.push((0..usize::from(vector_len))
+                .map(|component| f32_at(data, 12 + (frame * usize::from(vector_len) + component) * 4))
+                .collect());
+        }
+        result.push(W3dAnimationChannel {
+            first_frame: first, last_frame: last, vector_len, flags: u16_at(data, 6),
+            pivot: u16_at(data, 8), values,
+        });
+    }
+    Ok(result)
+}
+
+fn decode_time_coded_channel(data: &[u8], parent: u32) -> Result<W3dCompressedChannel, W3dError> {
+    ensure(data, 12, parent, 0x282)?;
+    let count = u32_at(data, 0) as usize;
+    let vector_len = usize::from(data[6]);
+    if vector_len == 0 { return Err(invalid_array(parent, 0x282, 4, data.len())); }
+    let stride = 4usize.checked_add(vector_len.checked_mul(4).unwrap_or(usize::MAX))
+        .ok_or_else(|| invalid_array(parent, 0x282, 4, data.len()))?;
+    let expected = 8usize.checked_add(count.checked_mul(stride).unwrap_or(usize::MAX))
+        .ok_or_else(|| invalid_array(parent, 0x282, stride, data.len()))?;
+    if data.len() < expected { return Err(invalid_array(parent, 0x282, expected, data.len())); }
+    let mut values = Vec::with_capacity(count);
+    let mut time_codes = Vec::with_capacity(count);
+    for key in 0..count {
+        let offset = 8 + key * stride;
+        time_codes.push(u32_at(data, offset));
+        values.push((0..vector_len).map(|i| f32_at(data, offset + 4 + i * 4)).collect());
+    }
+    Ok(W3dCompressedChannel { pivot: u16_at(data, 4), flags: data[7], values, time_codes })
+}
+
+fn adaptive_filter(index: u8) -> f32 {
+    const BASE: [f32; 16] = [0.00000001,0.0000001,0.000001,0.00001,0.0001,0.001,0.01,0.1,
+        1.0,10.0,100.0,1000.0,10000.0,100000.0,1000000.0,10000000.0];
+    if usize::from(index) < BASE.len() { BASE[usize::from(index)] }
+    else {
+        let ratio = f32::from(index - 16) / 240.0;
+        1.0 - libm::sinf(90.0_f32.to_radians() * ratio)
+    }
+}
+
+fn decode_adaptive_delta_channel(data: &[u8], parent: u32) -> Result<W3dCompressedChannel, W3dError> {
+    ensure(data, 16, parent, 0x282)?;
+    let frame_count = u32_at(data, 0) as usize;
+    let pivot = u16_at(data, 4);
+    let vector_len = usize::from(data[6]);
+    if vector_len == 0 || vector_len > 4 || frame_count == 0 {
+        return Err(invalid_array(parent, 0x282, 4, data.len()));
+    }
+    let scale = f32_at(data, 8);
+    let base_start = 12;
+    let base_bytes = vector_len * 4;
+    let packet_count = (frame_count - 1).div_ceil(16);
+    let packet_bytes = packet_count * vector_len * 9;
+    let expected = base_start + base_bytes + packet_bytes;
+    if data.len() < expected { return Err(invalid_array(parent, 0x282, expected, data.len())); }
+    let mut values = vec![vec![0.0; vector_len]; frame_count];
+    for component in 0..vector_len {
+        let mut current = f32_at(data, base_start + component * 4);
+        values[0][component] = current;
+        for frame in 1..frame_count {
+            let packet = (frame - 1) / 16;
+            let sample = (frame - 1) % 16;
+            let offset = base_start + base_bytes + packet * vector_len * 9 + component * 9;
+            let packed = data[offset + 1 + sample / 2];
+            let nibble = if sample % 2 == 0 { packed & 0x0f } else { packed >> 4 };
+            let signed = if nibble & 0x08 != 0 { i16::from(nibble) - 16 } else { i16::from(nibble) };
+            current += f32::from(signed) * adaptive_filter(data[offset]) * scale;
+            values[frame][component] = current;
+        }
+    }
+    Ok(W3dCompressedChannel { pivot, flags: data[7], values, time_codes: Vec::new() })
+}
+
+fn decode_compressed_channels(root: &W3dChunk, flavor: u16)
+    -> Result<Vec<W3dCompressedChannel>, W3dError> {
+    let mut result = Vec::new();
+    for channel in root.children.iter().filter(|c| c.header.chunk_type == 0x282) {
+        result.push(match flavor {
+            0 => decode_time_coded_channel(&channel.data, root.header.chunk_type)?,
+            1 => decode_adaptive_delta_channel(&channel.data, root.header.chunk_type)?,
+            _ => return Err(invalid_array(root.header.chunk_type, 0x282, 1, channel.data.len())),
+        });
+    }
+    Ok(result)
+}
+
 fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError> {
     let data = child(root, 0x201)?;
     ensure(data, 44, 0x200, 0x201)?;
@@ -321,6 +586,7 @@ fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError> {
             .filter(|c| matches!(c.header.chunk_type, 0x202 | 0x203))
             .cloned()
             .collect(),
+        decoded_channels: decode_classic_channels(root)?,
     })
 }
 
@@ -340,6 +606,7 @@ fn decode_compressed_animation(root: &W3dChunk) -> Result<W3dCompressedAnimation
             .filter(|c| matches!(c.header.chunk_type, 0x282 | 0x283))
             .cloned()
             .collect(),
+        decoded_channels: decode_compressed_channels(root, u16_at(data, 42))?,
     })
 }
 
@@ -392,7 +659,50 @@ mod tests {
     }
 
     #[test]
-    fn mesh_header_decodes_inventory_and_bounds() {
+
+    #[test]
+    fn mesh_decodes_vertices_triangles_and_skin_bones() {
+        let mut header = vec![0; 116];
+        header[40..44].copy_from_slice(&1_u32.to_le_bytes());
+        header[44..48].copy_from_slice(&3_u32.to_le_bytes());
+        let mut vertices = Vec::new();
+        for point in [[0.0_f32,0.0,0.0],[1.0,0.0,0.0],[0.0,1.0,0.0]] {
+            for value in point { vertices.extend_from_slice(&value.to_le_bytes()); }
+        }
+        let mut triangle = vec![0; 32];
+        triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
+        triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
+        triangle[24..28].copy_from_slice(&1.0_f32.to_le_bytes());
+        let mut influences = Vec::new();
+        for bone in [0_u16,1,2] {
+            influences.extend_from_slice(&bone.to_le_bytes());
+            influences.extend_from_slice(&[0;6]);
+        }
+        let root = container(0, vec![leaf(0x1f,header),leaf(0x002,vertices),
+            leaf(0x020,triangle),leaf(0x00e,influences)]);
+        let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
+        assert_eq!(mesh.vertices.len(),3);
+        assert_eq!(mesh.vertices[1].value,[1.0,0.0,0.0]);
+        assert_eq!(mesh.triangles[0].vertex_indices,[0,1,2]);
+        assert_eq!(mesh.skin_influences[2].bone_index,2);
+    }
+
+    #[test]
+    fn adaptive_delta_channel_decodes_signed_nibbles() {
+        let mut channel = vec![0; 12 + 4 + 9];
+        channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
+        channel[4..6].copy_from_slice(&3_u16.to_le_bytes());
+        channel[6] = 1;
+        channel[8..12].copy_from_slice(&1.0_f32.to_le_bytes());
+        channel[12..16].copy_from_slice(&2.0_f32.to_le_bytes());
+        channel[16] = 8;
+        channel[17] = 0x01;
+        let decoded = decode_adaptive_delta_channel(&channel, 0x280).unwrap();
+        assert_eq!(decoded.pivot,3);
+        assert_eq!(decoded.values[0],[2.0]);
+        assert_eq!(decoded.values[1],[3.0]);
+    }
+\n        fn mesh_header_decodes_inventory_and_bounds() {
         let mut h = vec![0; 116];
         h[8..12].copy_from_slice(b"Tank");
         h[40..44].copy_from_slice(&12_u32.to_le_bytes());

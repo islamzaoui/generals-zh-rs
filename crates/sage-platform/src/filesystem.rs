@@ -1,6 +1,6 @@
 //! Portable filesystem operations used by platform-facing subsystems.
 
-use std::path::{Path, PathBuf};
+use std::{fs::OpenOptions, io::Write, path::{Path, PathBuf}, sync::atomic::{AtomicU64, Ordering}};\n\nstatic TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 use crate::PlatformError;
 
@@ -37,12 +37,47 @@ impl PlatformFileSystem {
         Ok(std::fs::read(path)?)
     }
 
+    /// Reads a UTF-8 text file.
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be read or contains invalid UTF-8.
+    pub fn read_to_string(path: impl AsRef<Path>) -> Result<String, PlatformError> {
+        Ok(std::fs::read_to_string(path)?)
+    }
+
     /// Writes all bytes to a file, creating or truncating it.
     ///
     /// # Errors
     /// Returns an error if the file cannot be created or written.
     pub fn write(path: impl AsRef<Path>, contents: &[u8]) -> Result<(), PlatformError> {
         Ok(std::fs::write(path, contents)?)
+    }
+
+    /// Writes through a sibling temporary file and renames it into place.
+    ///
+    /// The final rename is atomic on filesystems and platforms that support
+    /// replacement renames. The temporary file is created beside the target
+    /// to avoid cross-filesystem moves.
+    ///
+    /// # Errors
+    /// Returns an error if the temporary file cannot be written or renamed.
+    pub fn write_atomic(path: impl AsRef<Path>, contents: &[u8]) -> Result<(), PlatformError> {
+        let path = path.as_ref();
+        let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        std::fs::create_dir_all(parent)?;
+        let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+        let nonce = TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let temporary = parent.join(format!(".{file_name}.{}.{}.tmp", std::process::id(), nonce));
+        let result = (|| {
+            let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            file.write_all(contents)?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&temporary, path)?;
+            Ok::<(), std::io::Error>(())
+        })();
+        if result.is_err() { let _ = std::fs::remove_file(&temporary); }
+        result.map_err(PlatformError::from)
     }
 
     /// Creates a directory and all missing parent directories.
@@ -79,6 +114,30 @@ impl PlatformFileSystem {
     /// Returns an error if the file cannot be removed.
     pub fn remove_file(path: impl AsRef<Path>) -> Result<(), PlatformError> {
         Ok(std::fs::remove_file(path)?)
+    }
+
+    /// Removes an empty directory.
+    ///
+    /// # Errors
+    /// Returns an error if the directory cannot be removed.
+    pub fn remove_dir(path: impl AsRef<Path>) -> Result<(), PlatformError> {
+        Ok(std::fs::remove_dir(path)?)
+    }
+
+    /// Removes a directory and all of its contents.
+    ///
+    /// # Errors
+    /// Returns an error if the directory tree cannot be removed.
+    pub fn remove_dir_all(path: impl AsRef<Path>) -> Result<(), PlatformError> {
+        Ok(std::fs::remove_dir_all(path)?)
+    }
+
+    /// Returns metadata for the path itself without following a symbolic link.
+    ///
+    /// # Errors
+    /// Returns an error if the path cannot be inspected.
+    pub fn symlink_metadata(path: impl AsRef<Path>) -> Result<std::fs::Metadata, PlatformError> {
+        Ok(std::fs::symlink_metadata(path)?)
     }
 
     /// Renames or moves a file or directory.
@@ -153,12 +212,16 @@ mod tests {
             PlatformFileSystem::read(&source).unwrap(),
             b"portable filesystem"
         );
+        let atomic = nested.join("atomic.txt");
+        PlatformFileSystem::write_atomic(&atomic, b"complete replacement").unwrap();
+        assert_eq!(PlatformFileSystem::read_to_string(&atomic).unwrap(), "complete replacement");
         assert!(PlatformFileSystem::is_file(&source));
         assert_eq!(PlatformFileSystem::copy(&source, &copy).unwrap(), 19);
         assert_eq!(PlatformFileSystem::read_dir(&nested).unwrap().len(), 2);
         PlatformFileSystem::rename(&copy, nested.join("renamed.bin")).unwrap();
         PlatformFileSystem::remove_file(&source).unwrap();
         PlatformFileSystem::remove_file(nested.join("renamed.bin")).unwrap();
+        PlatformFileSystem::remove_file(&atomic).unwrap();
         std::fs::remove_dir(&nested).unwrap();
         std::fs::remove_dir(root).unwrap();
     }

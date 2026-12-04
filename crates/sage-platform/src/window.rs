@@ -66,6 +66,9 @@ pub trait PlatformEventHandler {
     /// Called before the event loop waits for more events.
     fn about_to_wait(&mut self, _window: &Window) {}
 
+    /// Returns whether the game requested a graceful application exit.
+    fn exit_requested(&self) -> bool { false }
+
     /// Called when the application is suspended.
     fn suspended(&mut self) {}
 }
@@ -182,10 +185,11 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(window) = self.window.as_ref() {
             self.handler.about_to_wait(window);
         }
+        if self.handler.exit_requested() { event_loop.exit(); }
     }
 
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
