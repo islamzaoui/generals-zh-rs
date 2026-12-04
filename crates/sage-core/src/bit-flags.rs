@@ -218,6 +218,15 @@ mod tests {
     use super::BitFlags;
 
     #[test]
+    fn retail_integer_mask_sets_only_low_32_bits() {
+        let flags = BitFlags::<64>::from_mask(0x8000_0001);
+        assert!(flags.test(0));
+        assert!(flags.test(31));
+        assert!(!flags.test(32));
+        assert_eq!(flags.count(), 2);
+    }
+
+    #[test]
     fn flags_cover_cross_word_boundaries_and_mask_unused_bits() {
         let mut flags = BitFlags::<70>::all_set();
         assert_eq!(flags.count(), 70);
