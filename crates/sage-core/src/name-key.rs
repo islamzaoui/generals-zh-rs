@@ -136,6 +136,15 @@ mod tests {
     }
 
     #[test]
+    fn maximum_retail_ordinal_is_allocated_inclusively() {
+        let mut names = NameKeyGenerator::new();
+        names.init();
+        names.next_id = super::NAMEKEY_MAX;
+        assert_eq!(names.name_to_key("last-valid"), NameKey(super::NAMEKEY_MAX));
+        assert_eq!(names.next_id(), super::NAMEKEY_MAX + 1);
+    }
+
+    #[test]
     fn reset_restarts_id_allocation_and_retail_sync_is_stable() {
         let mut names = NameKeyGenerator::new();
         names.init();
