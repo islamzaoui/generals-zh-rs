@@ -54,6 +54,15 @@ pub trait PlatformEventHandler {
     /// Called for raw device events, including relative mouse motion.
     fn device_event(&mut self, _event: &DeviceEvent) {}
 
+    /// Called when the physical framebuffer size changes.
+    fn resized(&mut self, _window: &Window, _size: winit::dpi::PhysicalSize<u32>) {}
+
+    /// Called when the operating system changes the display scale factor.
+    fn scale_factor_changed(&mut self, _window: &Window, _scale_factor: f64) {}
+
+    /// Called when keyboard focus enters or leaves the window.
+    fn focused(&mut self, _focused: bool) {}
+
     /// Called before the event loop waits for more events.
     fn about_to_wait(&mut self, _window: &Window) {}
 
@@ -148,6 +157,14 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             return;
         }
 
+        match &event {
+            WindowEvent::Resized(size) => self.handler.resized(window, *size),
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                self.handler.scale_factor_changed(window, *scale_factor);
+            }
+            WindowEvent::Focused(focused) => self.handler.focused(*focused),
+            _ => {}
+        }
         self.handler.window_event(window, &event);
         if matches!(event, WindowEvent::CloseRequested) {
             event_loop.exit();

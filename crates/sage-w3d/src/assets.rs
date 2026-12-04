@@ -1,6 +1,6 @@
 //! Typed metadata decoding for W3D render-object chunk families.
 
-use crate::{W3dChunk, W3dChunkType, W3dError};
+use crate::{W3dChunk, W3dError};
 
 /// A decoded top-level W3D render asset.
 #[derive(Debug, Clone, PartialEq)]
@@ -214,7 +214,7 @@ fn ensure(data: &[u8], expected: usize, parent: u32, child: u32) -> Result<(), W
 
 fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
     let data = child(root, 0x1f)?;
-    ensure(data, 116, 0, 0x1f)?;
+    ensure(data, 116, root.header.chunk_type, 0x1f)?;
     Ok(W3dMesh {
         version: u32_at(data, 0), attributes: u32_at(data, 4),
         name: name(&data[8..24]), container_name: name(&data[24..40]),
@@ -293,7 +293,7 @@ mod tests {
     use crate::W3dChunkHeader;
 
     fn leaf(kind: u32, data: Vec<u8>) -> W3dChunk {
-        W3dChunk { header: W3dChunkHeader { chunk_type: kind, chunk_size: data.len() as u32 }, children: vec![], data }
+        W3dChunk { header: W3dChunkHeader { chunk_type: kind, chunk_size: u32::try_from(data.len()).expect("test chunk fits in u32") }, children: vec![], data }
     }
     fn container(kind: u32, children: Vec<W3dChunk>) -> W3dChunk {
         W3dChunk { header: W3dChunkHeader { chunk_type: kind, chunk_size: 0x8000_0000 }, children, data: vec![] }
