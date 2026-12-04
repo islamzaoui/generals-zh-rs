@@ -18,7 +18,9 @@ fn decode_indices(
         return Err(invalid_array(parent, chunk_type, 4, data.len()));
     }
     let values: Vec<u32> = data.chunks_exact(4).map(|entry| u32_at(entry, 0)).collect();
-    if values.len() != 1 && values.len() != expected_count {
+    if (expected_count == 0 && !values.is_empty())
+        || (expected_count != 0 && values.len() != 1 && values.len() != expected_count)
+    {
         return Err(invalid_array(parent, chunk_type, 4, data.len()));
     }
     Ok(values)
@@ -118,14 +120,14 @@ fn decode_fx_shaders(root: &W3dChunk) -> Result<Vec<W3dFxShader>, W3dError> {
     for shader in table.children.iter().filter(|chunk| chunk.header.chunk_type == 0x051) {
         let info = shader.children.iter().find(|chunk| chunk.header.chunk_type == 0x052)
             .ok_or(W3dError::MissingRequiredChunk { parent: 0x051, child: 0x052 })?;
-        ensure(&info.data, 68, 0x051, 0x052)?;
+        ensure(&info.data, 36, 0x051, 0x052)?;
         let raw_constants = shader.children.iter()
             .filter(|chunk| chunk.header.chunk_type == 0x053)
             .map(|chunk| chunk.data.clone())
             .collect();
         result.push(W3dFxShader {
-            name: name(&info.data[..64]),
-            technique: info.data[64],
+            name: name(&info.data[..32]),
+            technique: info.data[32],
             raw_constants,
         });
     }
@@ -148,7 +150,12 @@ fn validate_references(
     indices: &[u32],
     table_count: usize,
 ) -> Result<(), W3dError> {
-    if table_count == 0 { return Ok(()); }
+    if indices.is_empty() { return Ok(()); }
+    if table_count == 0 {
+        return Err(W3dError::InvalidMaterialReference {
+            chunk, index: indices[0], count: 0,
+        });
+    }
     for index in indices {
         if *index as usize >= table_count {
             return Err(W3dError::InvalidMaterialReference {

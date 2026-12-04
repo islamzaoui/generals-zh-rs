@@ -184,8 +184,10 @@ pub struct W3dEmitterExtraInfo {
 pub struct W3dEmitterUserData {
     /// Application-defined emitter user-data type.
     pub kind: u32,
-    /// UTF-8-lossy string parameter retained as a string.
+    /// UTF-8-lossy view of the original application-defined parameter.
     pub string_parameter: String,
+    /// Original parameter bytes, retained losslessly.
+    pub string_parameter_bytes: Vec<u8>,
 }
 
 
@@ -219,6 +221,8 @@ pub struct W3dEmitterRotation {
     pub orientation_random: f32,
     /// Rotational velocity keyframes.
     pub keys: Vec<W3dEmitterScalarKey>,
+    /// Reserved header word retained from the file.
+    pub reserved: u32,
 }
 
 /// Texture-frame keyframe channel for animated particle sheets.
@@ -228,6 +232,8 @@ pub struct W3dEmitterFrameAnimation {
     pub random: f32,
     /// Texture frame keyframes.
     pub keys: Vec<W3dEmitterScalarKey>,
+    /// Reserved header words retained from the file.
+    pub reserved: [u32; 2],
 }
 
 /// Blur-time keyframe channel for line-group particle tails.
@@ -237,6 +243,8 @@ pub struct W3dEmitterBlurAnimation {
     pub random: f32,
     /// Blur duration keyframes.
     pub keys: Vec<W3dEmitterScalarKey>,
+    /// Reserved header word retained from the file.
+    pub reserved: u32,
 }
 
 /// Particle emitter header and decoded parameters.

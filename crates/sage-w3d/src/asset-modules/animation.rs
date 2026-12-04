@@ -31,12 +31,58 @@ pub(super) fn decode_hierarchy(root: &W3dChunk) -> Result<W3dHierarchy, W3dError
             rotation: [f32_at(p, 44), f32_at(p, 48), f32_at(p, 52), f32_at(p, 56)],
         });
     }
+    for (index, pivot) in pivots.iter().enumerate() {
+        if pivot.parent_index != u32::MAX
+            && (pivot.parent_index as usize >= pivots.len()
+                || pivot.parent_index as usize == index)
+        {
+            return Err(W3dError::InvalidPivotData);
+        }
+    }
+    let mut state = vec![0_u8; pivots.len()];
+    for start in 0..pivots.len() {
+        let mut path = Vec::new();
+        let mut current = start;
+        while state[current] == 0 {
+            state[current] = 1;
+            path.push(current);
+            let parent = pivots[current].parent_index;
+            if parent == u32::MAX {
+                break;
+            }
+            current = parent as usize;
+        }
+        if state[current] == 1 && pivots[current].parent_index != u32::MAX {
+            return Err(W3dError::InvalidPivotData);
+        }
+        for index in path {
+            state[index] = 2;
+        }
+    }
+
+    let mut pivot_fixups = Vec::new();
+    if let Some(bytes) = super::common::optional_child(root, 0x103) {
+        let expected = pivots.len().checked_mul(48).ok_or(W3dError::InvalidPivotData)?;
+        if bytes.len() != expected {
+            return Err(W3dError::InvalidPivotData);
+        }
+        for matrix in bytes.chunks_exact(48) {
+            pivot_fixups.push([
+                vec3(matrix, 0),
+                vec3(matrix, 12),
+                vec3(matrix, 24),
+                vec3(matrix, 36),
+            ]);
+        }
+    }
     Ok(W3dHierarchy {
         version: u32_at(data, 0),
         name: name(&data[4..20]),
         pivot_count,
         center: vec3(data, 24),
         pivots,
+        pivot_fixups,
+        chunks: root.children.clone(),
     })
 }
 
@@ -48,7 +94,9 @@ pub(super) fn decode_classic_channels(root: &W3dChunk) -> Result<Vec<W3dAnimatio
         let first = u16_at(data, 0);
         let last = u16_at(data, 2);
         let vector_len = u16_at(data, 4);
-        if last < first || vector_len == 0 || vector_len > 4 {
+        let channel_type = u16_at(data, 6);
+        let expected_vector_len = if channel_type == 6 { 4 } else { 1 };
+        if last < first || channel_type > 6 || vector_len != expected_vector_len {
             return Err(invalid_array(root.header.chunk_type, 0x202, 4, data.len()));
         }
         let frames = usize::from(last - first) + 1;
@@ -89,12 +137,24 @@ pub(super) fn decode_time_coded_channel(data: &[u8], parent: u32) -> Result<W3dC
     if data.len() < expected { return Err(invalid_array(parent, 0x282, expected, data.len())); }
     let mut values = Vec::with_capacity(count);
     let mut time_codes = Vec::with_capacity(count);
+    let mut binary_movement = Vec::with_capacity(count);
     for key in 0..count {
         let offset = 8 + key * stride;
-        time_codes.push(u32_at(data, offset));
+        let encoded_time = u32_at(data, offset);
+        time_codes.push(encoded_time & 0x7fff_ffff);
+        binary_movement.push(encoded_time & 0x8000_0000 != 0);
         values.push((0..vector_len).map(|i| f32_at(data, offset + 4 + i * 4)).collect());
     }
-    Ok(W3dCompressedChannel { pivot: u16_at(data, 4), flags: data[7], values, time_codes })
+    if time_codes.windows(2).any(|pair| pair[0] > pair[1]) {
+        return Err(invalid_array(parent, 0x282, stride, data.len()));
+    }
+    Ok(W3dCompressedChannel {
+        pivot: u16_at(data, 4),
+        flags: data[7],
+        values,
+        time_codes,
+        binary_movement,
+    })
 }
 
 pub(super) fn adaptive_filter(index: u8) -> f32 {
@@ -143,7 +203,13 @@ pub(super) fn decode_adaptive_delta_channel(data: &[u8], parent: u32) -> Result<
             values[frame][component] = current;
         }
     }
-    Ok(W3dCompressedChannel { pivot, flags: data[7], values, time_codes: Vec::new() })
+    Ok(W3dCompressedChannel {
+        pivot,
+        flags: data[7],
+        values,
+        time_codes: Vec::new(),
+        binary_movement: Vec::new(),
+    })
 }
 
 pub(super) fn decode_compressed_channels(root: &W3dChunk, flavor: u16)
@@ -198,12 +264,12 @@ pub(super) fn decode_compressed_bit_channels(root: &W3dChunk)
         ensure(data, 8, root.header.chunk_type, 0x283)?;
         let count = usize::try_from(u32_at(data, 0))
             .map_err(|_| invalid_array(root.header.chunk_type, 0x283, 4, data.len()))?;
-        if count > MAX_ANIMATION_SAMPLES {
+        if count == 0 || count > MAX_ANIMATION_SAMPLES {
             return Err(invalid_array(root.header.chunk_type, 0x283, 4, data.len()));
         }
         let expected = 8usize.checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x283, 4, data.len()))?;
-        if data.len() < expected {
+        if data.len() != expected {
             return Err(invalid_array(root.header.chunk_type, 0x283, expected, data.len()));
         }
         let mut time_codes = Vec::with_capacity(count);
@@ -227,11 +293,19 @@ pub(super) fn decode_compressed_bit_channels(root: &W3dChunk)
 pub(super) fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError> {
     let data = child(root, 0x201)?;
     ensure(data, 44, 0x200, 0x201)?;
+    let frame_count = u32_at(data, 36);
+    let decoded_channels = decode_classic_channels(root)?;
+    let decoded_bit_channels = decode_classic_bit_channels(root)?;
+    if decoded_channels.iter().any(|channel| channel.last_frame as u32 >= frame_count)
+        || decoded_bit_channels.iter().any(|channel| channel.last_frame as u32 >= frame_count)
+    {
+        return Err(W3dError::InvalidAnimationChannel);
+    }
     Ok(W3dAnimation {
         version: u32_at(data, 0),
         name: name(&data[4..20]),
         hierarchy_name: name(&data[20..36]),
-        frame_count: u32_at(data, 36),
+        frame_count,
         frame_rate: u32_at(data, 40),
         channels: root
             .children
@@ -239,28 +313,42 @@ pub(super) fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError
             .filter(|c| matches!(c.header.chunk_type, 0x202 | 0x203))
             .cloned()
             .collect(),
-        decoded_channels: decode_classic_channels(root)?,
-        decoded_bit_channels: decode_classic_bit_channels(root)?,
+        decoded_channels,
+        decoded_bit_channels,
+        chunks: root.children.clone(),
     })
 }
 
 pub(super) fn decode_compressed_animation(root: &W3dChunk) -> Result<W3dCompressedAnimation, W3dError> {
     let data = child(root, 0x281)?;
     ensure(data, 44, 0x280, 0x281)?;
+    let frame_count = u32_at(data, 36);
+    let flavor = u16_at(data, 42);
+    let decoded_channels = decode_compressed_channels(root, flavor)?;
+    let decoded_bit_channels = decode_compressed_bit_channels(root)?;
+    if decoded_channels.iter().any(|channel| {
+        channel.time_codes.last().is_some_and(|time| *time >= frame_count)
+            || (channel.time_codes.is_empty() && channel.values.len() > frame_count as usize)
+    }) || decoded_bit_channels.iter().any(|channel| {
+        channel.time_codes.last().is_some_and(|time| *time >= frame_count)
+    }) {
+        return Err(W3dError::InvalidAnimationChannel);
+    }
     Ok(W3dCompressedAnimation {
         version: u32_at(data, 0),
         name: name(&data[4..20]),
         hierarchy_name: name(&data[20..36]),
-        frame_count: u32_at(data, 36),
+        frame_count,
         frame_rate: u16_at(data, 40),
-        flavor: u16_at(data, 42),
+        flavor,
         channels: root
             .children
             .iter()
             .filter(|c| matches!(c.header.chunk_type, 0x282 | 0x283))
             .cloned()
             .collect(),
-        decoded_channels: decode_compressed_channels(root, u16_at(data, 42))?,
-        decoded_bit_channels: decode_compressed_bit_channels(root)?,
+        decoded_channels,
+        decoded_bit_channels,
+        chunks: root.children.clone(),
     })
 }

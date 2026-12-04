@@ -28,8 +28,11 @@ pub struct W3dCompressedChannel {
     pub flags: u8,
     /// Decoded per-frame or per-key sample vectors.
     pub values: Vec<Vec<f32>>,
-    /// Time codes for the time-coded flavor; empty for adaptive-delta.
+    /// Time values for the time-coded flavor; empty for adaptive-delta.
     pub time_codes: Vec<u32>,
+    /// Whether each time-coded sample is a binary (step, not interpolated) movement.
+    /// Empty for adaptive-delta channels.
+    pub binary_movement: Vec<bool>,
 }
 
 /// A classic per-frame visibility or boolean channel.
@@ -92,6 +95,10 @@ pub struct W3dHierarchy {
     pub center: [f32; 3],
     /// Decoded pivots.
     pub pivots: Vec<W3dPivot>,
+    /// Optional exporter pivot-fixup transforms, one 4x3 matrix per pivot.
+    pub pivot_fixups: Vec<[[f32; 3]; 4]>,
+    /// Original child chunks, including unknown extensions and pivot metadata.
+    pub chunks: Vec<W3dChunk>,
 }
 
 /// Uncompressed animation header and channel chunks.
@@ -113,6 +120,8 @@ pub struct W3dAnimation {
     pub decoded_channels: Vec<W3dAnimationChannel>,
     /// Fully decoded visibility and boolean channels.
     pub decoded_bit_channels: Vec<W3dBitChannel>,
+    /// Original child chunks, including unknown extensions.
+    pub chunks: Vec<W3dChunk>,
 }
 
 /// Compressed animation header and channel chunks.
@@ -136,4 +145,6 @@ pub struct W3dCompressedAnimation {
     pub decoded_channels: Vec<W3dCompressedChannel>,
     /// Decoded time-coded visibility channels.
     pub decoded_bit_channels: Vec<W3dCompressedBitChannel>,
+    /// Original child chunks, including unknown extensions.
+    pub chunks: Vec<W3dChunk>,
 }

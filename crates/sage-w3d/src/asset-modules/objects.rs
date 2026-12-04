@@ -252,17 +252,26 @@ fn decode_emitter_rotation(data: &[u8]) -> Result<W3dEmitterRotation, W3dError> 
         random,
         orientation_random: f32_at(data, 8),
         keys,
+        reserved: u32_at(data, 12),
     })
 }
 
 fn decode_emitter_frame(data: &[u8]) -> Result<W3dEmitterFrameAnimation, W3dError> {
     let (random, keys) = decode_scalar_keyframes(data, 0x50b, 16, 0)?;
-    Ok(W3dEmitterFrameAnimation { random, keys })
+    Ok(W3dEmitterFrameAnimation {
+        random,
+        keys,
+        reserved: [u32_at(data, 8), u32_at(data, 12)],
+    })
 }
 
 fn decode_emitter_blur(data: &[u8]) -> Result<W3dEmitterBlurAnimation, W3dError> {
     let (random, keys) = decode_scalar_keyframes(data, 0x50c, 12, 0)?;
-    Ok(W3dEmitterBlurAnimation { random, keys })
+    Ok(W3dEmitterBlurAnimation {
+        random,
+        keys,
+        reserved: u32_at(data, 8),
+    })
 }
 
 pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
@@ -318,9 +327,11 @@ pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
                 parent: 0x500, child: 0x502, expected, actual: chunk.data.len(),
             });
         }
+        let string_parameter_bytes = chunk.data[8..].to_vec();
         user_data.push(W3dEmitterUserData {
             kind: u32_at(&chunk.data, 0),
-            string_parameter: String::from_utf8_lossy(&chunk.data[8..]).into_owned(),
+            string_parameter: String::from_utf8_lossy(&string_parameter_bytes).into_owned(),
+            string_parameter_bytes,
         });
     }
     Ok(W3dEmitter {
