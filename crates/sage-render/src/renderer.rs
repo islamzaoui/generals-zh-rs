@@ -7,7 +7,8 @@ use winit::{dpi::PhysicalSize, window::Window};
 
 use sage_w3d::W3dShader;
 use crate::pipeline::{
-    create_depth_target, create_material_pipeline, MaterialBinding, VERTEX_ATTRIBUTES,
+    create_depth_target, create_material_pipeline_for_pass, MaterialBinding, MaterialUniform,
+    RenderPassKind, VERTEX_ATTRIBUTES,
 };
 
 use crate::{
@@ -38,9 +39,35 @@ pub struct MeshDraw<'a> {
     pub texture_set: Option<&'a GpuTextureSet>,
     /// Optional decoded W3D fixed-function shader state.
     pub shader: Option<W3dShader>,
+    /// Number of active W3D texture stages (zero selects the default single-texture path).
+    pub stage_count: u32,
 }
 
-/// Owns a device, swapchain, depth target, and base 3D render pipeline.
+/// Ordered world and effect queues submitted in one frame.
+pub struct RenderScene<'a> {
+    /// Opaque world meshes, rendered first.
+    pub opaque: &'a [MeshDraw<'a>],
+    /// Terrain meshes, rendered after opaque geometry.
+    pub terrain: &'a [MeshDraw<'a>],
+    /// Projected planar shadow geometry.
+    pub shadows: &'a [MeshDraw<'a>],
+    /// Alpha-blended water surfaces.
+    pub water: &'a [MeshDraw<'a>],
+    /// Pixel-space HUD and sprite geometry, rendered without depth testing.
+    pub sprites: &'a [MeshDraw<'a>],
+}
+
+fn default_w3d_shader() -> W3dShader {
+    W3dShader {
+        depth_compare: 3, depth_mask: 1, color_mask: 0, destination_blend: 0,
+        fog_function: 0, primary_gradient: 1, secondary_gradient: 0,
+        source_blend: 1, texturing: 1, detail_color_function: 0,
+        detail_alpha_function: 0, shader_preset: 0, alpha_test: 0,
+        post_detail_color_function: 0, post_detail_alpha_function: 0, reserved: 0,
+    }
+}
+
+/// Owns a device, swapchain, depth target, and scene pipelines.
 pub struct WgpuRenderer {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -59,7 +86,7 @@ pub struct WgpuRenderer {
     pipeline_layout: wgpu::PipelineLayout,
     shader_module: wgpu::ShaderModule,
     mesh_pipeline: wgpu::RenderPipeline,
-    material_pipelines: HashMap<W3dShader, wgpu::RenderPipeline>,
+    material_pipelines: HashMap<(W3dShader, RenderPassKind), wgpu::RenderPipeline>,
     white_texture: GpuTexture,
 }
 impl WgpuRenderer {
@@ -289,27 +316,71 @@ impl WgpuRenderer {
     /// # Errors
     /// Returns an error for unrecoverable surface acquisition or presentation failures.
     pub fn render(&mut self, clear: [f64; 4], draws: &[MeshDraw<'_>]) -> Result<(), RenderError> {
-        for draw in draws {
+        let scene = RenderScene {
+            opaque: draws, terrain: &[], shadows: &[], water: &[], sprites: &[],
+        };
+        self.render_scene(clear, &scene)
+    }
+
+    /// Submits a frame through the specialized world, terrain, shadow, water,
+    /// and sprite passes.
+    ///
+    /// Opaque geometry initializes color and depth. Subsequent 3D passes load
+    /// the existing targets, while sprites use a color-only pass with alpha
+    /// blending and no depth attachment.
+    ///
+    /// # Errors
+    /// Returns an error for invalid W3D shader state or unrecoverable surface errors.
+    pub fn render_scene(
+        &mut self,
+        clear: [f64; 4],
+        scene: &RenderScene<'_>,
+    ) -> Result<(), RenderError> {
+        let passes = [
+            (RenderPassKind::Opaque, scene.opaque),
+            (RenderPassKind::Terrain, scene.terrain),
+            (RenderPassKind::Shadow, scene.shadows),
+            (RenderPassKind::Water, scene.water),
+            (RenderPassKind::Sprite, scene.sprites),
+        ];
+        let mut ordered_draws = Vec::new();
+        for (kind, draws) in passes {
+            for draw in draws {
+                ordered_draws.push((kind, draw));
+            }
+        }
+        for (kind, draw) in &ordered_draws {
             if let Some(shader) = draw.shader {
-                if !self.material_pipelines.contains_key(&shader) {
-                    let pipeline = create_material_pipeline(
+                let key = (shader, *kind);
+                if !self.material_pipelines.contains_key(&key) {
+                    let pipeline = create_material_pipeline_for_pass(
                         &self.device, &self.pipeline_layout, &self.shader_module,
-                        self.config.format, shader,
+                        self.config.format, shader, *kind,
                     )?;
-                    self.material_pipelines.insert(shader, pipeline);
+                    self.material_pipelines.insert(key, pipeline);
+                }
+            } else if *kind != RenderPassKind::Opaque {
+                let shader = default_w3d_shader();
+                let key = (shader, *kind);
+                if !self.material_pipelines.contains_key(&key) {
+                    let pipeline = create_material_pipeline_for_pass(
+                        &self.device, &self.pipeline_layout, &self.shader_module,
+                        self.config.format, shader, *kind,
+                    )?;
+                    self.material_pipelines.insert(key, pipeline);
                 }
             }
         }
-        let material_bindings: Vec<MaterialBinding> = draws.iter().map(|draw| {
-            let flags = draw.shader.map_or([1_u32, 1, 0, 0], |shader| [
-                u32::from(shader.primary_gradient),
-                u32::from(shader.texturing),
-                u32::from(shader.alpha_test),
-                u32::from(shader.secondary_gradient),
-            ]);
+
+        let material_bindings: Vec<MaterialBinding> = ordered_draws.iter().map(|(_, draw)| {
+            let shader = draw.shader.unwrap_or_else(default_w3d_shader);
+            let stage_count = if draw.stage_count == 0 && draw.texture.is_some() {
+                1
+            } else { draw.stage_count };
+            let uniform = MaterialUniform::from_shader(shader, stage_count);
             let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("sage-render-material-uniform"),
-                contents: bytemuck::cast_slice(&flags),
+                contents: bytemuck::bytes_of(&uniform),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
             let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -336,46 +407,73 @@ impl WgpuRenderer {
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("sage-render-frame-encoder"),
         });
-        let color_attachments = [Some(wgpu::RenderPassColorAttachment {
-            view: &view,
-            resolve_target: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color {
+        let mut binding_index = 0_usize;
+        for (kind, draws) in passes {
+            if kind != RenderPassKind::Opaque && draws.is_empty() {
+                continue;
+            }
+            let clear_color = if kind == RenderPassKind::Opaque {
+                wgpu::LoadOp::Clear(wgpu::Color {
                     r: clear[0], g: clear[1], b: clear[2], a: clear[3],
-                }),
-                store: wgpu::StoreOp::Store,
-            },
-        })];
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("sage-render-scene-pass"),
-                color_attachments: &color_attachments,
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                })
+            } else {
+                wgpu::LoadOp::Load
+            };
+            let color_attachments = [Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                resolve_target: None,
+                ops: wgpu::Operations { load: clear_color, store: wgpu::StoreOp::Store },
+            })];
+            let depth_attachment = if kind == RenderPassKind::Sprite {
+                None
+            } else {
+                Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: if kind == RenderPassKind::Opaque {
+                            wgpu::LoadOp::Clear(1.0)
+                        } else { wgpu::LoadOp::Load },
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-            });
-            for (draw, material) in draws.iter().zip(&material_bindings) {
-                let pipeline = draw.shader.and_then(|shader| self.material_pipelines.get(&shader))
-                    .unwrap_or(&self.mesh_pipeline);
-                pass.set_pipeline(pipeline);
-                pass.set_bind_group(0, &self.camera_bind_group, &[]);
-                pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
-                pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
-                let texture_group = draw.texture_set.map(GpuTextureSet::bind_group)
-                    .or_else(|| draw.texture.map(GpuTexture::bind_group))
-                    .unwrap_or_else(|| self.white_texture.bind_group());
-                pass.set_bind_group(3, texture_group, &[]);
-                pass.set_bind_group(4, &material.bind_group, &[]);
-                pass.set_vertex_buffer(0, draw.mesh.vertex_buffer().slice(..));
-                pass.set_index_buffer(draw.mesh.index_buffer().slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
+                })
+            };
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some(match kind {
+                        RenderPassKind::Opaque => "sage-render-opaque-pass",
+                        RenderPassKind::Terrain => "sage-render-terrain-pass",
+                        RenderPassKind::Shadow => "sage-render-shadow-pass",
+                        RenderPassKind::Water => "sage-render-water-pass",
+                        RenderPassKind::Sprite => "sage-render-sprite-pass",
+                    }),
+                    color_attachments: &color_attachments,
+                    depth_stencil_attachment: depth_attachment,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                for draw in draws {
+                    let shader = draw.shader.unwrap_or_else(default_w3d_shader);
+                    let pipeline = if draw.shader.is_none() && kind == RenderPassKind::Opaque {
+                        &self.mesh_pipeline
+                    } else {
+                        self.material_pipelines.get(&(shader, kind))
+                            .expect("pipeline was created before render-pass encoding")
+                    };
+                    pass.set_pipeline(pipeline);
+                    pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                    pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
+                    pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
+                    let texture_group = draw.texture_set.map(GpuTextureSet::bind_group)
+                        .or_else(|| draw.texture.map(GpuTexture::bind_group))
+                        .unwrap_or_else(|| self.white_texture.bind_group());
+                    pass.set_bind_group(3, texture_group, &[]);
+                    pass.set_bind_group(4, &material_bindings[binding_index].bind_group, &[]);
+                    pass.set_vertex_buffer(0, draw.mesh.vertex_buffer().slice(..));
+                    pass.set_index_buffer(draw.mesh.index_buffer().slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
+                    binding_index += 1;
+                }
             }
         }
         self.queue.submit(Some(encoder.finish()));
@@ -412,11 +510,21 @@ impl WgpuRenderer {
         batches: &[GpuMaterialBatch],
         texture_cache: &HashMap<String, GpuTexture>,
     ) -> Result<(), RenderError> {
-        let draws: Vec<MeshDraw<'_>> = batches.iter().map(|batch| MeshDraw {
+        let texture_sets: Vec<GpuTextureSet> = batches.iter().map(|batch| {
+            let layers: [&GpuTexture; 4] = std::array::from_fn(|stage_index| {
+                batch.texture_stage_names.get(stage_index)
+                    .and_then(Option::as_ref)
+                    .and_then(|name| texture_cache.get(name))
+                    .unwrap_or(&self.white_texture)
+            });
+            self.create_texture_set(layers)
+        }).collect();
+        let draws: Vec<MeshDraw<'_>> = batches.iter().zip(&texture_sets).map(|(batch, texture_set)| MeshDraw {
             mesh: &batch.mesh,
-            texture: batch.texture_name.as_ref().and_then(|name| texture_cache.get(name)),
-            texture_set: None,
+            texture: None,
+            texture_set: Some(texture_set),
             shader: batch.shader,
+            stage_count: batch.stage_count,
         }).collect();
         self.render(clear, &draws)
     }
@@ -449,6 +557,20 @@ impl WgpuRenderer {
             stage_index,
             &self.transform_layout,
             &self.bone_layout,
+        )
+    }
+
+    /// Uploads every texture stage for one W3D material pass.
+    ///
+    /// # Errors
+    /// Returns an error if the pass or one of its references is invalid.
+    pub fn upload_mesh_material_pass_batches(
+        &self,
+        mesh: &sage_w3d::W3dMesh,
+        pass_index: usize,
+    ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
+        GpuMesh::from_w3d_full_material_pass_batches(
+            &self.device, mesh, pass_index, &self.transform_layout, &self.bone_layout,
         )
     }
 
