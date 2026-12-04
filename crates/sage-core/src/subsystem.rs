@@ -29,6 +29,8 @@ pub trait Subsystem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ManagerState { Collecting, Ready, Failed, Stopped }
 
+impl Default for ManagerState { fn default() -> Self { Self::Collecting } }
+
 /// Owns subsystems and enforces deterministic initialization/update/shutdown order.
 ///
 /// Initialization, post-processing, update, and draw run in registration order.
