@@ -44,8 +44,8 @@ This document maps [`TheSuperHackers/GeneralsGameCode`](https://github.com/TheSu
 
 | C++ Directory (`external/generals-game-code/`) | Rust Crate | Responsibility |
 | --- | --- | --- |
-| `Core/Libraries/Source/WWVegas/WWMath/` | `crates/sage-math` | Vectors, matrices, quaternions, bounding volumes, deterministic `libm` math |
-| `Core/Libraries/Source/WWVegas/WWLib/`, `Core/GameEngine/Source/Common/System/` | `crates/sage-core` | Strings, CRC32, RNG, `NameKeyGenerator`, `BitFlags`, subsystem traits |
+| `Core/Libraries/Source/WWVegas/WWMath/` | `crates/sage-math` | WWMath vector extensions, 3x3/3x4 matrices, quaternion, bounding volumes, scalar helpers and fast trig tables (GameMath golden parity pending) |
+| `Core/Libraries/Source/WWVegas/WWLib/`, `Core/GameEngine/Source/Common/System/` | `crates/sage-core` | Windows-1252/UTF-16 strings, CRC32, six-word RNG streams, `NameKeyGenerator`, `BitFlags`, subsystem lifecycle manager |
 | `Core/GameEngine/Source/Common/System/ArchiveFile*`, `Win32BIGFile*` | `crates/sage-vfs` | `.big` archive reader, Gen + ZH asset discovery, `./mods/` mounting |
 | `Core/GameEngine/Source/Common/INI/` | `crates/sage-ini` | INI lexer/parser, `#include`/`#define`, `FieldParse` descriptors |
 | `Core/Libraries/Source/WWVegas/WW3D2/` (W3D loaders) | `crates/sage-w3d` | `.w3d` chunk parser (meshes, skeletons, animations, HLOD, emitters) |
