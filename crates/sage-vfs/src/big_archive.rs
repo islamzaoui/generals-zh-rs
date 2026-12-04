@@ -27,6 +27,7 @@ impl BigArchive {
     ///
     /// Returns an error when the file cannot be opened/mapped or its header,
     /// directory, names, or data ranges are malformed.
+    #[allow(unsafe_code)] // The mmap API requires one audited unsafe call; see its safety rationale below.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, super::VfsError> {
         let path = path.as_ref().to_path_buf();
         let file = File::open(&path)?;
