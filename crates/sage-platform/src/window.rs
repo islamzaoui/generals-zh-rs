@@ -143,7 +143,7 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         }
 
         self.handler.window_event(window, &event);
-        if event == WindowEvent::CloseRequested {
+        if matches!(event, WindowEvent::CloseRequested) {
             event_loop.exit();
         }
     }
