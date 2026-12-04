@@ -319,6 +319,14 @@ impl VirtualFileSystem {
         self.index.len()
     }
 
+    /// Iterates over all indexed virtual paths in stable lexical order.
+    ///
+    /// Paths are normalized to lowercase forward-slash form. This is useful
+    /// for asset discovery without exposing the underlying mount/index storage.
+    pub fn virtual_paths(&self) -> impl Iterator<Item = &str> {
+        self.index.keys().map(String::as_str)
+    }
+
     /// Returns true when no virtual files are indexed.
     #[must_use]
     pub fn is_empty(&self) -> bool {
