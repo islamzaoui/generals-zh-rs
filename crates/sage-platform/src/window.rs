@@ -9,8 +9,8 @@ use std::{
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::{DeviceEvent, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, StartCause},
+    event::{DeviceEvent, StartCause, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     window::{CursorGrabMode, Window, WindowAttributes, WindowId},
 };
 

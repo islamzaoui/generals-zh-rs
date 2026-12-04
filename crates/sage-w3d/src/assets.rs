@@ -54,7 +54,7 @@ mod common;
 mod mesh;
 #[path = "asset-modules/objects.rs"]
 mod objects;
-pub(super) use animation::{
+use animation::{
     decode_adaptive_delta_channel, decode_classic_bit_channels, decode_compressed_bit_channels,
 };
 #[cfg(test)]

@@ -232,7 +232,7 @@ pub(super) fn decode_adaptive_delta_channel(
         return Err(invalid_array(parent, 0x282, 4, data.len()));
     }
     let scale = f32_at(data, 8);
-    let base_start = 12;
+    let base_start: usize = 12;
     let base_bytes = vector_len * 4;
     let packet_count = (frame_count - 1).div_ceil(16);
     let packet_bytes = packet_count
