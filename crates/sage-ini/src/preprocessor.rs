@@ -146,14 +146,13 @@ impl IniPreprocessor {
                 let include_path = resolve_include_path(file, include).ok_or_else(|| {
                     preprocessor_error(file, line, "include path escapes the virtual root")
                 })?;
-                let included = (state.loader)(&include_path).map_err(|message| {
-                    IniError::Include {
+                let included =
+                    (state.loader)(&include_path).map_err(|message| IniError::Include {
                         file: file.to_owned(),
                         path: include_path.clone(),
                         line,
                         message,
-                    }
-                })?;
+                    })?;
                 let included = included.ok_or_else(|| IniError::Include {
                     file: file.to_owned(),
                     path: include_path.clone(),

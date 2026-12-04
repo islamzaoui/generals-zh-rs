@@ -84,8 +84,8 @@ mod tests {
 
     #[test]
     fn existence_check_handles_missing_paths() {
-        assert!(!PlatformFileSystem::exists(
-            Path::new("this-path-should-not-exist-generals-zh-rs")
-        ));
+        assert!(!PlatformFileSystem::exists(Path::new(
+            "this-path-should-not-exist-generals-zh-rs"
+        )));
     }
 }

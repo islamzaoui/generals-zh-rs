@@ -194,10 +194,7 @@ impl SchemaRegistry {
             });
             let kind = match descriptor {
                 Some(field) => field.kind,
-                None if schema.is_none_or(|table| table.allow_unknown_fields) =>
-                {
-                    FieldKind::Tokens
-                }
+                None if schema.is_none_or(|table| table.allow_unknown_fields) => FieldKind::Tokens,
                 None => {
                     return Err(IniError::UnknownField {
                         kind: block.kind.clone(),
