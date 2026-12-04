@@ -77,6 +77,8 @@ pub struct WgpuRenderer {
     config: wgpu::SurfaceConfiguration,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
+    sprite_camera_buffer: wgpu::Buffer,
+    sprite_camera_bind_group: wgpu::BindGroup,
     _depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
     transform_layout: wgpu::BindGroupLayout,
@@ -168,6 +170,23 @@ impl WgpuRenderer {
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: camera_buffer.as_entire_binding(),
+            }],
+        });
+        // Sprite geometry is already transformed into clip space by its
+        // pixel-space orthographic model matrix; it must not inherit the
+        // world camera view/projection.
+        let sprite_camera_matrix = glam::Mat4::IDENTITY.to_cols_array_2d();
+        let sprite_camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("sage-render-sprite-camera-buffer"),
+            contents: bytemuck::bytes_of(&sprite_camera_matrix),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let sprite_camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sage-render-sprite-camera-bind-group"),
+            layout: &camera_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: sprite_camera_buffer.as_entire_binding(),
             }],
         });
         let transform_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -461,7 +480,10 @@ impl WgpuRenderer {
                             .expect("pipeline was created before render-pass encoding")
                     };
                     pass.set_pipeline(pipeline);
-                    pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                    let camera = if kind == RenderPassKind::Sprite {
+                        &self.sprite_camera_bind_group
+                    } else { &self.camera_bind_group };
+                    pass.set_bind_group(0, camera, &[]);
                     pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
                     pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
                     let texture_group = draw.texture_set.map(GpuTextureSet::bind_group)

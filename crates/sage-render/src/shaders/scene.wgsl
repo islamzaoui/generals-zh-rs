@@ -67,7 +67,8 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
     let skin = bone_matrices[input.bone_index];
     let world_position = transform.model * skin * vec4<f32>(input.position, 1.0);
-    let world_normal = transform.model * skin * vec4<f32>(input.normal, 0.0);
+    let normal_matrix = transpose(inverse(transform.model * skin));
+    let world_normal = normal_matrix * vec4<f32>(input.normal, 0.0);
     output.clip_position = camera.view_projection * world_position;
     output.normal = normalize(world_normal.xyz);
     output.uv0 = input.uv0;
@@ -97,7 +98,7 @@ fn detail_color(local: vec4<f32>, other: vec4<f32>, operation: u32) -> vec3<f32>
         case 10u: { return (local.rgb + other.rgb - vec3<f32>(0.5)) * 2.0; }
         case 11u: { return local.rgb * other.rgb * 2.0; }
         case 12u: { return local.rgb + local.a * other.rgb; }
-        default: { return local; }
+        default: { return local.rgb; }
     }
 }
 
@@ -143,7 +144,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if stage_count > 3u {
             let detail = textureSample(texture_stage3, sampler_stage3, input.uv3);
             albedo = vec4<f32>(
-                detail_color(albedo.rgb, detail.rgb, material.flags1.w),
+                detail_color(albedo, detail, material.flags1.w),
                 detail_alpha(albedo.a, detail.a, material.flags2.x)
             );
         }

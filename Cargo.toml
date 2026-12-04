@@ -58,6 +58,7 @@ bitflags = "2.8"
 # Windowing, rendering & audio
 winit = "0.30"
 wgpu = "24.0"
+pollster = "0.4"
 raw-window-handle = "0.6"
 kira = "0.10"
 

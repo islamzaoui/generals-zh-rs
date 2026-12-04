@@ -95,7 +95,7 @@ pub fn evaluate_pose(
     let mut world = vec![Mat4::IDENTITY; count];
     let mut visible = vec![true; count];
     let (frame, frame_count) = match animation {
-        None => (0.0, 1_u32, 1.0_f32),
+        None => (0.0, 1_u32),
         Some(W3dAnimationRef::Classic(anim)) => (
             (time_seconds.max(0.0) * anim.frame_rate as f32)
                 .min(anim.frame_count.saturating_sub(1) as f32),
