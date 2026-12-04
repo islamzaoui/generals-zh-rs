@@ -1,6 +1,6 @@
 //! Deterministic scalar math and `WWMath` fast lookup routines.
 //!
-//! Ported from: Core/Libraries/Source/WWVegas/`WWMath`/wwmath.h and wwmath.cpp.
+//! Ported from: `Core/Libraries/Source/WWVegas/WWMath/wwmath.h` and `wwmath.cpp`.
 //! The scalar backend calls Rust's libm implementation. The pinned C++ build
 //! can select the separate `GameMath` C library; bit-for-bit cross-language
 //! parity must be established with shared golden vectors before being claimed.

@@ -1,6 +1,6 @@
 //! `WWMath`-compatible helper methods for glam vector storage types.
-//! Ported from: Core/Libraries/Source/WWVegas/WWMath/vector2.h,
-//! vector3.h, and vector4.h.
+//! Ported from: `Core/Libraries/Source/WWVegas/WWMath/vector2.h`,
+//! `vector3.h`, and `vector4.h`.
 
 use crate::{cos_f32, sin_f32, sqrt_f32};
 use glam::{Vec2, Vec3, Vec4};
