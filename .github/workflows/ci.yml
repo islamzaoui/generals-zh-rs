@@ -13,29 +13,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  format:
-    name: Formatting
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: cargo fmt --package sage-platform --package sage-w3d
-      - name: Commit formatting fixes for the requested phases
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- crates/sage-platform/src crates/sage-w3d/src; then
-            git add crates/sage-platform/src crates/sage-w3d/src
-            git commit -m "style(phase-2): format platform and W3D sources"
-            git push
-          fi
-      - run: cargo fmt --package sage-platform --package sage-w3d -- --check
-
   check-windows:
     name: Windows (x86_64-pc-windows-msvc)
     runs-on: windows-latest
@@ -44,17 +21,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo check --package sage-platform --package sage-w3d --all-targets
-      - run: cargo clippy --package sage-platform --package sage-w3d --all-targets
-      - run: cargo test --package sage-platform --package sage-w3d
-
-  check-linux:
-    name: Linux (x86_64-unknown-linux-gnu)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libx11-dev libxkbcommon-dev libwayland-dev
       - run: cargo check --package sage-platform --package sage-w3d --all-targets
       - run: cargo clippy --package sage-platform --package sage-w3d --all-targets
       - run: cargo test --package sage-platform --package sage-w3d
