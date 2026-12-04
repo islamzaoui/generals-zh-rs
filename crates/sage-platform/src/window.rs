@@ -1,5 +1,7 @@
 //! Desktop window creation, event dispatch, and input capture.
 
+use std::sync::Arc;
+
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -47,6 +49,9 @@ impl Default for WindowConfig {
 pub trait PlatformEventHandler {
     /// Called whenever the application resumes and its window is available.
     fn resumed(&mut self, _window: &Window) {}
+
+    /// Called with a shared window handle suitable for creating a GPU surface.
+    fn resumed_shared(&mut self, _window: Arc<Window>) {}
 
     /// Called for events associated with the application window.
     fn window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
@@ -101,7 +106,7 @@ impl WindowRuntime {
         };
         event_loop.run_app(&mut app)?;
         if let Some(error) = app.failure {
-            return Err(PlatformError::WindowInit(error));
+            return Err(error);
         }
         Ok(())
     }
@@ -110,8 +115,8 @@ impl WindowRuntime {
 struct WindowApplication<H> {
     config: WindowConfig,
     handler: H,
-    window: Option<Window>,
-    failure: Option<String>,
+    window: Option<Arc<Window>>,
+    failure: Option<PlatformError>,
 }
 
 impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
@@ -126,9 +131,9 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             .with_resizable(self.config.resizable);
 
         let window = match event_loop.create_window(attributes) {
-            Ok(window) => window,
+            Ok(window) => Arc::new(window),
             Err(error) => {
-                self.failure = Some(error.to_string());
+                self.failure = Some(PlatformError::WindowInit(error.to_string()));
                 event_loop.exit();
                 return;
             }
@@ -137,13 +142,14 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         window.set_cursor_visible(self.config.cursor_visible);
         if let Some(mode) = self.config.cursor_grab {
             if let Err(error) = window.set_cursor_grab(mode) {
-                self.failure = Some(error.to_string());
+                self.failure = Some(PlatformError::CursorCapture(error.to_string()));
                 event_loop.exit();
                 return;
             }
         }
 
         self.handler.resumed(&window);
+        self.handler.resumed_shared(window.clone());
         self.window = Some(window);
     }
 
