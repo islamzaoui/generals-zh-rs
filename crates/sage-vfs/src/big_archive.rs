@@ -197,13 +197,13 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn write_fixture(magic: &[u8; 4], suffix: &str) -> (PathBuf, Vec<u8>) {
+    fn write_fixture(magic: [u8; 4], suffix: &str) -> (PathBuf, Vec<u8>) {
         let name = b"Data/Test.ini\0";
         let payload = b"hello";
         let first_data_offset = HEADER_SIZE + 8 + name.len();
         let archive_size = first_data_offset + payload.len();
         let mut bytes = Vec::with_capacity(archive_size);
-        bytes.extend_from_slice(magic);
+        bytes.extend_from_slice(&magic);
         bytes.extend_from_slice(&u32::try_from(archive_size).unwrap().to_le_bytes());
         bytes.extend_from_slice(&1_u32.to_be_bytes());
         bytes.extend_from_slice(&u32::try_from(first_data_offset).unwrap().to_be_bytes());
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn reads_bigf_entry_case_insensitively_and_uses_mixed_endianness() {
-        let (path, payload) = write_fixture(b"BIGF", "bigf");
+        let (path, payload) = write_fixture(*b"BIGF", "bigf");
         let archive = BigArchive::open(&path).unwrap();
         assert_eq!(archive.format(), BigFormat::BigF);
         assert_eq!(archive.len(), 1);
@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn reads_big4_with_the_documented_shared_layout() {
-        let (path, payload) = write_fixture(b"BIG4", "big4");
+        let (path, payload) = write_fixture(*b"BIG4", "big4");
         let archive = BigArchive::open(&path).unwrap();
         assert_eq!(archive.format(), BigFormat::Big4);
         assert_eq!(archive.read("data/test.ini"), Some(payload.as_slice()));
