@@ -55,8 +55,8 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 ### Phase 2 implementation progress
 
-- **2.1 Platform & Windowing:** Added a `winit 0.30` application event loop, high-DPI logical window sizing, window/input event forwarding, focused raw-device event delivery, optional cursor capture, and portable filesystem operations through `sage-platform`. Unit tests cover configuration defaults and filesystem behavior; target-platform runtime validation remains pending.
-- **2.2 W3D Asset Loader:** Added a bounded recursive W3D chunk parser that preserves unknown leaf payloads, distinguishes container chunks using the size MSB, validates parent boundaries, and rejects truncated or oversized chunks. Typed mesh/hierarchy/animation decoding and real-asset fixture validation remain pending.
+- **2.1 Platform & Windowing implementation:** Added a `winit 0.30` application event loop, high-DPI logical window sizing, physical resize and scale-factor callbacks, focus transitions, window/input event forwarding, focused raw-device event delivery, optional cursor capture, and portable Win32/POSIX filesystem operations (directory enumeration, metadata, read/write/copy/move/remove, and directory creation). Unit tests cover filesystem round trips and configuration defaults; Windows runtime validation remains pending.
+- **2.2 W3D Asset Loader implementation:** Added a bounded recursive W3D chunk parser and typed decoders for version-3 mesh inventory/bounds, hierarchy headers and bind-pose pivots, classic/compressed animation headers and channel retention, HLOD child retention, collision-box metadata, and emitter headers. Unknown chunks and raw geometry/material/animation payloads remain losslessly available. Golden fixtures based on the pinned W3D structures exercise the typed headers; retail asset corpus validation and full vertex/triangle/material plus compressed-channel decoding remain outstanding.
 - Phase 2 checklist items remain unchecked until the implementations are integrated and verified on the target Windows build.
 
 ---
