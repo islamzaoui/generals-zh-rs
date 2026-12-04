@@ -5,10 +5,7 @@
 //! and adaptive-delta channels are 11..=14.
 
 use glam::{EulerRot, Mat4, Quat, Vec3};
-use sage_w3d::{
-    W3dAnimation, W3dBitChannel, W3dCompressedAnimation, W3dCompressedBitChannel,
-    W3dCompressedChannel, W3dHierarchy, W3dPivot,
-};
+use sage_w3d::{W3dAnimation, W3dBitChannel, W3dCompressedAnimation, W3dCompressedBitChannel, W3dCompressedChannel, W3dHierarchy, W3dPivot};
 
 /// An animation stream which can be evaluated against a W3D hierarchy.
 #[derive(Debug, Clone, Copy)]
@@ -71,33 +68,48 @@ pub fn evaluate_pose(
         return Err(PoseError::InvalidTime);
     }
     let count = hierarchy.pivots.len();
-    if hierarchy.pivot_count as usize != count
-        || (!hierarchy.pivot_fixups.is_empty() && hierarchy.pivot_fixups.len() != count)
-    {
+    if hierarchy.pivot_count as usize != count {
         return Err(PoseError::InvalidHierarchy);
+    }
+    if !hierarchy.pivot_fixups.is_empty() && hierarchy.pivot_fixups.len() != count {
+        return Err(PoseError::InvalidFixups);
+    }
+    match animation {
+        Some(W3dAnimationRef::Classic(anim)) => {
+            if anim.decoded_channels.iter().any(|channel| channel.pivot as usize >= count)
+                || anim.decoded_bit_channels.iter().any(|channel| channel.pivot as usize >= count)
+            {
+                return Err(PoseError::InvalidPivot(count));
+            }
+        }
+        Some(W3dAnimationRef::Compressed(anim)) => {
+            if anim.decoded_channels.iter().any(|channel| channel.pivot as usize >= count)
+                || anim.decoded_bit_channels.iter().any(|channel| channel.pivot as usize >= count)
+            {
+                return Err(PoseError::InvalidPivot(count));
+            }
+        }
+        None => {}
     }
     let mut bind_world = vec![Mat4::IDENTITY; count];
     let mut world = vec![Mat4::IDENTITY; count];
     let mut visible = vec![true; count];
-    let (frame, frame_count, frame_rate) = match animation {
+    let (frame, frame_count) = match animation {
         None => (0.0, 1_u32, 1.0_f32),
         Some(W3dAnimationRef::Classic(anim)) => (
             (time_seconds.max(0.0) * anim.frame_rate as f32)
                 .min(anim.frame_count.saturating_sub(1) as f32),
             anim.frame_count.max(1),
-            anim.frame_rate.max(1) as f32,
         ),
         Some(W3dAnimationRef::Compressed(anim)) => (
             (time_seconds.max(0.0) * f32::from(anim.frame_rate))
                 .min(anim.frame_count.saturating_sub(1) as f32),
             anim.frame_count.max(1),
-            f32::from(anim.frame_rate.max(1)),
         ),
     };
 
     let mut locals = Vec::with_capacity(count);
     for (index, pivot) in hierarchy.pivots.iter().enumerate() {
-        let bind_local = pivot_matrix(pivot);
         let (translation_delta, rotation_delta, is_visible) = match animation {
             None => (Vec3::ZERO, Quat::IDENTITY, true),
             Some(W3dAnimationRef::Classic(anim)) => {
@@ -125,8 +137,11 @@ pub fn evaluate_pose(
                 for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
                     let values = sample_compressed(channel, frame, frame_count);
                     match channel.flags {
-                        7..=9 | 11..=13 => {
-                            translation[(channel.flags % 4) as usize] = values.first().copied().unwrap_or(0.0);
+                        7..=9 => {
+                            translation[(channel.flags - 7) as usize] = values.first().copied().unwrap_or(0.0);
+                        }
+                        11..=13 => {
+                            translation[(channel.flags - 11) as usize] = values.first().copied().unwrap_or(0.0);
                         }
                         10 | 14 if values.len() >= 4 => quaternion = Some(quat_from_file(&values)),
                         _ => {}
@@ -138,18 +153,12 @@ pub fn evaluate_pose(
                 (translation, quaternion.unwrap_or(Quat::IDENTITY), visibility)
             }
         };
-        if let Some(W3dAnimationRef::Classic(anim)) = animation {
-            if anim.decoded_channels.iter().any(|c| c.pivot as usize == index && (c.pivot as usize >= count)) {
-                return Err(PoseError::InvalidPivot(index));
-            }
-        }
         let bind_rotation = Quat::from_xyzw(
             pivot.rotation[0], pivot.rotation[1], pivot.rotation[2], pivot.rotation[3],
         ).normalize();
         let animated_rotation = (bind_rotation * rotation_delta).normalize();
         let translation = Vec3::from_array(pivot.translation) + translation_delta;
         let local = Mat4::from_rotation_translation(animated_rotation, translation);
-        let _ = bind_local;
         locals.push(local);
         visible[index] = is_visible;
     }
@@ -177,9 +186,6 @@ pub fn evaluate_pose(
         skinning.push(world[index] * inverse_bind);
     }
 
-    // Retain the validated frame-rate calculation in the public result and
-    // keep the argument's unit explicit for call sites using compressed data.
-    let _ = frame_rate;
     Ok(W3dPose { world_matrices: world, skinning_matrices: skinning, visible, frame })
 }
 
@@ -295,9 +301,7 @@ fn quat_from_file(values: &[f32]) -> Quat {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sage_w3d::{
-        W3dAnimationChannel, W3dChunk, W3dChunkHeader, W3dHierarchy, W3dPivot,
-    };
+    use sage_w3d::{W3dAnimationChannel, W3dHierarchy, W3dPivot};
 
     fn pivot(name: &str, parent_index: u32, translation: [f32; 3]) -> W3dPivot {
         W3dPivot {
@@ -317,11 +321,7 @@ mod tests {
             center: [0.0; 3],
             pivots,
             pivot_fixups: Vec::new(),
-            chunks: vec![W3dChunk {
-                header: W3dChunkHeader { chunk_type: 0x101, size: 0 },
-                data: Vec::new(),
-                children: Vec::new(),
-            }],
+            chunks: Vec::new(),
         }
     }
 
