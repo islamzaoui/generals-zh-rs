@@ -6,7 +6,7 @@ use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::{DeviceEvent, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, StartCause},
     window::{CursorGrabMode, Window, WindowAttributes, WindowId},
 };
 
@@ -111,11 +111,13 @@ impl WindowRuntime {
         };
         event_loop.set_control_flow(initial_control_flow);
         event_loop.listen_device_events(winit::event_loop::DeviceEvents::WhenFocused);
+        let next_redraw = config.frame_interval.map(|interval| Instant::now() + interval);
         let mut app = WindowApplication {
             config,
             handler,
             window: None,
             failure: None,
+            next_redraw,
         };
         event_loop.run_app(&mut app)?;
         if let Some(error) = app.failure {
@@ -130,9 +132,26 @@ struct WindowApplication<H> {
     handler: H,
     window: Option<Arc<Window>>,
     failure: Option<PlatformError>,
+    next_redraw: Option<Instant>,
 }
 
 impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        if matches!(cause, StartCause::ResumeTimeReached { .. }) {
+            if let Some(window) = self.window.as_ref() {
+                window.request_redraw();
+            }
+            if let (Some(interval), Some(next_redraw)) =
+                (self.config.frame_interval, self.next_redraw.as_mut())
+            {
+                let now = Instant::now();
+                while *next_redraw <= now {
+                    *next_redraw += interval;
+                }
+            }
+        }
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -211,11 +230,8 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         }
         if self.handler.exit_requested() {
             event_loop.exit();
-        } else if let Some(interval) = self.config.frame_interval {
-            if let Some(window) = self.window.as_ref() {
-                window.request_redraw();
-            }
-            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + interval));
+        } else if let Some(next_redraw) = self.next_redraw {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(next_redraw));
         }
     }
 
