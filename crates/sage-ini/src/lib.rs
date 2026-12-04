@@ -2,6 +2,8 @@
 
 #![warn(missing_docs)]
 
+pub mod tokenizer;
+
 /// INI parsing errors.
 #[derive(Debug, thiserror::Error)]
 pub enum IniError {
