@@ -12,6 +12,10 @@ pub trait Subsystem {
     fn name(&self) -> &'static str;
 
     /// Initialize subsystem state.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError`] when subsystem initialization fails.
     fn init(&mut self) -> Result<(), CoreError>;
 
     /// Per-frame or per-tick update.
@@ -47,6 +51,10 @@ pub struct NameKeyGenerator {
 
 impl NameKeyGenerator {
     /// Interns a name (ASCII case-folded) and returns its stable `NameKey`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry grows beyond the representable `u32` key space.
     pub fn name_to_key(&mut self, name: &str) -> NameKey {
         let normalized = name.to_ascii_lowercase();
         if let Some(&key) = self.map.get(&normalized) {
