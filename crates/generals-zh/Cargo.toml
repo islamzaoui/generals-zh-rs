@@ -18,6 +18,7 @@ sage-render.workspace = true
 sage-audio.workspace = true
 sage-video.workspace = true
 sage-platform.workspace = true
+winit.workspace = true
 sage-ui.workspace = true
 game-logic.workspace = true
 game-client.workspace = true
