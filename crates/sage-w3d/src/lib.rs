@@ -88,13 +88,22 @@ pub enum W3dError {
     },
     /// A required typed child chunk is absent.
     #[error("W3D parent chunk {parent:#x} is missing required child {child:#x}")]
-    MissingRequiredChunk { parent: u32, child: u32 },
+    MissingRequiredChunk {
+        /// Parent chunk identifier.
+        parent: u32,
+        /// Required child chunk identifier.
+        child: u32,
+    },
     /// A typed chunk header is shorter than its fixed structure.
     #[error("W3D chunk {child:#x} under {parent:#x} needs {expected} bytes, found {actual}")]
     InvalidHeaderSize {
+        /// Parent chunk identifier.
         parent: u32,
+        /// Child chunk identifier whose header was too short.
         child: u32,
+        /// Minimum required header size in bytes.
         expected: usize,
+        /// Actual available header size in bytes.
         actual: usize,
     },
     /// A hierarchy pivot array disagrees with the declared pivot count.

@@ -21,7 +21,9 @@ pub enum W3dAsset {
     Emitter(W3dEmitter),
     /// Unrecognized root retained without interpretation.
     Other {
+        /// Unrecognized root chunk identifier.
         chunk_type: u32,
+        /// Original child chunks retained without interpretation.
         children: Vec<W3dChunk>,
     },
 }
@@ -70,7 +72,7 @@ pub struct W3dMesh {
 pub struct W3dPivot {
     /// Pivot name.
     pub name: String,
-    /// Parent pivot index; u32::MAX means root.
+    /// Parent pivot index; `u32::MAX` means root.
     pub parent_index: u32,
     /// Bind-pose translation.
     pub translation: [f32; 3],
@@ -194,7 +196,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
     }
 }
 
-fn child<'a>(root: &'a W3dChunk, kind: u32) -> Result<&'a [u8], W3dError> {
+fn child(root: &W3dChunk, kind: u32) -> Result<&[u8], W3dError> {
     root.children
         .iter()
         .find(|chunk| chunk.header.chunk_type == kind)
@@ -409,7 +411,7 @@ mod tests {
     #[test]
     fn hierarchy_decodes_pivots_and_root_marker() {
         let mut h = vec![0; 36];
-        h[4..8].copy_from_slice(b"Rig");
+        h[4..7].copy_from_slice(b"Rig");
         h[20..24].copy_from_slice(&1_u32.to_le_bytes());
         let mut p = vec![0; 60];
         p[..4].copy_from_slice(b"Root");
@@ -435,7 +437,7 @@ mod tests {
     fn animation_headers_decode_classic_and_compressed_metadata() {
         let mut h = vec![0; 44];
         h[4..8].copy_from_slice(b"Walk");
-        h[20..24].copy_from_slice(b"Rig");
+        h[20..23].copy_from_slice(b"Rig");
         h[36..40].copy_from_slice(&30_u32.to_le_bytes());
         h[40..44].copy_from_slice(&30_u32.to_le_bytes());
         let decoded = decode_asset(&container(0x200, vec![leaf(0x201, h.clone())])).unwrap();
