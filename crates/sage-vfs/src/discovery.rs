@@ -596,14 +596,8 @@ mod tests {
         "#;
         fs::write(&path, source).unwrap();
         let parsed = read_config(&path).unwrap();
-        assert_eq!(
-            parsed.generals,
-            Some(PathBuf::from("C:/Games/Generals"))
-        );
-        assert_eq!(
-            parsed.zero_hour,
-            Some(PathBuf::from("D:/Games/Zero Hour"))
-        );
+        assert_eq!(parsed.generals, Some(PathBuf::from("C:/Games/Generals")));
+        assert_eq!(parsed.zero_hour, Some(PathBuf::from("D:/Games/Zero Hour")));
         assert_eq!(parsed.mods, Some(PathBuf::from("./mods")));
         fs::remove_file(path).unwrap();
     }
