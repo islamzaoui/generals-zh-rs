@@ -118,10 +118,6 @@ pub fn sin_f64(value:f64)->f64 { libm::sin(value) }
 #[inline]
 #[must_use]
 pub fn cos_f64(value:f64)->f64 { libm::cos(value) }
-/// Returns deterministic double-precision cosine.
-#[inline]
-#[must_use]
-pub fn cos_f64(value:f64)->f64 { libm::cos(value) }
 /// Returns deterministic double-precision tangent.
 #[inline]
 #[must_use]
