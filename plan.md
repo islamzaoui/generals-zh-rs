@@ -32,7 +32,8 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 - Added deterministic geometry types and compatibility aliases in `sage-math`; the full WWMath/GameMath parity port remains open.
 - Added incremental IEEE CRC-32 and expanded `NameKeyGenerator` tests in `sage-core`; the original `GameRandom` and string adapters remain open.
-- Added a read-only memory-mapped BIGF reader and a quote-aware INI tokenizer. BIG4, archive mounting/precedence, asset discovery, directive expansion, and FieldParse remain open.
+- Added a read-only memory-mapped BIGF reader and a quote-aware INI tokenizer.
+- Implemented deterministic VFS indexing and reads across recursively mounted loose directories and BIGF archives, with case-insensitive paths and first-mount-wins overrides. Added asset-layer mounting for mods, Zero Hour, and Generals; PatchZH is mounted before other Zero Hour archives. BIG4, Windows/Steam asset discovery, the Documents user-map override path, directive expansion, and FieldParse remain open.
 
 ---
 
