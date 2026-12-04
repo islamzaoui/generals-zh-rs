@@ -382,7 +382,10 @@ mod tests {
 
     #[test]
     fn float_bit_cast_and_lerp_have_expected_values() {
-        assert_eq!(float_as_int(1.0), i32::from_ne_bytes(1.0_f32.to_bits().to_ne_bytes()));
+        assert_eq!(
+            float_as_int(1.0),
+            i32::from_ne_bytes(1.0_f32.to_bits().to_ne_bytes())
+        );
         assert_eq!(float_to_int_chop(-1.9), -1);
         assert_eq!(float_to_int_floor(-1.1), -2);
         assert_eq!(lerp_f32(2.0, 6.0, 0.25), 3.0);

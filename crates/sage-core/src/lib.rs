@@ -12,10 +12,10 @@ pub mod crc32;
 #[path = "name-key.rs"]
 pub mod name_key;
 pub mod random;
-#[path = "unicode-string.rs"]
-mod unicode_string;
 pub mod strings;
 pub mod subsystem;
+#[path = "unicode-string.rs"]
+mod unicode_string;
 
 pub use bit_flags::BitFlags;
 pub use crc32::{Crc32, crc32};

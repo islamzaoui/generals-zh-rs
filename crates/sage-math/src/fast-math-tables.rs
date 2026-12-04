@@ -3,8 +3,8 @@
 use std::sync::OnceLock;
 
 use super::{
-    abs_f32, acos_f32, asin_f32, floor_f32, sin_f32, ARC_TABLE_SIZE, SIN_TABLE_SIZE,
-    WWMATH_HALF_PI, WWMATH_TWO_PI,
+    ARC_TABLE_SIZE, SIN_TABLE_SIZE, WWMATH_HALF_PI, WWMATH_TWO_PI, abs_f32, acos_f32, asin_f32,
+    floor_f32, sin_f32,
 };
 
 // All table indices fit in u16, which converts to f32 without precision loss.
@@ -47,13 +47,13 @@ static TABLES: OnceLock<FastMathTables> = OnceLock::new();
 fn tables() -> &'static FastMathTables {
     TABLES.get_or_init(|| {
         let acos = std::array::from_fn(|index| {
-            let sample = (table_index_as_f32(index) - ARC_HALF_SIZE_F32)
-                * (1.0 / ARC_HALF_SIZE_F32);
+            let sample =
+                (table_index_as_f32(index) - ARC_HALF_SIZE_F32) * (1.0 / ARC_HALF_SIZE_F32);
             acos_f32(sample)
         });
         let asin = std::array::from_fn(|index| {
-            let sample = (table_index_as_f32(index) - ARC_HALF_SIZE_F32)
-                * (1.0 / ARC_HALF_SIZE_F32);
+            let sample =
+                (table_index_as_f32(index) - ARC_HALF_SIZE_F32) * (1.0 / ARC_HALF_SIZE_F32);
             asin_f32(sample)
         });
         let sin = std::array::from_fn(|index| {
@@ -85,8 +85,7 @@ pub fn fast_acos_f32(value: f32) -> f32 {
     let position = value * ARC_HALF_SIZE_F32;
     let lower = bounded_floor_as_isize(position);
     let fraction = position - isize_to_exact_f32(lower);
-    let index = usize::try_from(lower + arc_half_size_as_isize())
-        .unwrap_or_default();
+    let index = usize::try_from(lower + arc_half_size_as_isize()).unwrap_or_default();
     let table = &tables().acos;
     (1.0 - fraction) * table[index] + fraction * table[index + 1]
 }
@@ -100,8 +99,7 @@ pub fn fast_asin_f32(value: f32) -> f32 {
     let position = value * ARC_HALF_SIZE_F32;
     let lower = bounded_floor_as_isize(position);
     let fraction = position - isize_to_exact_f32(lower);
-    let index = usize::try_from(lower + arc_half_size_as_isize())
-        .unwrap_or_default();
+    let index = usize::try_from(lower + arc_half_size_as_isize()).unwrap_or_default();
     let table = &tables().asin;
     (1.0 - fraction) * table[index] + fraction * table[index + 1]
 }
