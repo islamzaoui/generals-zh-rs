@@ -1,0 +1,315 @@
+//! TGA and DDS image decoding plus GPU texture upload.
+
+/// Pixel layout represented by a decoded image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureFormat { /// RGBA byte pixels.
+    Rgba8, /// BC1/DXT1 blocks.
+    Bc1, /// BC2/DXT3 blocks.
+    Bc2, /// BC3/DXT5 blocks.
+    Bc3,
+}
+impl TextureFormat {
+    /// Returns bytes per pixel or compression block.
+    #[must_use]
+    pub const fn bytes_per_block(self) -> usize {
+        match self { Self::Rgba8 => 4, Self::Bc1 => 8, Self::Bc2 | Self::Bc3 => 16 }
+    }
+    /// Returns whether this format is block-compressed.
+    #[must_use]
+    pub const fn is_compressed(self) -> bool { !matches!(self, Self::Rgba8) }
+    fn gpu_format(self) -> wgpu::TextureFormat {
+        match self {
+            Self::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
+            Self::Bc1 => wgpu::TextureFormat::Bc1RgbaUnormSrgb,
+            Self::Bc2 => wgpu::TextureFormat::Bc2RgbaUnormSrgb,
+            Self::Bc3 => wgpu::TextureFormat::Bc3RgbaUnormSrgb,
+        }
+    }
+}
+/// One decoded mip level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureMip {
+    /// Mip width in texels.
+    pub width: u32,
+    /// Mip height in texels.
+    pub height: u32,
+    /// Packed pixel or compressed block bytes.
+    pub data: Vec<u8>,
+}
+/// CPU-side image ready for GPU upload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureImage {
+    /// Texture storage format.
+    pub format: TextureFormat,
+    /// Mip levels, from largest to smallest.
+    pub mips: Vec<TextureMip>,
+}
+impl TextureImage {
+    /// Builds a single-level RGBA image.
+    ///
+    /// # Errors
+    /// Returns an error if dimensions are zero or data length is invalid.
+    pub fn rgba8(width: u32, height: u32, data: Vec<u8>) -> Result<Self, TextureError> {
+        let expected = pixel_bytes(width, height, 4)?;
+        if data.len() != expected {
+            return Err(TextureError::InvalidDataLength { expected, actual: data.len() });
+        }
+        Ok(Self { format: TextureFormat::Rgba8, mips: vec![TextureMip { width, height, data }] })
+    }
+}
+/// Errors raised while decoding or uploading textures.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum TextureError {
+    /// The image header is truncated or malformed.
+    #[error("texture header is truncated or invalid")]
+    InvalidHeader,
+    /// Image dimensions are zero or overflow addressable memory.
+    #[error("invalid texture dimensions {width}x{height}")]
+    InvalidDimensions { width: u32, height: u32 },
+    /// Encoded data length is incorrect.
+    #[error("texture data length is {actual}, expected {expected}")]
+    InvalidDataLength { expected: usize, actual: usize },
+    /// The image uses an unsupported TGA or DDS representation.
+    #[error("unsupported texture encoding: {0}")]
+    UnsupportedEncoding(String),
+    /// The GPU does not support BC block compression.
+    #[error("the adapter does not support BC texture compression")]
+    CompressionUnavailable,
+}
+fn pixel_bytes(width: u32, height: u32, channels: usize) -> Result<usize, TextureError> {
+    if width == 0 || height == 0 {
+        return Err(TextureError::InvalidDimensions { width, height });
+    }
+    usize::try_from(width).ok()
+        .and_then(|w| usize::try_from(height).ok().and_then(|h| w.checked_mul(h)))
+        .and_then(|n| n.checked_mul(channels))
+        .ok_or(TextureError::InvalidDimensions { width, height })
+}
+
+/// Decodes uncompressed 8-bit grayscale and 24/32-bit true-color TGA images.
+pub fn decode_tga(bytes: &[u8]) -> Result<TextureImage, TextureError> {
+    if bytes.len() < 18 { return Err(TextureError::InvalidHeader); }
+    let id_len = usize::from(bytes[0]);
+    let image_type = bytes[2];
+    let width = u32::from(u16::from_le_bytes([bytes[12], bytes[13]]));
+    let height = u32::from(u16::from_le_bytes([bytes[14], bytes[15]]));
+    let depth = bytes[16];
+    let descriptor = bytes[17];
+    if bytes[1] != 0 { return Err(TextureError::UnsupportedEncoding("TGA color maps".into())); }
+    let channels = match (image_type, depth) {
+        (3, 8) => 1,
+        (2, 24) => 3,
+        (2, 32) => 4,
+        (10, _) | (11, _) => return Err(TextureError::UnsupportedEncoding("RLE TGA".into())),
+        _ => return Err(TextureError::UnsupportedEncoding(format!("TGA type {image_type}, {depth} bpp"))),
+    };
+    let input_size = pixel_bytes(width, height, channels)?;
+    let start = 18usize.checked_add(id_len).ok_or(TextureError::InvalidHeader)?;
+    let end = start.checked_add(input_size).ok_or(TextureError::InvalidHeader)?;
+    if bytes.len() < end {
+        return Err(TextureError::InvalidDataLength { expected: end, actual: bytes.len() });
+    }
+    let mut rgba = vec![0; pixel_bytes(width, height, 4)?];
+    let w = width as usize;
+    let h = height as usize;
+    for sy in 0..h {
+        for sx in 0..w {
+            let x = if descriptor & 0x10 != 0 { w - 1 - sx } else { sx };
+            let y = if descriptor & 0x20 != 0 { sy } else { h - 1 - sy };
+            let src = start + (sy * w + sx) * channels;
+            let dst = (y * w + x) * 4;
+            match channels {
+                1 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src]; 4]),
+                3 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src + 2], bytes[src + 1], bytes[src], 255]),
+                4 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src + 2], bytes[src + 1], bytes[src], bytes[src + 3]]),
+                _ => unreachable!(),
+            }
+        }
+    }
+    TextureImage::rgba8(width, height, rgba)
+}
+fn u32_at(bytes: &[u8], offset: usize) -> Result<u32, TextureError> {
+    let b = bytes.get(offset..offset + 4).ok_or(TextureError::InvalidHeader)?;
+    Ok(u32::from_le_bytes(b.try_into().expect("four bytes")))
+}
+fn mask_channel(pixel: u32, mask: u32, default: u8) -> u8 {
+    if mask == 0 { return default; }
+    let shift = mask.trailing_zeros();
+    let max = mask >> shift;
+    let value = (pixel & mask) >> shift;
+    ((u64::from(value) * 255 + u64::from(max) / 2) / u64::from(max)) as u8
+}
+/// Decodes DDS DXT1/DXT3/DXT5 and uncompressed 32-bit RGBA/BGRA images.
+///
+/// BC blocks and mip levels are retained without lossy CPU decompression.
+pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
+    if bytes.len() < 128 || &bytes[..4] != b"DDS " || u32_at(bytes, 4)? != 124 {
+        return Err(TextureError::InvalidHeader);
+    }
+    let width = u32_at(bytes, 16)?;
+    let height = u32_at(bytes, 12)?;
+    let mip_count = u32_at(bytes, 28)?.max(1);
+    let flags = u32_at(bytes, 80)?;
+    let fourcc = bytes.get(84..88).ok_or(TextureError::InvalidHeader)?;
+    let bit_count = u32_at(bytes, 88)?;
+    let masks = [u32_at(bytes, 92)?, u32_at(bytes, 96)?, u32_at(bytes, 100)?, u32_at(bytes, 104)?];
+    let format = if flags & 4 != 0 {
+        match fourcc {
+            b"DXT1" => TextureFormat::Bc1,
+            b"DXT3" => TextureFormat::Bc2,
+            b"DXT5" => TextureFormat::Bc3,
+            b"DX10" => return Err(TextureError::UnsupportedEncoding("DDS DX10 extension".into())),
+            _ => return Err(TextureError::UnsupportedEncoding("DDS FOURCC".into())),
+        }
+    } else if flags & 0x40 != 0 && bit_count == 32 {
+        TextureFormat::Rgba8
+    } else {
+        return Err(TextureError::UnsupportedEncoding("DDS pixel format".into()));
+    };
+    pixel_bytes(width, height, 1)?;
+    let mut mips = Vec::new();
+    let mut offset = 128usize;
+    let mut mw = width;
+    let mut mh = height;
+    for _ in 0..mip_count {
+        let len = if format.is_compressed() {
+            (mw as usize).div_ceil(4).checked_mul((mh as usize).div_ceil(4))
+                .and_then(|n| n.checked_mul(format.bytes_per_block()))
+        } else { pixel_bytes(mw, mh, 4).ok() }
+            .ok_or(TextureError::InvalidDimensions { width: mw, height: mh })?;
+        let end = offset.checked_add(len).ok_or(TextureError::InvalidHeader)?;
+        let src = bytes.get(offset..end).ok_or(TextureError::InvalidDataLength { expected: end, actual: bytes.len() })?;
+        let data = if format == TextureFormat::Rgba8 {
+            let mut rgba = Vec::with_capacity(len);
+            for p in src.chunks_exact(4) {
+                let px = u32::from_le_bytes(p.try_into().expect("four bytes"));
+                rgba.extend_from_slice(&[
+                    mask_channel(px, masks[0], 0), mask_channel(px, masks[1], 0),
+                    mask_channel(px, masks[2], 0), mask_channel(px, masks[3], 255),
+                ]);
+            }
+            rgba
+        } else { src.to_vec() };
+        mips.push(TextureMip { width: mw, height: mh, data });
+        offset = end;
+        mw = (mw / 2).max(1);
+        mh = (mh / 2).max(1);
+    }
+    Ok(TextureImage { format, mips })
+}
+
+/// A texture uploaded to the GPU with a filtering sampler.
+pub struct GpuTexture {
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    bind_group: wgpu::BindGroup,
+}
+impl GpuTexture {
+    /// Uploads a decoded image.
+    ///
+    /// # Errors
+    /// Returns an error for malformed mip data or missing BC support.
+    pub fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        image: &TextureImage,
+    ) -> Result<Self, TextureError> {
+        let base = image.mips.first().ok_or(TextureError::InvalidHeader)?;
+        if image.format.is_compressed() && !device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC) {
+            return Err(TextureError::CompressionUnavailable);
+        }
+        let mut width = base.width;
+        let mut height = base.height;
+        for mip in &image.mips {
+            if mip.width != width || mip.height != height { return Err(TextureError::InvalidHeader); }
+            let expected = if image.format.is_compressed() {
+                (width as usize).div_ceil(4).checked_mul((height as usize).div_ceil(4))
+                    .and_then(|n| n.checked_mul(image.format.bytes_per_block()))
+            } else { pixel_bytes(width, height, 4).ok() }.ok_or(TextureError::InvalidHeader)?;
+            if mip.data.len() != expected {
+                return Err(TextureError::InvalidDataLength { expected, actual: mip.data.len() });
+            }
+            width = (width / 2).max(1);
+            height = (height / 2).max(1);
+        }
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("sage-render-texture"),
+            size: wgpu::Extent3d { width: base.width, height: base.height, depth_or_array_layers: 1 },
+            mip_level_count: image.mips.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: image.format.gpu_format(),
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        for (level, mip) in image.mips.iter().enumerate() {
+            let row_bytes = if image.format.is_compressed() {
+                (mip.width as usize).div_ceil(4) * image.format.bytes_per_block()
+            } else { mip.width as usize * 4 };
+            queue.write_texture(
+                wgpu::ImageCopyTexture { texture: &texture, mip_level: level as u32, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                &mip.data,
+                wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(row_bytes as u32), rows_per_image: Some(mip.height) },
+                wgpu::Extent3d { width: mip.width, height: mip.height, depth_or_array_layers: 1 },
+            );
+        }
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("sage-render-texture-sampler"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            address_mode_w: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sage-render-texture-bind-group"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
+            ],
+        });
+        Ok(Self { texture, view, bind_group })
+    }
+    /// Returns the underlying wgpu texture.
+    #[must_use]
+    pub fn texture(&self) -> &wgpu::Texture { &self.texture }
+    /// Returns the texture view.
+    #[must_use]
+    pub fn view(&self) -> &wgpu::TextureView { &self.view }
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup { &self.bind_group }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tga_decodes_bottom_left_bgr_pixels_to_top_left_rgba() {
+        let mut tga = vec![0; 18];
+        tga[2] = 2;
+        tga[12..14].copy_from_slice(&1_u16.to_le_bytes());
+        tga[14..16].copy_from_slice(&2_u16.to_le_bytes());
+        tga[16] = 24;
+        tga.extend_from_slice(&[255, 0, 0, 0, 0, 255]);
+        let image = decode_tga(&tga).unwrap();
+        assert_eq!(image.mips[0].data, [255, 0, 0, 255, 0, 0, 255, 255]);
+    }
+    #[test]
+    fn dds_retains_bc1_mips_without_decompression() {
+        let mut dds = vec![0; 144];
+        dds[..4].copy_from_slice(b"DDS ");
+        dds[4..8].copy_from_slice(&124_u32.to_le_bytes());
+        dds[12..16].copy_from_slice(&4_u32.to_le_bytes());
+        dds[16..20].copy_from_slice(&4_u32.to_le_bytes());
+        dds[28..32].copy_from_slice(&2_u32.to_le_bytes());
+        dds[80..84].copy_from_slice(&4_u32.to_le_bytes());
+        dds[84..88].copy_from_slice(b"DXT1");
+        let image = decode_dds(&dds).unwrap();
+        assert_eq!(image.format, TextureFormat::Bc1);
+        assert_eq!(image.mips.len(), 2);
+        assert_eq!(image.mips[0].data.len(), 8);
+    }
+}
