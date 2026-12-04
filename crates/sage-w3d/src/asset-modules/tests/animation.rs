@@ -56,9 +56,9 @@ fn adaptive_delta_channel_decodes_signed_nibbles() {
     channel[16] = 8;
     channel[17] = 0x01;
     let decoded = decode_adaptive_delta_channel(&channel, 0x280).unwrap();
-    assert_eq!(decoded.pivot,3);
-    assert_eq!(decoded.values[0],[2.0]);
-    assert_eq!(decoded.values[1],[3.0]);
+    assert_eq!(decoded.pivot, 3);
+    assert_eq!(decoded.values[0], [2.0]);
+    assert_eq!(decoded.values[1], [3.0]);
 }
 
 #[test]
@@ -69,8 +69,7 @@ fn hierarchy_decodes_pivots_and_root_marker() {
     let mut p = vec![0; 60];
     p[..4].copy_from_slice(b"Root");
     p[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
-    let decoded =
-        decode_asset(&container(0x100, vec![leaf(0x101, h), leaf(0x102, p)])).unwrap();
+    let decoded = decode_asset(&container(0x100, vec![leaf(0x101, h), leaf(0x102, p)])).unwrap();
     let W3dAsset::Hierarchy(rig) = decoded else {
         panic!("hierarchy expected")
     };
@@ -87,12 +86,15 @@ fn hierarchy_decodes_pivot_fixup_matrices_and_retains_unknown_chunks() {
     let mut fixup = vec![0; 48];
     fixup[0..4].copy_from_slice(&1.0_f32.to_le_bytes());
     fixup[16..20].copy_from_slice(&2.0_f32.to_le_bytes());
-    let root = container(0x100, vec![
-        leaf(0x101, h),
-        leaf(0x102, pivot),
-        leaf(0x103, fixup),
-        leaf(0xdead, vec![1, 2, 3]),
-    ]);
+    let root = container(
+        0x100,
+        vec![
+            leaf(0x101, h),
+            leaf(0x102, pivot),
+            leaf(0x103, fixup),
+            leaf(0xdead, vec![1, 2, 3]),
+        ],
+    );
     let W3dAsset::Hierarchy(rig) = decode_asset(&root).unwrap() else {
         panic!("hierarchy expected")
     };

@@ -8,25 +8,36 @@ fn mesh_decodes_vertices_triangles_and_skin_bones() {
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());
     header[44..48].copy_from_slice(&3_u32.to_le_bytes());
     let mut vertices = Vec::new();
-    for point in [[0.0_f32,0.0,0.0],[1.0,0.0,0.0],[0.0,1.0,0.0]] {
-        for value in point { vertices.extend_from_slice(&value.to_le_bytes()); }
+    for point in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for value in point {
+            vertices.extend_from_slice(&value.to_le_bytes());
+        }
     }
     let mut triangle = vec![0; 32];
     triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
     triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
     triangle[24..28].copy_from_slice(&1.0_f32.to_le_bytes());
     let mut influences = Vec::new();
-    for bone in [0_u16,1,2] {
+    for bone in [0_u16, 1, 2] {
         influences.extend_from_slice(&bone.to_le_bytes());
-        influences.extend_from_slice(&[0;6]);
+        influences.extend_from_slice(&[0; 6]);
     }
-    let root = container(0, vec![leaf(0x1f,header),leaf(0x002,vertices),
-        leaf(0x020,triangle),leaf(0x00e,influences)]);
-    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
-    assert_eq!(mesh.vertices.len(),3);
-    assert_eq!(mesh.vertices[1].value,[1.0,0.0,0.0]);
-    assert_eq!(mesh.triangles[0].vertex_indices,[0,1,2]);
-    assert_eq!(mesh.skin_influences[2].bone_index,2);
+    let root = container(
+        0,
+        vec![
+            leaf(0x1f, header),
+            leaf(0x002, vertices),
+            leaf(0x020, triangle),
+            leaf(0x00e, influences),
+        ],
+    );
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected")
+    };
+    assert_eq!(mesh.vertices.len(), 3);
+    assert_eq!(mesh.vertices[1].value, [1.0, 0.0, 0.0]);
+    assert_eq!(mesh.triangles[0].vertex_indices, [0, 1, 2]);
+    assert_eq!(mesh.skin_influences[2].bone_index, 2);
 }
 
 #[test]
@@ -52,14 +63,14 @@ fn mesh_decodes_fx_shader_technique_and_retains_constant_bytes() {
     let mut info = vec![0; 36];
     info[..8].copy_from_slice(b"Lighting");
     info[32] = 2;
-    let fx_shader = container(0x051, vec![
-        leaf(0x052, info),
-        leaf(0x053, vec![1, 2, 3, 4, 5]),
-    ]);
-    let root = container(0, vec![
-        leaf(0x1f, header),
-        container(0x050, vec![fx_shader]),
-    ]);
+    let fx_shader = container(
+        0x051,
+        vec![leaf(0x052, info), leaf(0x053, vec![1, 2, 3, 4, 5])],
+    );
+    let root = container(
+        0,
+        vec![leaf(0x1f, header), container(0x050, vec![fx_shader])],
+    );
     let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
         panic!("mesh expected");
     };
@@ -89,42 +100,50 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
     material_values[24..28].copy_from_slice(&0.75_f32.to_le_bytes());
     material_values[28..32].copy_from_slice(&0.25_f32.to_le_bytes());
 
-    let vertex_material = container(0x02b, vec![
-        leaf(0x02c, b"Paint".to_vec()),
-        leaf(0x02d, material_values),
-        leaf(0x02e, b"UV".to_vec()),
-    ]);
+    let vertex_material = container(
+        0x02b,
+        vec![
+            leaf(0x02c, b"Paint".to_vec()),
+            leaf(0x02d, material_values),
+            leaf(0x02e, b"UV".to_vec()),
+        ],
+    );
     let vertex_materials = container(0x02a, vec![vertex_material]);
-    let textures = container(0x030, vec![
-        container(0x031, vec![leaf(0x032, b"base.tga".to_vec())]),
-    ]);
+    let textures = container(
+        0x030,
+        vec![container(0x031, vec![leaf(0x032, b"base.tga".to_vec())])],
+    );
 
     let mut vertex_ids = Vec::new();
     for id in [0_u32, 0, 0] {
         vertex_ids.extend_from_slice(&id.to_le_bytes());
     }
-    let stage = container(0x048, vec![
-        leaf(0x049, 0_u32.to_le_bytes().to_vec()),
-    ]);
-    let pass = container(0x038, vec![
-        leaf(0x039, vertex_ids),
-        leaf(0x03a, 0_u32.to_le_bytes().to_vec()),
-        stage,
-    ]);
+    let stage = container(0x048, vec![leaf(0x049, 0_u32.to_le_bytes().to_vec())]);
+    let pass = container(
+        0x038,
+        vec![
+            leaf(0x039, vertex_ids),
+            leaf(0x03a, 0_u32.to_le_bytes().to_vec()),
+            stage,
+        ],
+    );
 
     let mut triangle = vec![0; 32];
     triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
     triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
-    let root = container(0, vec![
-        leaf(0x1f, header),
-        leaf(0x002, vec![0; 36]),
-        leaf(0x020, triangle),
-        leaf(0x028, material_info),
-        leaf(0x029, shader),
-        vertex_materials,
-        textures,
-        pass,
-    ]);
+    let root = container(
+        0,
+        vec![
+            leaf(0x1f, header),
+            leaf(0x002, vec![0; 36]),
+            leaf(0x020, triangle),
+            leaf(0x028, material_info),
+            leaf(0x029, shader),
+            vertex_materials,
+            textures,
+            pass,
+        ],
+    );
 
     let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
         panic!("mesh expected");
@@ -148,16 +167,21 @@ fn mesh_decodes_tangents_binormals_shade_indices_and_user_text() {
     for value in [1.0_f32, 0.0, 0.0] {
         vector.extend_from_slice(&value.to_le_bytes());
     }
-    let root = container(0, vec![
-        leaf(0x1f, header),
-        leaf(0x002, vector.clone()),
-        leaf(0x003, vector.clone()),
-        leaf(0x060, vector.clone()),
-        leaf(0x061, vector),
-        leaf(0x022, 7_u32.to_le_bytes().to_vec()),
-        leaf(0x00c, b"tank mesh notes\0".to_vec()),
-    ]);
-    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
+    let root = container(
+        0,
+        vec![
+            leaf(0x1f, header),
+            leaf(0x002, vector.clone()),
+            leaf(0x003, vector.clone()),
+            leaf(0x060, vector.clone()),
+            leaf(0x061, vector),
+            leaf(0x022, 7_u32.to_le_bytes().to_vec()),
+            leaf(0x00c, b"tank mesh notes\0".to_vec()),
+        ],
+    );
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected")
+    };
     assert_eq!(mesh.tangents[0].value, [1.0, 0.0, 0.0]);
     assert_eq!(mesh.binormals[0].value, [1.0, 0.0, 0.0]);
     assert_eq!(mesh.vertex_shade_indices, [7]);
@@ -181,16 +205,26 @@ fn mesh_decodes_aab_tree_leaf_polygon_ranges() {
     node[20..24].copy_from_slice(&1.0_f32.to_le_bytes());
     node[24..28].copy_from_slice(&0x8000_0000_u32.to_le_bytes());
     node[28..32].copy_from_slice(&1_u32.to_le_bytes());
-    let aab = container(0x090, vec![
-        leaf(0x091, aab_header),
-        leaf(0x092, 0_u32.to_le_bytes().to_vec()),
-        leaf(0x093, node),
-    ]);
-    let root = container(0, vec![
-        leaf(0x1f, header), leaf(0x002, vec![0; 36]),
-        leaf(0x020, triangle), aab,
-    ]);
-    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
+    let aab = container(
+        0x090,
+        vec![
+            leaf(0x091, aab_header),
+            leaf(0x092, 0_u32.to_le_bytes().to_vec()),
+            leaf(0x093, node),
+        ],
+    );
+    let root = container(
+        0,
+        vec![
+            leaf(0x1f, header),
+            leaf(0x002, vec![0; 36]),
+            leaf(0x020, triangle),
+            aab,
+        ],
+    );
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected")
+    };
     let tree = mesh.aab_tree.unwrap();
     assert_eq!(tree.node_count, 1);
     assert!(tree.nodes[0].is_leaf());
@@ -201,9 +235,7 @@ fn mesh_decodes_aab_tree_leaf_polygon_ranges() {
 fn rejects_material_ids_when_the_referenced_table_is_missing() {
     let mut header = vec![0; 116];
     header[44..48].copy_from_slice(&1_u32.to_le_bytes());
-    let pass = container(0x038, vec![
-        leaf(0x039, 0_u32.to_le_bytes().to_vec()),
-    ]);
+    let pass = container(0x038, vec![leaf(0x039, 0_u32.to_le_bytes().to_vec())]);
     let root = container(0, vec![leaf(0x01f, header), pass]);
     assert!(matches!(
         decode_asset(&root),
@@ -217,26 +249,40 @@ fn mesh_decodes_first_pass_uvs_and_diffuse_vertex_colors() {
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());
     header[44..48].copy_from_slice(&3_u32.to_le_bytes());
     let mut vertices = Vec::new();
-    for point in [[0.0_f32,0.0,0.0],[1.0,0.0,0.0],[0.0,1.0,0.0]] {
-        for value in point { vertices.extend_from_slice(&value.to_le_bytes()); }
+    for point in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for value in point {
+            vertices.extend_from_slice(&value.to_le_bytes());
+        }
     }
     let mut triangle = vec![0; 32];
     triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
     triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
     let mut uv_bytes = Vec::new();
-    for uv in [[0.0_f32,0.0],[1.0,0.0],[0.0,1.0]] {
-        for value in uv { uv_bytes.extend_from_slice(&value.to_le_bytes()); }
+    for uv in [[0.0_f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
+        for value in uv {
+            uv_bytes.extend_from_slice(&value.to_le_bytes());
+        }
     }
     let mut face_uvs = Vec::new();
-    for index in [0_u32,1,2] { face_uvs.extend_from_slice(&index.to_le_bytes()); }
-    let colors = [255_u8,0,0,255, 0,255,0,255, 0,0,255,255].to_vec();
+    for index in [0_u32, 1, 2] {
+        face_uvs.extend_from_slice(&index.to_le_bytes());
+    }
+    let colors = [255_u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255].to_vec();
     let stage = container(0x48, vec![leaf(0x4a, uv_bytes), leaf(0x4b, face_uvs)]);
     let pass = container(0x38, vec![leaf(0x3b, colors), stage]);
-    let root = container(0, vec![
-        leaf(0x1f, header), leaf(0x002, vertices), leaf(0x020, triangle), pass,
-    ]);
-    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
-    assert_eq!(mesh.texcoords, [[0.0,1.0],[1.0,1.0],[0.0,0.0]]);
-    assert_eq!(mesh.triangle_texcoord_indices[0], [0,1,2]);
-    assert_eq!(mesh.vertex_colors[1], [0,255,0,255]);
+    let root = container(
+        0,
+        vec![
+            leaf(0x1f, header),
+            leaf(0x002, vertices),
+            leaf(0x020, triangle),
+            pass,
+        ],
+    );
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected")
+    };
+    assert_eq!(mesh.texcoords, [[0.0, 1.0], [1.0, 1.0], [0.0, 0.0]]);
+    assert_eq!(mesh.triangle_texcoord_indices[0], [0, 1, 2]);
+    assert_eq!(mesh.vertex_colors[1], [0, 255, 0, 255]);
 }

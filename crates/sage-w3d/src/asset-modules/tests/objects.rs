@@ -15,12 +15,20 @@ fn hlod_decodes_lod_thresholds_bone_links_and_proxy_names() {
     let mut subobject = vec![0; 36];
     subobject[0..4].copy_from_slice(&4_u32.to_le_bytes());
     subobject[4..8].copy_from_slice(b"Body");
-    let lod = container(0x702, vec![leaf(0x703, lod_header), leaf(0x704, subobject.clone())]);
+    let lod = container(
+        0x702,
+        vec![leaf(0x703, lod_header), leaf(0x704, subobject.clone())],
+    );
     let aggregate_header = leaf(0x703, lod_header.clone());
-    let aggregate = container(0x705, vec![aggregate_header, leaf(0x704, subobject.clone())]);
+    let aggregate = container(
+        0x705,
+        vec![aggregate_header, leaf(0x704, subobject.clone())],
+    );
     let proxy = container(0x706, vec![leaf(0x704, subobject)]);
     let root = container(0x700, vec![leaf(0x701, header), lod, aggregate, proxy]);
-    let W3dAsset::Hlod(hlod) = decode_asset(&root).unwrap() else { panic!("HLOD expected") };
+    let W3dAsset::Hlod(hlod) = decode_asset(&root).unwrap() else {
+        panic!("HLOD expected")
+    };
     assert_eq!(hlod.name, "Unit");
     assert_eq!(hlod.hierarchy_name, "Rig");
     assert_eq!(hlod.lods[0].max_screen_size, 128.0);
@@ -33,12 +41,14 @@ fn hlod_decodes_lod_thresholds_bone_links_and_proxy_names() {
 fn box_decodes_packed_rgb_and_aligned_vectors() {
     let mut data = vec![0; 68];
     data[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());
-    data[40..44].copy_from_slice(&[255,128,0,0]);
+    data[40..44].copy_from_slice(&[255, 128, 0, 0]);
     data[44..48].copy_from_slice(&1.0_f32.to_le_bytes());
     data[48..52].copy_from_slice(&2.0_f32.to_le_bytes());
     data[52..56].copy_from_slice(&3.0_f32.to_le_bytes());
     let decoded = decode_asset(&leaf(0x740, data)).unwrap();
-    let W3dAsset::Box(box_asset) = decoded else { panic!("box expected") };
+    let W3dAsset::Box(box_asset) = decoded else {
+        panic!("box expected")
+    };
     assert_eq!(box_asset.color, [1.0, 128.0 / 255.0, 0.0]);
     assert_eq!(box_asset.center, [1.0, 2.0, 3.0]);
 }
@@ -73,14 +83,19 @@ fn emitter_decodes_v2_properties_user_data_and_extra_info() {
     user.extend_from_slice(&7_u32.to_le_bytes());
     user.extend_from_slice(&4_u32.to_le_bytes());
     user.extend_from_slice(b"test");
-    let root = container(0x500, vec![
-        leaf(0x501, header),
-        leaf(0x504, info_v2),
-        leaf(0x505, properties),
-        leaf(0x50d, extra),
-        leaf(0x502, user),
-    ]);
-    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
+    let root = container(
+        0x500,
+        vec![
+            leaf(0x501, header),
+            leaf(0x504, info_v2),
+            leaf(0x505, properties),
+            leaf(0x50d, extra),
+            leaf(0x502, user),
+        ],
+    );
+    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else {
+        panic!("emitter expected")
+    };
     assert_eq!(emitter.info_v2.unwrap().burst_size, 12);
     let props = emitter.properties.unwrap();
     assert_eq!(props.color_keys[0].color, [255, 0, 0, 255]);
@@ -121,14 +136,19 @@ fn emitter_decodes_line_rotation_frame_and_blur_channels() {
     blur[12..16].copy_from_slice(&0.5_f32.to_le_bytes());
     blur[16..20].copy_from_slice(&0.8_f32.to_le_bytes());
 
-    let root = container(0x500, vec![
-        leaf(0x501, header),
-        leaf(0x509, line),
-        leaf(0x50a, rotation),
-        leaf(0x50b, frame),
-        leaf(0x50c, blur),
-    ]);
-    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
+    let root = container(
+        0x500,
+        vec![
+            leaf(0x501, header),
+            leaf(0x509, line),
+            leaf(0x50a, rotation),
+            leaf(0x50b, frame),
+            leaf(0x50c, blur),
+        ],
+    );
+    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else {
+        panic!("emitter expected")
+    };
     assert_eq!(emitter.line_properties.unwrap().subdivision_level, 2);
     let rotation = emitter.rotation.unwrap();
     assert_eq!(rotation.keys[0].value, 1.25);
@@ -145,14 +165,16 @@ fn emitter_decodes_version_one_particle_properties() {
     let mut info = vec![0; 332];
     info[260..264].copy_from_slice(&2.5_f32.to_le_bytes());
     info[264..268].copy_from_slice(&0.5_f32.to_le_bytes());
-    info[324..328].copy_from_slice(&[255,64,0,255]);
-    info[328..332].copy_from_slice(&[255,255,255,0]);
+    info[324..328].copy_from_slice(&[255, 64, 0, 255]);
+    info[328..332].copy_from_slice(&[255, 255, 255, 0]);
     let root = container(0x500, vec![leaf(0x501, header), leaf(0x503, info)]);
-    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
+    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else {
+        panic!("emitter expected")
+    };
     let particle = emitter.info.unwrap();
     assert_eq!(particle.start_size, 2.5);
-    assert_eq!(particle.start_color, [255,64,0,255]);
-    assert_eq!(particle.end_color, [255,255,255,0]);
+    assert_eq!(particle.start_color, [255, 64, 0, 255]);
+    assert_eq!(particle.end_color, [255, 255, 255, 0]);
 }
 
 #[test]

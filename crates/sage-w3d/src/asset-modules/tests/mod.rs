@@ -24,6 +24,6 @@ fn container(kind: u32, children: Vec<W3dChunk>) -> W3dChunk {
     }
 }
 
-mod mesh;
 mod animation;
+mod mesh;
 mod objects;

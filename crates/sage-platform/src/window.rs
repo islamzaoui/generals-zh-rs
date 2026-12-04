@@ -1,7 +1,10 @@
 //! Ported from: Core/GameEngineDevice/Source/Win32Device/ window and input lifecycle; winit provides the portable implementation.
 //! Desktop window creation, event dispatch, and input capture.
 
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use winit::{
     application::ApplicationHandler,
@@ -48,12 +51,17 @@ impl Default for WindowConfig {
 
 impl WindowConfig {
     fn validate(&self) -> Result<(), PlatformError> {
-        if !self.width.is_finite() || !self.height.is_finite()
-            || self.width <= 0.0 || self.height <= 0.0
+        if !self.width.is_finite()
+            || !self.height.is_finite()
+            || self.width <= 0.0
+            || self.height <= 0.0
         {
             return Err(PlatformError::InvalidWindowSize);
         }
-        if self.frame_interval.is_some_and(|interval| interval.is_zero()) {
+        if self
+            .frame_interval
+            .is_some_and(|interval| interval.is_zero())
+        {
             return Err(PlatformError::InvalidFrameInterval);
         }
         Ok(())
@@ -93,7 +101,9 @@ pub trait PlatformEventHandler {
     fn about_to_wait(&mut self, _window: &Window) {}
 
     /// Returns whether the game requested a graceful application exit.
-    fn exit_requested(&self) -> bool { false }
+    fn exit_requested(&self) -> bool {
+        false
+    }
 
     /// Called when the application is suspended.
     fn suspended(&mut self) {}
@@ -124,7 +134,9 @@ impl WindowRuntime {
         };
         event_loop.set_control_flow(initial_control_flow);
         event_loop.listen_device_events(winit::event_loop::DeviceEvents::WhenFocused);
-        let next_redraw = config.frame_interval.map(|interval| Instant::now() + interval);
+        let next_redraw = config
+            .frame_interval
+            .map(|interval| Instant::now() + interval);
         let mut app = WindowApplication {
             config,
             handler,
@@ -289,19 +301,31 @@ mod tests {
     fn rejects_non_finite_or_non_positive_window_dimensions() {
         let mut config = WindowConfig::default();
         config.width = 0.0;
-        assert!(matches!(config.validate(), Err(PlatformError::InvalidWindowSize)));
+        assert!(matches!(
+            config.validate(),
+            Err(PlatformError::InvalidWindowSize)
+        ));
         config.width = f64::NAN;
-        assert!(matches!(config.validate(), Err(PlatformError::InvalidWindowSize)));
+        assert!(matches!(
+            config.validate(),
+            Err(PlatformError::InvalidWindowSize)
+        ));
         config.width = 800.0;
         config.height = f64::INFINITY;
-        assert!(matches!(config.validate(), Err(PlatformError::InvalidWindowSize)));
+        assert!(matches!(
+            config.validate(),
+            Err(PlatformError::InvalidWindowSize)
+        ));
     }
 
     #[test]
     fn rejects_zero_frame_interval_before_event_loop_creation() {
         let mut config = WindowConfig::default();
         config.frame_interval = Some(Duration::ZERO);
-        assert!(matches!(config.validate(), Err(PlatformError::InvalidFrameInterval)));
+        assert!(matches!(
+            config.validate(),
+            Err(PlatformError::InvalidFrameInterval)
+        ));
         config.frame_interval = None;
         assert!(config.validate().is_ok());
     }

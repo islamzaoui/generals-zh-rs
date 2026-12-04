@@ -3,15 +3,15 @@
 
 use crate::{W3dChunk, W3dError};
 
-#[path = "asset-modules/types_mesh.rs"]
-mod mesh_types;
 #[path = "asset-modules/types_animation.rs"]
 mod animation_types;
+#[path = "asset-modules/types_mesh.rs"]
+mod mesh_types;
 #[path = "asset-modules/types_objects.rs"]
 mod object_types;
 
-pub use mesh_types::*;
 pub use animation_types::*;
+pub use mesh_types::*;
 pub use object_types::*;
 
 /// A decoded top-level W3D render asset.
@@ -44,20 +44,18 @@ pub enum W3dAsset {
     },
 }
 
+#[path = "asset-modules/animation.rs"]
+mod animation;
+#[path = "asset-modules/collision.rs"]
+mod collision;
 #[path = "asset-modules/common.rs"]
 mod common;
 #[path = "asset-modules/mesh.rs"]
 mod mesh;
-#[path = "asset-modules/collision.rs"]
-mod collision;
-#[path = "asset-modules/animation.rs"]
-mod animation;
 #[path = "asset-modules/objects.rs"]
 mod objects;
 pub(super) use animation::{
-    decode_adaptive_delta_channel,
-    decode_classic_bit_channels,
-    decode_compressed_bit_channels,
+    decode_adaptive_delta_channel, decode_classic_bit_channels, decode_compressed_bit_channels,
 };
 #[cfg(test)]
 #[path = "asset-modules/tests/mod.rs"]

@@ -9,16 +9,14 @@
 mod assets;
 
 pub use assets::{
-    W3dAabTree, W3dAabTreeNode, W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox,
-    W3dCompressedAnimation,
-    W3dBitChannel, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
+    W3dAabTree, W3dAabTreeNode, W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBitChannel, W3dBox,
+    W3dCompressedAnimation, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
     W3dEmitterBlurAnimation, W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterFrameAnimation,
     W3dEmitterInfo, W3dEmitterInfoV2, W3dEmitterLineProperties, W3dEmitterProperties,
-    W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData, W3dVolumeRandomizer,
-    W3dHierarchy, W3dHlod, W3dMaterialInfo, W3dMaterialPass,
-    W3dFxShader, W3dShader, W3dTextureStage, W3dVertexMaterial, W3dVertexMaterialInfo,
-    W3dHlodLevel, W3dHlodSubObject, W3dMesh, W3dPivot,
-    W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
+    W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData, W3dFxShader, W3dHierarchy,
+    W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dPivot,
+    W3dShader, W3dSkinInfluence, W3dTexture, W3dTextureStage, W3dTriangle, W3dVertex,
+    W3dVertexMaterial, W3dVertexMaterialInfo, W3dVolumeRandomizer, decode_assets,
 };
 
 /// Maximum accepted nesting depth for untrusted W3D data.
@@ -257,7 +255,9 @@ pub enum W3dError {
         count: usize,
     },
     /// A fixed-record W3D array has an invalid byte length.
-    #[error("W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes")]
+    #[error(
+        "W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes"
+    )]
     InvalidArraySize {
         /// Parent object chunk identifier.
         parent: u32,
@@ -279,7 +279,9 @@ pub enum W3dError {
         texcoord_count: usize,
     },
     /// A triangle references a vertex beyond the mesh inventory.
-    #[error("W3D triangle {triangle} references vertex {index}, but mesh has {vertex_count} vertices")]
+    #[error(
+        "W3D triangle {triangle} references vertex {index}, but mesh has {vertex_count} vertices"
+    )]
     InvalidVertexIndex {
         /// Index of the malformed triangle.
         triangle: usize,
@@ -377,7 +379,9 @@ fn parse_region(
     let mut chunks = Vec::new();
     let mut offset = 0usize;
     while offset < bytes.len() {
-        *total_chunks = (*total_chunks).checked_add(1).ok_or(W3dError::TooManyChunks)?;
+        *total_chunks = (*total_chunks)
+            .checked_add(1)
+            .ok_or(W3dError::TooManyChunks)?;
         if *total_chunks > MAX_CHUNK_COUNT {
             return Err(W3dError::TooManyChunks);
         }

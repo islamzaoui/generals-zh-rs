@@ -1,8 +1,8 @@
 //! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h HLOD, box and emitter records.
 //! Public HLOD, collision box, and particle-emitter types.
 
-use crate::W3dChunk;
 use super::mesh_types::W3dShader;
+use crate::W3dChunk;
 
 /// A model attached to a hierarchy bone in an HLOD level.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,7 +96,6 @@ pub struct W3dEmitterInfo {
     /// Final RGBA color.
     pub end_color: [u8; 4],
 }
-
 
 /// Parameters used by W3D's randomized particle creation and velocity systems.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -192,7 +191,6 @@ pub struct W3dEmitterUserData {
     /// Original parameter bytes, retained losslessly.
     pub string_parameter_bytes: Vec<u8>,
 }
-
 
 /// Fixed-width rendering and motion settings for line particle emitters.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -80,9 +80,6 @@ pub struct W3dMesh {
     pub chunks: Vec<W3dChunk>,
 }
 
-
-
-
 /// One node in a W3D axis-aligned bounding-box collision tree.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct W3dAabTreeNode {
@@ -99,7 +96,9 @@ pub struct W3dAabTreeNode {
 impl W3dAabTreeNode {
     /// Returns whether this node is a leaf containing polygon references.
     #[must_use]
-    pub const fn is_leaf(self) -> bool { self.front_or_poly0 & 0x8000_0000 != 0 }
+    pub const fn is_leaf(self) -> bool {
+        self.front_or_poly0 & 0x8000_0000 != 0
+    }
 }
 
 /// Axis-aligned collision/culling tree attached to a W3D mesh.
@@ -127,7 +126,6 @@ pub struct W3dMaterialInfo {
     /// Number of texture records.
     pub texture_count: u32,
 }
-
 
 /// One programmable W3D FX shader definition.
 #[derive(Debug, Clone, PartialEq, Eq)]

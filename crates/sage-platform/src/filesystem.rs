@@ -71,20 +71,28 @@ impl PlatformFileSystem {
     /// Returns an error if the temporary file cannot be written or renamed.
     pub fn write_atomic(path: impl AsRef<Path>, contents: &[u8]) -> Result<(), PlatformError> {
         let path = path.as_ref();
-        let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         std::fs::create_dir_all(parent)?;
         let file_name = path.file_name().unwrap_or_default().to_string_lossy();
         let nonce = TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
         let temporary = parent.join(format!(".{file_name}.{}.{}.tmp", std::process::id(), nonce));
         let result = (|| {
-            let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary)?;
             file.write_all(contents)?;
             file.sync_all()?;
             drop(file);
             std::fs::rename(&temporary, path)?;
             Ok::<(), std::io::Error>(())
         })();
-        if result.is_err() { let _ = std::fs::remove_file(&temporary); }
+        if result.is_err() {
+            let _ = std::fs::remove_file(&temporary);
+        }
         result.map_err(PlatformError::from)
     }
 
@@ -136,7 +144,11 @@ impl PlatformFileSystem {
         path: impl AsRef<Path>,
         truncate: bool,
     ) -> Result<std::fs::File, PlatformError> {
-        Ok(OpenOptions::new().write(true).create(true).truncate(truncate).open(path)?)
+        Ok(OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(truncate)
+            .open(path)?)
     }
 
     /// Removes a file.
@@ -254,7 +266,10 @@ mod tests {
         let atomic = nested.join("atomic.txt");
         PlatformFileSystem::write_atomic(&atomic, b"initial contents").unwrap();
         PlatformFileSystem::write_atomic(&atomic, b"complete replacement").unwrap();
-        assert_eq!(PlatformFileSystem::read_to_string(&atomic).unwrap(), "complete replacement");
+        assert_eq!(
+            PlatformFileSystem::read_to_string(&atomic).unwrap(),
+            "complete replacement"
+        );
         let mut streamed = PlatformFileSystem::open_write(&atomic, true).unwrap();
         use std::io::Write as _;
         streamed.write_all(b"streamed").unwrap();
