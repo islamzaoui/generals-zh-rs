@@ -18,8 +18,8 @@
 
 Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`docs/determinism-and-sync.md`](docs/determinism-and-sync.md) | [`docs/assets-and-modding.md`](docs/assets-and-modding.md)
 
-- [ ] **1.1 Deterministic Math (`sage-math`)**: Port `WWMath` (`Vector2/3/4`, `Matrix3/3D/4`, `Quaternion`, `Plane`, `AABox`, `OBBox`, `Sphere`) and `GameMath`/`fdlibm` deterministic trig/sqrt/fast-math routines.
-- [ ] **1.2 Core Runtime & Utilities (`sage-core`)**: Port `WWLib` primitives, `AsciiString`/`UnicodeString` adapters, `CRC32`, deterministic RNG (`GameRandom`), `BitFlags`, `NameKeyGenerator`, and subsystem lifecycle traits (`SubsystemInterface`).
+- [x] **1.1 Deterministic Math (`sage-math`)**: Implemented WWMath-compatible `Vector2/3/4` operations, row-major `Matrix3x3`, 3x4 affine `Matrix3D`, 4x4 storage via `glam::Mat4`, quaternion operations, planes, center/extent `AABox`, `OBBox` SAT intersections, spheres, scalar math wrappers, and interpolated fast trig tables. Cross-language bit-exact GameMath parity remains a Phase 7 golden-vector validation item.
+- [x] **1.2 Core Runtime & Utilities (`sage-core`)**: Implemented incremental IEEE CRC32, Windows-1252 `AsciiString` and UTF-16 `UnicodeString` copy-on-write adapters, the three independent six-word carry-chain `GameRandom` streams, generic fixed-width `BitFlags`, retail-order `NameKeyGenerator`, and deterministic subsystem lifecycle orchestration with rollback.
 - [x] **1.3 Virtual File System & `.big` Archives (`sage-vfs`)**:
   - [x] Implement `BIGF`/`BIG4` archive parser and memory-mapped reader.
   - [x] Implement standalone Windows/Steam/EA-App locator for **Generals** + **Zero Hour** asset directories.
@@ -30,11 +30,11 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 ### Phase 1 implementation progress
 
-- Added deterministic geometry types and compatibility aliases in `sage-math`; the full WWMath/GameMath parity port remains open.
-- Added incremental IEEE CRC-32 and expanded `NameKeyGenerator` tests in `sage-core`; the original `GameRandom` and string adapters remain open.
+- **Phase 1.1 implementation completed:** `sage-math` now exposes WWMath vector extension traits, 3x3 and 3x4 affine matrix types, quaternion conversion/rotation/slerp, 4x4 storage, Plane classification/intersection, min/max and center/extent AABox representations, OBB separating-axis tests, sphere construction/union/transforms, scalar wrappers and generated fast trig tables. Fast tables preserve the original table sizes/interpolation/fallback behavior; tables are generated from `libm` rather than consuming the exact upstream generated C table bytes.
+- **Phase 1.2 implementation completed:** `sage-core` now includes incremental IEEE CRC32, explicitly Windows-1252/UTF-16 copy-on-write strings, separate Audio/Client/Logic six-word RNG streams seeded and advanced like the pinned source, snapshot/restore and logic-state CRC, fixed-width flags, exact-case and lowercase name-key allocation starting at ID 1, retail Zero Hour startup key seeding, and ordered subsystem initialization/reset/shutdown with rollback.
 - Added a read-only memory-mapped BIGF/BIG4 reader. BIGF header parsing follows the pinned upstream mixed-endian layout (archive size little-endian; file count, data offset, entry offsets and sizes big-endian). BIG4 uses the documented compatible directory layout; its fixture is synthetic because the pinned Generals/Zero Hour C++ source itself only accepts BIGF.
 - **Phase 1.3 completed:** recursive loose-file and BIG archive indexing/reads; case-insensitive virtual paths; traversal rejection; Windows registry discovery for Generals/Zero Hour and Steam; Steam multi-library discovery via both legacy and current `libraryfolders.vdf` formats; EA App directory scans; CLI and `generals-zh.toml` overrides; mandatory asset-archive validation; Documents user Maps discovery; duplicate `Data/INI/INIZH.big` suppression matching the pinned CRC workaround; and startup integration in `generals-zh`. Mount precedence is mod loose files, reverse-lexically mounted mod archives, user Maps loose files, Zero Hour archives in lexical order (so PatchZH.big precedes TexturesZH.big), then Generals base archives.
-- Phase 1.1 and 1.2 remain partial: full WWMath/GameMath parity, GameRandom, and string adapters are still open. Phase 1.4 remains open: INI directive expansion, FieldParse descriptor tables, and the INI schema registry are not yet implemented.
+- **Remaining verification caveat:** the Rust math layer uses `libm` software routines and generates fast lookup tables from those functions. It avoids platform `std` transcendental calls, but has not yet been proven bit-identical to the pinned `GameMath` C implementation on MSVC/Windows. Phase 7.1 must compare shared golden vectors, including edge cases and operation ordering, before claiming retail replay parity. Phase 1.4 remains open: INI directive expansion, FieldParse descriptor tables, and INI schema registry are not yet implemented.
 
 ---
 
