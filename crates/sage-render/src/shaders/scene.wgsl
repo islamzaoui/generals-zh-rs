@@ -78,6 +78,7 @@ struct VertexOutput {
     @location(12) mapper_params1: vec4<f32>,
     @location(13) @interpolate(flat) material_flags: u32,
     @location(14) view_distance: f32,
+    @location(15) world_position: vec3<f32>,
 };
 
 fn environment_uv(direction: vec3<f32>) -> vec2<f32> {
@@ -209,6 +210,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     output.mapper_params1 = input.mapper_params1;
     output.material_flags = input.material_flags;
     output.view_distance = distance(camera.view_position.xyz, world_position.xyz);
+    output.world_position = world_position.xyz;
     output.color = input.color;
     output.ambient = input.ambient;
     output.emissive = input.emissive;
@@ -304,6 +306,39 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 
     if total > 0.0001 {
         color = albedo;
+    }
+
+    // Water has its own fresnel/reflection/specular path. WaterMesh supplies
+    // deterministic wave normals on the CPU; the time term adds a subtle
+    // independent ripple so the material remains animated between mesh updates.
+    if material.flags2.y == 2u {
+        let view_direction = normalize(camera.view_position.xyz - input.world_position);
+        let normal = normalize(input.normal + vec3<f32>(
+            0.025 * sin(input.world_position.x * 0.08 + material.mapper_time.x * 1.7),
+            0.0,
+            0.025 * cos(input.world_position.z * 0.09 - material.mapper_time.x * 1.3)
+        ));
+        let fresnel = pow(1.0 - clamp(abs(dot(normal, view_direction)), 0.0, 1.0), 5.0);
+        let reflection_direction = reflect(-view_direction, normal);
+        let reflection_uv = environment_uv(reflection_direction);
+        let reflection = textureSample(texture_stage1, sampler_stage1, reflection_uv);
+        let sun_direction = normalize(material.light_direction.xyz);
+        let half_vector = normalize(sun_direction + view_direction);
+        let specular = pow(max(dot(normal, half_vector), 0.0), 48.0);
+        let base_water = color.rgb * (0.45 + 0.25 * max(dot(normal, sun_direction), 0.0));
+        let reflected = mix(base_water, reflection.rgb, 0.25 + 0.6 * fresnel);
+        let water_rgb = reflected + material.light_color.rgb * specular * (0.25 + 0.75 * fresnel);
+        let water_alpha = clamp(color.a * 0.72 + fresnel * 0.2, 0.12, 0.92);
+        var water_color = vec4<f32>(water_rgb, water_alpha);
+        if material.fog_range.z > 0.5 {
+            let fog_factor = clamp(
+                (input.view_distance - material.fog_range.x) /
+                    max(material.fog_range.y - material.fog_range.x, 0.0001),
+                0.0, 1.0
+            );
+            water_color = vec4<f32>(mix(water_color.rgb, material.fog_color.rgb, fog_factor), water_color.a);
+        }
+        return water_color;
     }
 
     // UI sprites and projected shadows retain their authored flat color;
