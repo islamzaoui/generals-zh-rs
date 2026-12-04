@@ -3,8 +3,11 @@
 #![warn(missing_docs)]
 
 pub mod big_archive;
+pub mod discovery;
 
-use std::collections::BTreeMap;
+pub use discovery::{AssetDiscoveryOptions, discover_asset_locations};
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,14 +20,35 @@ pub enum VfsError {
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     /// Invalid BIG archive header.
-    #[error("invalid BIG archive magic in {0}")]
+    #[error("invalid BIG archive magic or header in {0}")]
     InvalidBigHeader(PathBuf),
-    /// BIGF directory entries or file ranges are malformed.
+    /// BIG archive directory entries or file ranges are malformed.
     #[error("invalid BIG archive directory in {0}")]
     InvalidBigDirectory(PathBuf),
-    /// A mount is neither a directory nor a supported BIGF archive.
+    /// A mount is neither a directory nor a supported BIG archive.
     #[error("unsupported mount path {0}")]
     InvalidMount(PathBuf),
+    /// A configuration file could not be parsed.
+    #[error("invalid asset configuration {path}: {message}")]
+    InvalidConfig {
+        /// Configuration file path.
+        path: PathBuf,
+        /// Parser error message.
+        message: String,
+    },
+    /// A supported command-line option is missing its value.
+    #[error("missing value for command-line option {0}")]
+    InvalidArgument(String),
+    /// A required asset archive is missing.
+    #[error("missing required {game} archive {archive} in {directory}")]
+    MissingRequiredArchive {
+        /// Game installation name.
+        game: &'static str,
+        /// Required archive file name.
+        archive: &'static str,
+        /// Installation directory that was checked.
+        directory: PathBuf,
+    },
     /// Required game installation directory was not found.
     #[error("could not locate required game assets for {0}")]
     MissingGameAssets(&'static str),
@@ -37,8 +61,41 @@ pub struct AssetLocations {
     pub generals_dir: PathBuf,
     /// Zero Hour installation directory.
     pub zero_hour_dir: PathBuf,
-    /// Local mods directory.
+    /// Local mods directory, normally the application working directory's mods folder.
     pub mods_dir: PathBuf,
+    /// Optional retail Documents maps directory, mounted above game archives.
+    pub user_maps_dir: Option<PathBuf>,
+}
+
+impl AssetLocations {
+    /// Verifies the installation directories and mandatory base asset archives.
+    ///
+    /// Generals requires Textures.big, Terrain.big, W3D.big, and Audio.big.
+    /// Zero Hour requires TexturesZH.big, W3DZH.big, and INIZH.big. PatchZH.big
+    /// is optional because clean and patched distributions may differ.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a directory or required archive is missing.
+    pub fn validate(&self) -> Result<(), VfsError> {
+        if !self.generals_dir.is_dir() {
+            return Err(VfsError::MissingGameAssets("Command & Conquer: Generals"));
+        }
+        if !self.zero_hour_dir.is_dir() {
+            return Err(VfsError::MissingGameAssets("Command & Conquer: Generals – Zero Hour"));
+        }
+        validate_required_archives(
+            &self.generals_dir,
+            "Generals",
+            &["Textures.big", "Terrain.big", "W3D.big", "Audio.big"],
+        )?;
+        validate_required_archives(
+            &self.zero_hour_dir,
+            "Zero Hour",
+            &["TexturesZH.big", "W3DZH.big", "INIZH.big"],
+        )?;
+        Ok(())
+    }
 }
 
 #[derive(Debug)]
@@ -53,12 +110,26 @@ enum FileSource {
     Big { mount_index: usize, entry: String },
 }
 
-/// Normalized virtual path key (lowercase, forward-slash separated).
+/// Normalizes a virtual path to lowercase forward-slash form.
+///
+/// Empty components and current-directory components are removed. Parent
+/// traversal, NUL bytes, and paths that normalize to an empty value are rejected
+/// by returning an empty string.
 #[must_use]
 pub fn normalize_vfs_path(path: &str) -> String {
-    path.replace('\\', "/")
-        .trim_start_matches('/')
-        .to_ascii_lowercase()
+    if path.contains('\0') {
+        return String::new();
+    }
+    let normalized = path.replace('\\', "/");
+    let mut components = Vec::new();
+    for component in normalized.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => return String::new(),
+            value => components.push(value.to_ascii_lowercase()),
+        }
+    }
+    components.join("/")
 }
 
 /// Layered virtual file system. Earlier mounts override later mounts.
@@ -70,19 +141,21 @@ pub struct VirtualFileSystem {
 }
 
 impl VirtualFileSystem {
-    /// Registers a loose directory or BIGF archive in priority order.
+    /// Registers a loose directory or BIGF/BIG4 archive in priority order.
     ///
     /// The first mounted source containing a virtual path wins.
     ///
     /// # Errors
     ///
-    /// Returns an error if the path cannot be read or is not a directory or BIGF archive.
+    /// Returns an error if the path cannot be read or is not a directory or BIG archive.
     pub fn add_mount(&mut self, path: impl AsRef<Path>) -> Result<(), VfsError> {
         let path = path.as_ref();
         if path.is_dir() {
             self.mount_directory(path)
         } else if path.is_file()
-            && path.extension().is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
+            && path.extension().is_some_and(|extension| {
+                extension.to_string_lossy().eq_ignore_ascii_case("big")
+            })
         {
             self.mount_big(path)
         } else {
@@ -96,7 +169,7 @@ impl VirtualFileSystem {
     ///
     /// # Errors
     ///
-    /// Returns an error if a directory cannot be enumerated.
+    /// Returns an error if the directory cannot be enumerated.
     pub fn mount_directory(&mut self, root: impl AsRef<Path>) -> Result<(), VfsError> {
         let root = root.as_ref().to_path_buf();
         if !root.is_dir() {
@@ -114,10 +187,13 @@ impl VirtualFileSystem {
                 if file_type.is_dir() {
                     pending.push(path);
                 } else if file_type.is_file() {
-                    let relative = path.strip_prefix(&root)
+                    let relative = path
+                        .strip_prefix(&root)
                         .map_err(|_| VfsError::InvalidMount(root.clone()))?;
                     let key = normalize_vfs_path(&relative.to_string_lossy());
-                    discovered.entry(key).or_insert(FileSource::Loose(path));
+                    if !key.is_empty() {
+                        discovered.entry(key).or_insert(FileSource::Loose(path));
+                    }
                 }
             }
         }
@@ -130,7 +206,7 @@ impl VirtualFileSystem {
         Ok(())
     }
 
-    /// Mounts a memory-mapped BIGF archive.
+    /// Mounts a memory-mapped BIGF or BIG4 archive.
     ///
     /// # Errors
     ///
@@ -140,36 +216,46 @@ impl VirtualFileSystem {
         let mount_index = self.mounts.len();
         for entry in archive.file_names() {
             let key = normalize_vfs_path(entry);
-            self.index.entry(key.clone()).or_insert_with(|| FileSource::Big {
-                mount_index,
-                entry: key,
-            });
+            if !key.is_empty() {
+                self.index.entry(key.clone()).or_insert_with(|| FileSource::Big {
+                    mount_index,
+                    entry: key,
+                });
+            }
         }
         self.mount_paths.push(archive.path().to_path_buf());
         self.mounts.push(Mount::Big(archive));
         Ok(())
     }
 
-    /// Mounts mods, Zero Hour, and Generals assets in documented override order.
+    /// Mounts assets with Zero Hour-compatible override precedence.
     ///
-    /// Mod loose files override mod archives; Zero Hour overrides Generals.
+    /// Highest to lowest: mod loose files; mod BIG archives (reverse lexical
+    /// mounting, matching the legacy overwrite-on-load behavior); user Maps
+    /// loose files; Zero Hour BIG archives; Generals base BIG archives.
     ///
     /// # Errors
     ///
-    /// Returns an error if a directory cannot be enumerated or a BIGF archive is invalid.
+    /// Returns an error if a configured directory cannot be enumerated or an archive is invalid.
     pub fn mount_asset_locations(&mut self, locations: &AssetLocations) -> Result<(), VfsError> {
         if locations.mods_dir.is_dir() {
             self.mount_directory(&locations.mods_dir)?;
-            for archive in sorted_big_archives(&locations.mods_dir)? {
+            let mut mod_archives = sorted_big_archives(&locations.mods_dir)?;
+            mod_archives.reverse();
+            for archive in mod_archives {
                 self.mount_big(archive)?;
             }
         }
 
-        self.mount_directory(&locations.zero_hour_dir)?;
+        if let Some(user_maps_dir) = locations.user_maps_dir.as_deref() {
+            if user_maps_dir.is_dir() {
+                self.mount_directory(user_maps_dir)?;
+            }
+        }
+
         for archive in sorted_big_archives(&locations.zero_hour_dir)? {
             self.mount_big(archive)?;
         }
-
         for archive in sorted_big_archives(&locations.generals_dir)? {
             self.mount_big(archive)?;
         }
@@ -185,7 +271,8 @@ impl VirtualFileSystem {
     /// Checks whether a virtual path exists (case-insensitive).
     #[must_use]
     pub fn exists(&self, virtual_path: &str) -> bool {
-        self.index.contains_key(&normalize_vfs_path(virtual_path))
+        let key = normalize_vfs_path(virtual_path);
+        !key.is_empty() && self.index.contains_key(&key)
     }
 
     /// Reads a virtual file, returning None when no mounted source contains it.
@@ -195,6 +282,9 @@ impl VirtualFileSystem {
     /// Returns an I/O error if a loose file cannot be read.
     pub fn read(&self, virtual_path: &str) -> Result<Option<Vec<u8>>, VfsError> {
         let key = normalize_vfs_path(virtual_path);
+        if key.is_empty() {
+            return Ok(None);
+        }
         let Some(source) = self.index.get(&key) else {
             return Ok(None);
         };
@@ -226,23 +316,59 @@ impl VirtualFileSystem {
     }
 }
 
+fn validate_required_archives(
+    directory: &Path,
+    game: &'static str,
+    required: &[&'static str],
+) -> Result<(), VfsError> {
+    let archives = sorted_big_archives(directory)?;
+    let names = archives
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .collect::<BTreeSet<_>>();
+    for archive in required {
+        if !names.contains(&archive.to_ascii_lowercase()) {
+            return Err(VfsError::MissingRequiredArchive {
+                game,
+                archive,
+                directory: directory.to_path_buf(),
+            });
+        }
+    }
+    Ok(())
+}
+
 fn sorted_big_archives(directory: &Path) -> Result<Vec<PathBuf>, VfsError> {
     if !directory.is_dir() {
         return Err(VfsError::InvalidMount(directory.to_path_buf()));
     }
-    let mut archives = fs::read_dir(directory)?
-        .map(|entry| entry.map(|entry| entry.path()))
-        .collect::<Result<Vec<_>, _>>()?
-        .into_iter()
-        .filter(|path| {
-            path.is_file()
-                && path.extension()
-                    .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
-        })
-        .collect::<Vec<_>>();
+
+    let mut archives = Vec::new();
+    let mut pending = vec![directory.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let mut entries = fs::read_dir(&current)?.collect::<Result<Vec<_>, _>>()?;
+        entries.sort_by_key(std::fs::DirEntry::file_name);
+        for entry in entries.into_iter().rev() {
+            let file_type = entry.file_type()?;
+            if file_type.is_dir() {
+                pending.push(entry.path());
+            } else if file_type.is_file()
+                && entry.path().extension().is_some_and(|extension| {
+                    extension.to_string_lossy().eq_ignore_ascii_case("big")
+                })
+            {
+                archives.push(entry.path());
+            }
+        }
+    }
+
     archives.sort_by_key(|path| {
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-        (name != "patchzh.big", name)
+        path.strip_prefix(directory)
+            .unwrap_or(path)
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase()
     });
     Ok(archives)
 }
@@ -276,25 +402,47 @@ mod tests {
     }
 
     #[test]
-    fn traversal_paths_do_not_resolve_to_loose_files() {
+    fn traversal_paths_and_absolute_paths_are_not_indexed_as_virtual_files() {
         let root = temp_dir("traversal");
         fs::create_dir_all(&root).unwrap();
         fs::write(root.join("safe.txt"), b"safe").unwrap();
         let mut vfs = VirtualFileSystem::default();
         vfs.mount_directory(&root).unwrap();
         assert_eq!(vfs.read("../safe.txt").unwrap(), None);
+        assert_eq!(vfs.read("safe.txt").unwrap(), Some(b"safe".to_vec()));
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
-    fn archive_sort_puts_zero_hour_patch_first() {
-        let root = temp_dir("sort");
+    fn sorted_archive_discovery_is_recursive_and_case_insensitive() {
+        let root = temp_dir("archive-recursive");
+        fs::create_dir_all(root.join("nested")).unwrap();
+        fs::write(root.join("nested").join("W3D.BIG"), b"").unwrap();
+        fs::write(root.join("PatchZH.big"), b"").unwrap();
+        let sorted = sorted_big_archives(&root).unwrap();
+        assert_eq!(sorted.len(), 2);
+        assert!(sorted[0].ends_with("PatchZH.big"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn required_archive_validation_is_case_insensitive() {
+        let root = temp_dir("validate");
         fs::create_dir_all(&root).unwrap();
-        for name in ["W3DZH.big", "PatchZH.big", "INIZH.big"] {
+        for name in ["textures.big", "terrain.big", "w3d.big", "audio.big"] {
             fs::write(root.join(name), b"").unwrap();
         }
-        let sorted = sorted_big_archives(&root).unwrap();
-        assert_eq!(sorted[0].file_name().unwrap(), "PatchZH.big");
+        assert!(validate_required_archives(
+            &root,
+            "Generals",
+            &["Textures.big", "Terrain.big", "W3D.big", "Audio.big"],
+        ).is_ok());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn normalization_rejects_parent_traversal() {
+        assert_eq!(normalize_vfs_path("../outside.ini"), "");
+        assert_eq!(normalize_vfs_path("Data/./INI/Test.INI"), "data/ini/test.ini");
     }
 }
