@@ -35,8 +35,6 @@ pub struct MeshDraw<'a> {
     pub texture_set: Option<&'a GpuTextureSet>,
     /// Optional decoded W3D fixed-function shader state.
     pub shader: Option<W3dShader>,
-    /// Optional W3D fixed-function shader state.
-    pub shader: Option<W3dShader>,
 }
 
 /// Owns a device, swapchain, depth target, and base 3D render pipeline.

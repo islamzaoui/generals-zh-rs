@@ -42,8 +42,6 @@ pub enum W3dChunkType {
     MeshUserText = 0x00c,
     /// Per-vertex shade index array.
     VertexShadeIndices = 0x022,
-    /// Mesh user text.
-    MeshUserText = 0x00c,
     /// Mesh vertex influences.
     VertexInfluences = 0x00e,
     /// Version 3 mesh header.

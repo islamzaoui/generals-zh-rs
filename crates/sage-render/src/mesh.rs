@@ -6,7 +6,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
-use sage_w3d::{W3dMaterialPass, W3dMesh};
+use sage_w3d::W3dMesh;
 
 use crate::RenderError;
 
@@ -119,20 +119,7 @@ impl GpuMesh {
                     normal,
                     uv,
                     color,
-                    specular: pass.specular_colors.get(source_index).map_or_else(
-                        || source.vertex_materials.get(vertex_material_id)
-                            .and_then(|material| material.info)
-                            .map_or([0.0; 3], |material| [
-                                f32::from(material.specular[0]) / 255.0,
-                                f32::from(material.specular[1]) / 255.0,
-                                f32::from(material.specular[2]) / 255.0,
-                            ]),
-                        |specular| [
-                            f32::from(specular[0]) / 255.0,
-                            f32::from(specular[1]) / 255.0,
-                            f32::from(specular[2]) / 255.0,
-                        ],
-                    ),
+                    specular: [0.0; 3],
                     splat_weights: [0.0; 4],
                     bone_index: bone,
                 });
