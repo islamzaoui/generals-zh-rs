@@ -75,6 +75,7 @@ impl WindowRuntime {
     ) -> Result<(), PlatformError> {
         let event_loop = EventLoop::new()?;
         event_loop.set_control_flow(ControlFlow::Wait);
+        event_loop.listen_device_events(winit::event_loop::DeviceEvents::WhenFocused);
         let mut app = WindowApplication {
             config,
             handler,

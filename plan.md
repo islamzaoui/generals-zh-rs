@@ -53,6 +53,14 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 - [ ] **2.4 Audio (`sage-audio`)**: Port `AudioManager` and `OpenAL`/`Miles` semantics onto `kira` (2D/3D spatial SFX, speech, music streaming, `.wav`/`.mp3`).
 - [ ] **2.5 Video (`sage-video`)**: Implement video stream decoder interface (Bink `.bik` replacement/adapter) for intro and campaign briefings.
 
+### Phase 2 implementation progress
+
+- **2.1 Platform & Windowing:** Added a `winit 0.30` application event loop, high-DPI logical window sizing, window/input event forwarding, focused raw-device event delivery, optional cursor capture, and portable filesystem operations through `sage-platform`. Unit tests cover configuration defaults and filesystem behavior; target-platform runtime validation remains pending.
+- **2.2 W3D Asset Loader:** Added a bounded recursive W3D chunk parser that preserves unknown leaf payloads, distinguishes container chunks using the size MSB, validates parent boundaries, and rejects truncated or oversized chunks. Typed mesh/hierarchy/animation decoding and real-asset fixture validation remain pending.
+- Phase 2 checklist items remain unchecked until the implementations are integrated and verified on the target Windows build.
+
+---
+
 ---
 
 ## Phase 3: SAGE UI & Localization (`sage-ui`)
