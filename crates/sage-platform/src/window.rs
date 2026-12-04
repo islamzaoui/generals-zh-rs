@@ -1,7 +1,5 @@
 //! Desktop window creation, event dispatch, and input capture.
 
-use std::sync::Arc;
-
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -49,9 +47,6 @@ impl Default for WindowConfig {
 pub trait PlatformEventHandler {
     /// Called whenever the application resumes and its window is available.
     fn resumed(&mut self, _window: &Window) {}
-
-    /// Called with a shared window handle suitable for creating a GPU surface.
-    fn resumed_shared(&mut self, _window: Arc<Window>) {}
 
     /// Called for events associated with the application window.
     fn window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
@@ -115,7 +110,7 @@ impl WindowRuntime {
 struct WindowApplication<H> {
     config: WindowConfig,
     handler: H,
-    window: Option<Arc<Window>>,
+    window: Option<Window>,
     failure: Option<String>,
 }
 
@@ -131,7 +126,7 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             .with_resizable(self.config.resizable);
 
         let window = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::new(window),
+            Ok(window) => window,
             Err(error) => {
                 self.failure = Some(error.to_string());
                 event_loop.exit();
@@ -149,7 +144,6 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         }
 
         self.handler.resumed(&window);
-        self.handler.resumed_shared(window.clone());
         self.window = Some(window);
     }
 

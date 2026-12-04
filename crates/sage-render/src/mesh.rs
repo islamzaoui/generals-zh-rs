@@ -53,9 +53,9 @@ pub struct GpuMesh {
 impl GpuMesh {
     /// Uploads decoded W3D positions, normals, triangles, and skin bone indices.
     ///
-    /// Missing normals are replaced by an up vector and missing skin data uses
-    /// the identity bone. UVs remain zero until the corresponding W3D texture
-    /// stage is decoded; original material chunks remain in the asset.
+    /// W3D stage-zero UV coordinates and first-pass vertex colors are expanded
+    /// across face vertices, preserving UV seams. Missing normals use an up
+    /// vector and missing skin data uses the identity bone.
     ///
     /// # Errors
     /// Returns an error if geometry is missing or bone indices exceed the palette.

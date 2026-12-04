@@ -340,7 +340,7 @@ impl SpriteBatch {
             ([x, y + h, 0.0], [quad.uv_min[0], quad.uv_max[1]]),
             ([x + w, y + h, 0.0], [quad.uv_max[0], quad.uv_max[1]]),
         ] {
-            let mut vertex = RenderVertex::new(position, [0.0, 0.0, 1.0], uv);
+            let mut vertex = RenderVertex::new(position, [0.35, 0.8, 0.45], uv);
             vertex.color = quad.color;
             self.vertices.push(vertex);
         }

@@ -119,7 +119,7 @@ pub fn decode_tga(bytes: &[u8]) -> Result<TextureImage, TextureError> {
             let src = start + (sy * w + sx) * channels;
             let dst = (y * w + x) * 4;
             match channels {
-                1 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src]; 4]),
+                1 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src], bytes[src], bytes[src], 255]),
                 3 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src + 2], bytes[src + 1], bytes[src], 255]),
                 4 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src + 2], bytes[src + 1], bytes[src], bytes[src + 3]]),
                 _ => unreachable!(),
@@ -202,6 +202,7 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
 pub struct GpuTexture {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
     bind_group: wgpu::BindGroup,
 }
 impl GpuTexture {
@@ -265,15 +266,24 @@ impl GpuTexture {
             mipmap_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        // A single-texture binding duplicates the same image into all four
+        // splat channels so it remains a valid fallback for ordinary meshes.
+        let entries = [
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&view) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&sampler) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&view) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&sampler) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&view) },
+            wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&sampler) },
+        ];
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sage-render-texture-bind-group"),
             layout,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
-            ],
+            entries: &entries,
         });
-        Ok(Self { texture, view, bind_group })
+        Ok(Self { texture, view, sampler, bind_group })
     }
     /// Returns the underlying wgpu texture.
     #[must_use]
@@ -281,6 +291,40 @@ impl GpuTexture {
     /// Returns the texture view.
     #[must_use]
     pub fn view(&self) -> &wgpu::TextureView { &self.view }
+    pub(crate) fn bind_group(&self) -> &wgpu::BindGroup { &self.bind_group }
+}
+
+/// A four-layer GPU texture binding used by terrain splat rendering.
+pub struct GpuTextureSet {
+    bind_group: wgpu::BindGroup,
+}
+
+impl GpuTextureSet {
+    /// Builds a four-texture binding from already-uploaded images.
+    #[must_use]
+    pub fn new(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        layers: [&GpuTexture; 4],
+    ) -> Self {
+        let entries = [
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&layers[0].view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&layers[0].sampler) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&layers[1].view) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&layers[1].sampler) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&layers[2].view) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&layers[2].sampler) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&layers[3].view) },
+            wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&layers[3].sampler) },
+        ];
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sage-render-terrain-splat-bind-group"),
+            layout,
+            entries: &entries,
+        });
+        Self { bind_group }
+    }
+
     pub(crate) fn bind_group(&self) -> &wgpu::BindGroup { &self.bind_group }
 }
 #[cfg(test)]

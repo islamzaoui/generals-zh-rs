@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
+use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
     mesh::GpuMesh,
-    texture::{GpuTexture, TextureImage},
+    texture::{GpuTexture, GpuTextureSet, TextureImage},
     RenderError,
 };
 
@@ -28,6 +29,8 @@ pub struct MeshDraw<'a> {
     pub mesh: &'a GpuMesh,
     /// Albedo texture, or the renderer white texture when absent.
     pub texture: Option<&'a GpuTexture>,
+    /// Optional four-layer texture set used by terrain splatting.
+    pub texture_set: Option<&'a GpuTextureSet>,
 }
 
 /// Owns a device, swapchain, depth target, and base 3D render pipeline.
@@ -158,22 +161,26 @@ impl WgpuRenderer {
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sage-render-texture-layout"),
             entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
+                wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 3, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                wgpu::BindGroupLayoutEntry { binding: 4, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 5, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                wgpu::BindGroupLayoutEntry { binding: 6, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 7, visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
             ],
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -304,9 +311,10 @@ impl WgpuRenderer {
                 pass.set_bind_group(0, &self.camera_bind_group, &[]);
                 pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
                 pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
-                pass.set_bind_group(3, draw.texture.map_or(
-                    self.white_texture.bind_group(), GpuTexture::bind_group,
-                ), &[]);
+                let texture_group = draw.texture_set.map(GpuTextureSet::bind_group)
+                    .or_else(|| draw.texture.map(GpuTexture::bind_group))
+                    .unwrap_or_else(|| self.white_texture.bind_group());
+                pass.set_bind_group(3, texture_group, &[]);
                 pass.set_vertex_buffer(0, draw.mesh.vertex_buffer().slice(..));
                 pass.set_index_buffer(draw.mesh.index_buffer().slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
@@ -324,6 +332,14 @@ impl WgpuRenderer {
     pub fn upload_texture(&self, image: &TextureImage) -> Result<GpuTexture, RenderError> {
         GpuTexture::upload(&self.device, &self.queue, &self.texture_layout, image)
             .map_err(|error| RenderError::Texture(error.to_string()))
+    }
+
+    /// Creates a bind group that maps four uploaded textures to the terrain splat channels.
+    ///
+    /// # Errors
+    /// Returns an error only if wgpu validation rejects the bind group.
+    pub fn create_texture_set(&self, layers: [&GpuTexture; 4]) -> GpuTextureSet {
+        GpuTextureSet::new(&self.device, &self.texture_layout, layers)
     }
 
     /// Uploads W3D geometry using this renderer's buffer layouts.

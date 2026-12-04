@@ -16,9 +16,21 @@ var<uniform> transform: TransformBlock;
 var<storage, read> bone_matrices: array<mat4x4<f32>>;
 
 @group(3) @binding(0)
-var base_texture: texture_2d<f32>;
+var texture_sand: texture_2d<f32>;
 @group(3) @binding(1)
-var base_sampler: sampler;
+var sampler_sand: sampler;
+@group(3) @binding(2)
+var texture_grass: texture_2d<f32>;
+@group(3) @binding(3)
+var sampler_grass: sampler;
+@group(3) @binding(4)
+var texture_rock: texture_2d<f32>;
+@group(3) @binding(5)
+var sampler_rock: sampler;
+@group(3) @binding(6)
+var texture_snow: texture_2d<f32>;
+@group(3) @binding(7)
+var sampler_snow: sampler;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -54,17 +66,15 @@ fn vs_main(input: VertexInput) -> VertexOutput {
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let weights = max(input.splat, vec4<f32>(0.0));
     let total = dot(weights, vec4<f32>(1.0));
-    var surface = vec3<f32>(1.0);
+    var albedo = textureSample(texture_sand, sampler_sand, input.uv);
     if total > 0.0001 {
         let w = weights / total;
-        let sand = vec3<f32>(0.48, 0.39, 0.24);
-        let grass = vec3<f32>(0.20, 0.36, 0.12);
-        let rock = vec3<f32>(0.38, 0.38, 0.36);
-        let snow = vec3<f32>(0.78, 0.82, 0.84);
-        surface = sand * w.x + grass * w.y + rock * w.z + snow * w.w;
+        albedo = textureSample(texture_sand, sampler_sand, input.uv) * w.x
+            + textureSample(texture_grass, sampler_grass, input.uv) * w.y
+            + textureSample(texture_rock, sampler_rock, input.uv) * w.z
+            + textureSample(texture_snow, sampler_snow, input.uv) * w.w;
     }
     let light_direction = normalize(vec3<f32>(0.35, 0.8, 0.45));
     let diffuse = max(dot(normalize(input.normal), light_direction), 0.18);
-    return textureSample(base_texture, base_sampler, input.uv)
-        * vec4<f32>(surface * diffuse, 1.0) * input.color;
+    return albedo * vec4<f32>(diffuse, diffuse, diffuse, 1.0) * input.color;
 }

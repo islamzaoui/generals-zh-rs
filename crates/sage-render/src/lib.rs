@@ -12,7 +12,7 @@ pub use batch::{BridgeMesh, RoadMesh, ShadowMesh, SpriteBatch, SpriteQuad, Water
 pub use mesh::{GpuMesh, MAX_SKIN_BONES, RenderVertex};
 pub use renderer::{MeshDraw, RendererConfig, WgpuRenderer};
 pub use terrain::TerrainMesh;
-pub use texture::{GpuTexture, TextureError, TextureFormat, TextureImage, TextureMip, decode_dds, decode_tga};
+pub use texture::{GpuTexture, GpuTextureSet, TextureError, TextureFormat, TextureImage, TextureMip, decode_dds, decode_tga};
 
 /// Rendering errors.
 #[derive(Debug, thiserror::Error)]
