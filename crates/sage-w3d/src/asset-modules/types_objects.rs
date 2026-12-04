@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h HLOD, box and emitter records.
 //! Public HLOD, collision box, and particle-emitter types.
 
 use crate::W3dChunk;

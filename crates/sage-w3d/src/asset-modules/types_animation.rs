@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h animation records.
 //! Public hierarchy and animation channel types.
 
 use crate::W3dChunk;

@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/aabtree.cpp and w3d_file.h.
 //! W3D mesh axis-aligned bounding-box collision tree decoder.
 
 use crate::{W3dChunk, W3dError};

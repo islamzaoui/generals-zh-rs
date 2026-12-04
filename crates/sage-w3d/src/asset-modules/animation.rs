@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/hanim.cpp, hcanim.cpp, motchan.cpp and w3d_file.h.
 //! W3D hierarchy, classic animation, and compressed animation decoder.
 
 use crate::{W3dChunk, W3dError};
