@@ -9,8 +9,8 @@
 
 - [x] Initialize Rust monorepo workspace with kebab-case crates (`Cargo.toml`, `.gitignore`, CI workflow).
 - [x] Add `AGENTS.md`, `plan.md`, and `/docs` technical specifications.
-- [ ] Clone `TheSuperHackers/GeneralsGameCode` into `external/generals-game-code` pinned to `a54a976724b7d794ce348160396f55fc38a861a5` ([`external/README.md`](external/README.md)).
-- [ ] Verify local Windows 10/11 toolchain (`x86_64-pc-windows-msvc`) and Steamworks SDK redistributable setup ([`docs/steamworks-multiplayer.md`](docs/steamworks-multiplayer.md)).
+- [x] Clone `TheSuperHackers/GeneralsGameCode` into `external/generals-game-code` pinned to `a54a976724b7d794ce348160396f55fc38a861a5` ([`external/README.md`](external/README.md)); verified the tracked submodule gitlink resolves to this exact commit.
+- [ ] Verify local Windows 10/11 toolchain (`x86_64-pc-windows-msvc`) and Steamworks SDK redistributable setup ([`docs/steamworks-multiplayer.md`](docs/steamworks-multiplayer.md)). This requires running the checks on the target Windows machine; the GitHub workspace cannot verify locally installed Visual Studio, Rust targets, or `steam_api64.dll`.
 
 ---
 
