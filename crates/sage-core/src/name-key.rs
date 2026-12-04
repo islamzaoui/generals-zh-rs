@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 /// Invalid name key; valid keys begin at one in the retail game.
 pub const NAMEKEY_INVALID: u32 = 0;
-/// Largest ID that safely fits in the retail 24-bit name-key field.
+/// Exclusive upper bound of the retail 23-bit name-key ID space.
 pub const NAMEKEY_MAX: u32 = 1 << 23;
 
 /// Stable 32-bit wrapper for the game's 24-bit name key.
@@ -35,11 +35,25 @@ impl NameKeyGenerator {
     #[must_use]
     pub fn new() -> Self { Self::default() }
 
+    /// Clears all names and returns the registry to its uninitialized state.
+    pub fn clear(&mut self) {
+        self.by_name.clear();
+        self.names.clear();
+        self.next_id = NAMEKEY_INVALID;
+    }
+
     /// Initializes (or resets) the registry; the first valid ID becomes one.
-    pub fn init(&mut self) { self.clear(); self.next_id = 1; }
+    pub fn init(&mut self) {
+        self.clear();
+        self.next_id = 1;
+    }
 
     /// Resets the registry to an empty initialized state.
     pub fn reset(&mut self) { self.init(); }
+
+    /// Returns whether init has established the first valid key ID.
+    #[must_use]
+    pub const fn is_initialized(&self) -> bool { self.next_id != NAMEKEY_INVALID }
 
     /// Interns a case-sensitive name, preserving its exact spelling.
     ///
@@ -85,7 +99,7 @@ impl NameKeyGenerator {
     fn intern(&mut self, name: &str) -> NameKey {
         assert_ne!(self.next_id, NAMEKEY_INVALID, "NameKeyGenerator::init must run before name interning");
         if let Some(key) = self.by_name.get(name) { return *key; }
-        assert!(self.next_id <= NAMEKEY_MAX, "retail 24-bit name-key space exhausted");
+        assert!(self.next_id < NAMEKEY_MAX, "retail 23-bit name-key space exhausted");
         let key = NameKey(self.next_id);
         self.next_id += 1;
         let owned = name.to_owned();
