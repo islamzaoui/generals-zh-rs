@@ -31,6 +31,9 @@ pub enum PoseError {
     /// A pivot fixup array does not match the hierarchy pivot count.
     #[error("pivot-fixup count does not match the hierarchy")]
     InvalidFixups,
+    /// An animation contains a non-finite or zero-length quaternion.
+    #[error("animation contains an invalid rotation quaternion")]
+    InvalidQuaternion,
 }
 
 /// One evaluated hierarchy pose.
@@ -117,11 +120,20 @@ pub fn evaluate_pose(
                 let mut euler = Vec3::ZERO;
                 let mut quaternion = None;
                 for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
-                    let values = sample_classic(&channel.values, channel.first_frame, channel.last_frame, frame);
                     match channel.flags {
-                        0..=2 => translation[channel.flags as usize] = values.first().copied().unwrap_or(0.0),
-                        3..=5 => euler[(channel.flags - 3) as usize] = values.first().copied().unwrap_or(0.0),
-                        6 if values.len() >= 4 => quaternion = Some(quat_from_file(&values)),
+                        0..=2 => {
+                            let values = sample_classic(&channel.values, channel.first_frame, channel.last_frame, frame);
+                            translation[channel.flags as usize] = values.first().copied().unwrap_or(0.0);
+                        }
+                        3..=5 => {
+                            let values = sample_classic(&channel.values, channel.first_frame, channel.last_frame, frame);
+                            euler[(channel.flags - 3) as usize] = values.first().copied().unwrap_or(0.0);
+                        }
+                        6 => {
+                            quaternion = Some(sample_classic_quaternion(
+                                &channel.values, channel.first_frame, channel.last_frame, frame,
+                            )?);
+                        }
                         _ => {}
                     }
                 }
@@ -135,15 +147,18 @@ pub fn evaluate_pose(
                 let mut translation = Vec3::ZERO;
                 let mut quaternion = None;
                 for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
-                    let values = sample_compressed(channel, frame, frame_count);
                     match channel.flags {
                         7..=9 => {
+                            let values = sample_compressed(channel, frame, frame_count);
                             translation[(channel.flags - 7) as usize] = values.first().copied().unwrap_or(0.0);
                         }
                         11..=13 => {
+                            let values = sample_compressed(channel, frame, frame_count);
                             translation[(channel.flags - 11) as usize] = values.first().copied().unwrap_or(0.0);
                         }
-                        10 | 14 if values.len() >= 4 => quaternion = Some(quat_from_file(&values)),
+                        10 | 14 => {
+                            quaternion = Some(sample_compressed_quaternion(channel, frame, frame_count)?);
+                        }
                         _ => {}
                     }
                 }
@@ -233,6 +248,71 @@ fn resolve_world(
     Ok(())
 }
 
+fn sample_classic_quaternion(
+    values: &[Vec<f32>],
+    first: u16,
+    last: u16,
+    frame: f32,
+) -> Result<Quat, PoseError> {
+    if values.is_empty() {
+        return Ok(Quat::IDENTITY);
+    }
+    let sample = frame.clamp(f32::from(first), f32::from(last)) - f32::from(first);
+    let low = (sample.floor() as usize).min(values.len() - 1);
+    let high = (low + 1).min(values.len() - 1);
+    sample_quaternion_values(values, low, high, sample.fract())
+}
+
+fn sample_compressed_quaternion(
+    channel: &W3dCompressedChannel,
+    frame: f32,
+    frame_count: u32,
+) -> Result<Quat, PoseError> {
+    if channel.values.is_empty() {
+        return Ok(Quat::IDENTITY);
+    }
+    if !channel.time_codes.is_empty() {
+        let upper = channel.time_codes.partition_point(|value| *value as f32 <= frame);
+        let low = upper.saturating_sub(1).min(channel.values.len() - 1);
+        let high = (low + 1).min(channel.values.len() - 1);
+        if low == high || channel.binary_movement.get(low).copied().unwrap_or(false) {
+            return sample_quaternion_values(&channel.values, low, low, 0.0);
+        }
+        let t0 = channel.time_codes[low] as f32;
+        let t1 = channel.time_codes[high] as f32;
+        let alpha = if t1 > t0 { ((frame - t0) / (t1 - t0)).clamp(0.0, 1.0) } else { 0.0 };
+        return sample_quaternion_values(&channel.values, low, high, alpha);
+    }
+    let position = (frame.clamp(0.0, frame_count.saturating_sub(1) as f32)
+        / frame_count.saturating_sub(1).max(1) as f32)
+        * channel.values.len().saturating_sub(1) as f32;
+    let low = position.floor() as usize;
+    let high = (low + 1).min(channel.values.len() - 1);
+    sample_quaternion_values(&channel.values, low, high, position.fract())
+}
+
+fn sample_quaternion_values(
+    values: &[Vec<f32>],
+    low: usize,
+    high: usize,
+    alpha: f32,
+) -> Result<Quat, PoseError> {
+    let read = |index: usize| -> Result<Quat, PoseError> {
+        let value = values.get(index).ok_or(PoseError::InvalidQuaternion)?;
+        if value.len() < 4 || !value[..4].iter().all(|component| component.is_finite()) {
+            return Err(PoseError::InvalidQuaternion);
+        }
+        let quaternion = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
+        if quaternion.length_squared() <= 1.0e-12 {
+            return Err(PoseError::InvalidQuaternion);
+        }
+        Ok(quaternion.normalize())
+    };
+    let first = read(low)?;
+    let second = read(high)?;
+    Ok(first.slerp(second, alpha.clamp(0.0, 1.0)).normalize())
+}
+
 fn sample_classic(values: &[Vec<f32>], first: u16, last: u16, frame: f32) -> Vec<f32> {
     if values.is_empty() {
         return Vec::new();
@@ -294,10 +374,6 @@ fn sample_compressed_visibility(channel: &W3dCompressedBitChannel, frame: f32) -
     }
 }
 
-fn quat_from_file(values: &[f32]) -> Quat {
-    Quat::from_xyzw(values[0], values[1], values[2], values[3]).normalize()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,6 +429,27 @@ mod tests {
         let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&anim)), 1.5).unwrap();
         assert_eq!(pose.world_matrices[0].transform_point3(Vec3::ZERO), Vec3::new(4.0, 0.0, 0.0));
         assert_eq!(pose.skinning_matrices[0].transform_point3(Vec3::ZERO), Vec3::new(1.5, 0.0, 0.0));
+    }
+
+    #[test]
+    fn quaternion_samples_use_spherical_interpolation() {
+        let values = vec![
+            vec![0.0, 0.0, 0.0, 1.0],
+            vec![0.0, 0.0, 1.0, 0.0],
+        ];
+        let half = sample_quaternion_values(&values, 0, 1, 0.5).unwrap();
+        let rotated = half * Vec3::X;
+        assert!(rotated.x.abs() < 1.0e-4);
+        assert!((rotated.y.abs() - 1.0).abs() < 1.0e-4);
+    }
+
+    #[test]
+    fn invalid_zero_length_quaternions_are_rejected() {
+        let values = vec![vec![0.0, 0.0, 0.0, 0.0]];
+        assert_eq!(
+            sample_quaternion_values(&values, 0, 0, 0.0),
+            Err(PoseError::InvalidQuaternion),
+        );
     }
 
     #[test]
