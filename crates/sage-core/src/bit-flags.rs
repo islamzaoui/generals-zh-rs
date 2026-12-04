@@ -91,7 +91,7 @@ impl<const N: usize> BitFlags<N> {
     /// Tests whether every bit enabled in `other` is enabled here.
     #[must_use]
     pub fn test_for_all(&self, other: &Self) -> bool {
-        self.words.iter().zip(&other.words).all(|(left, right)| left & right == *right)
+        self.words.iter().zip(&other.words).all(|(left, right)| *left & *right == *right)
     }
 
     /// Tests whether no bit enabled in `other` is enabled here.
@@ -101,19 +101,19 @@ impl<const N: usize> BitFlags<N> {
     /// Counts enabled bits common to both sets.
     #[must_use]
     pub fn count_intersection(&self, other: &Self) -> usize {
-        self.words.iter().zip(&other.words).map(|(a, b)| (a & b).count_ones() as usize).sum()
+        self.words.iter().zip(&other.words).map(|(a, b)| (*a & *b).count_ones() as usize).sum()
     }
 
     /// Counts bits enabled in `other` but disabled here.
     #[must_use]
     pub fn count_inverse_intersection(&self, other: &Self) -> usize {
-        self.words.iter().zip(&other.words).map(|(a, b)| ((!a) & b).count_ones() as usize).sum()
+        self.words.iter().zip(&other.words).map(|(a, b)| ((!*a) & *b).count_ones() as usize).sum()
     }
 
     /// Returns whether any bits intersect.
     #[must_use]
     pub fn any_intersection_with(&self, other: &Self) -> bool {
-        self.words.iter().zip(&other.words).any(|(a, b)| a & b != 0)
+        self.words.iter().zip(&other.words).any(|(a, b)| *a & *b != 0)
     }
 
     /// Clears every bit enabled in `other`.
