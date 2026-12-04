@@ -176,13 +176,13 @@ impl Matrix3x3 {
     pub fn rotate_z(&mut self,radians:f32) { *self=*self*Self::rotation_z(radians); }
 
     /// Applies a world-space X rotation.
-    pub fn pre_rotate_x(&mut self,radians:f32) { *self=Self::rotation_x(radians)**self; }
+    pub fn pre_rotate_x(&mut self,radians:f32) { *self=Self::rotation_x(radians) * (*self); }
 
     /// Applies a world-space Y rotation.
-    pub fn pre_rotate_y(&mut self,radians:f32) { *self=Self::rotation_y(radians)**self; }
+    pub fn pre_rotate_y(&mut self,radians:f32) { *self=Self::rotation_y(radians) * (*self); }
 
     /// Applies a world-space Z rotation.
-    pub fn pre_rotate_z(&mut self,radians:f32) { *self=Self::rotation_z(radians)**self; }
+    pub fn pre_rotate_z(&mut self,radians:f32) { *self=Self::rotation_z(radians) * (*self); }
 
     /// Multiplies two matrices.
     #[must_use]
