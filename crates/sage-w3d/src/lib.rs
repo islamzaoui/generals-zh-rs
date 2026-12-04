@@ -42,6 +42,32 @@ pub enum W3dChunkType {
     MeshHeader3 = 0x01f,
     /// Mesh triangle array.
     Triangles = 0x020,
+    /// Mesh material pass-count metadata.
+    MaterialInfo = 0x028,
+    /// Mesh vertex-material table.
+    VertexMaterials = 0x02a,
+    /// Mesh vertex-material record wrapper.
+    VertexMaterial = 0x02b,
+    /// Vertex-material name.
+    VertexMaterialName = 0x02c,
+    /// Mesh texture table.
+    Textures = 0x030,
+    /// Mesh texture record wrapper.
+    Texture = 0x031,
+    /// Texture filename.
+    TextureName = 0x032,
+    /// Texture animation metadata.
+    TextureInfo = 0x033,
+    /// Mesh material pass.
+    MaterialPass = 0x038,
+    /// Per-pass diffuse color array.
+    DiffuseColor = 0x03b,
+    /// Texture stage wrapper.
+    TextureStage = 0x048,
+    /// Per-vertex stage texture coordinates.
+    StageTexcoords = 0x04a,
+    /// Per-face texture-coordinate indices.
+    PerFaceTexcoordIds = 0x04b,
     /// Hierarchy root chunk.
     Hierarchy = 0x100,
     /// Hierarchy header.
@@ -70,6 +96,18 @@ pub enum W3dChunkType {
     EmitterHeader = 0x501,
     /// HLOD root chunk.
     Hlod = 0x700,
+    /// HLOD root header.
+    HlodHeader = 0x701,
+    /// HLOD LOD array wrapper.
+    HlodLodArray = 0x702,
+    /// HLOD sub-object array header.
+    HlodSubObjectArrayHeader = 0x703,
+    /// HLOD sub-object record.
+    HlodSubObject = 0x704,
+    /// HLOD aggregate array wrapper.
+    HlodAggregateArray = 0x705,
+    /// HLOD proxy array wrapper.
+    HlodProxyArray = 0x706,
     /// Box render-object chunk.
     Box = 0x740,
 }

@@ -1037,6 +1037,92 @@ mod tests {
     }
 
     #[test]
+    fn mesh_decodes_first_pass_uvs_and_diffuse_vertex_colors() {
+        let mut header = vec![0; 116];
+        header[40..44].copy_from_slice(&1_u32.to_le_bytes());
+        header[44..48].copy_from_slice(&3_u32.to_le_bytes());
+        let mut vertices = Vec::new();
+        for point in [[0.0_f32,0.0,0.0],[1.0,0.0,0.0],[0.0,1.0,0.0]] {
+            for value in point { vertices.extend_from_slice(&value.to_le_bytes()); }
+        }
+        let mut triangle = vec![0; 32];
+        triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
+        triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
+        let mut uv_bytes = Vec::new();
+        for uv in [[0.0_f32,0.0],[1.0,0.0],[0.0,1.0]] {
+            for value in uv { uv_bytes.extend_from_slice(&value.to_le_bytes()); }
+        }
+        let mut face_uvs = Vec::new();
+        for index in [0_u32,1,2] { face_uvs.extend_from_slice(&index.to_le_bytes()); }
+        let colors = [255_u8,0,0,255, 0,255,0,255, 0,0,255,255].to_vec();
+        let stage = container(0x48, vec![leaf(0x4a, uv_bytes), leaf(0x4b, face_uvs)]);
+        let pass = container(0x38, vec![leaf(0x3b, colors), stage]);
+        let root = container(0, vec![
+            leaf(0x1f, header), leaf(0x002, vertices), leaf(0x020, triangle), pass,
+        ]);
+        let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
+        assert_eq!(mesh.texcoords, [[0.0,1.0],[1.0,1.0],[0.0,0.0]]);
+        assert_eq!(mesh.triangle_texcoord_indices[0], [0,1,2]);
+        assert_eq!(mesh.vertex_colors[1], [0,255,0,255]);
+    }
+
+    #[test]
+    fn hlod_decodes_lod_thresholds_bone_links_and_proxy_names() {
+        let mut header = vec![0; 40];
+        header[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());
+        header[4..8].copy_from_slice(&1_u32.to_le_bytes());
+        header[8..12].copy_from_slice(b"Unit");
+        header[24..27].copy_from_slice(b"Rig");
+        let mut lod_header = vec![0; 8];
+        lod_header[0..4].copy_from_slice(&1_u32.to_le_bytes());
+        lod_header[4..8].copy_from_slice(&128.0_f32.to_le_bytes());
+        let mut subobject = vec![0; 68];
+        subobject[0..4].copy_from_slice(&4_u32.to_le_bytes());
+        subobject[4..8].copy_from_slice(b"Body");
+        let lod = container(0x702, vec![leaf(0x703, lod_header), leaf(0x704, subobject.clone())]);
+        let proxy = container(0x706, vec![leaf(0x704, subobject)]);
+        let root = container(0x700, vec![leaf(0x701, header), lod, proxy]);
+        let W3dAsset::Hlod(hlod) = decode_asset(&root).unwrap() else { panic!("HLOD expected") };
+        assert_eq!(hlod.name, "Unit");
+        assert_eq!(hlod.hierarchy_name, "Rig");
+        assert_eq!(hlod.lods[0].max_screen_size, 128.0);
+        assert_eq!(hlod.lods[0].models[0].bone_index, 4);
+        assert_eq!(hlod.proxies[0].name, "Body");
+    }
+
+    #[test]
+    fn box_decodes_packed_rgb_and_aligned_vectors() {
+        let mut data = vec![0; 68];
+        data[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());
+        data[40..44].copy_from_slice(&[255,128,0,0]);
+        data[44..48].copy_from_slice(&1.0_f32.to_le_bytes());
+        data[48..52].copy_from_slice(&2.0_f32.to_le_bytes());
+        data[52..56].copy_from_slice(&3.0_f32.to_le_bytes());
+        let decoded = decode_asset(&leaf(0x740, data)).unwrap();
+        let W3dAsset::Box(box_asset) = decoded else { panic!("box expected") };
+        assert_eq!(box_asset.color, [1.0, 128.0 / 255.0, 0.0]);
+        assert_eq!(box_asset.center, [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn emitter_decodes_version_one_particle_properties() {
+        let mut header = vec![0; 20];
+        header[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());
+        header[4..8].copy_from_slice(b"Fire");
+        let mut info = vec![0; 332];
+        info[260..264].copy_from_slice(&2.5_f32.to_le_bytes());
+        info[264..268].copy_from_slice(&0.5_f32.to_le_bytes());
+        info[324..328].copy_from_slice(&[255,64,0,255]);
+        info[328..332].copy_from_slice(&[255,255,255,0]);
+        let root = container(0x500, vec![leaf(0x501, header), leaf(0x503, info)]);
+        let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
+        let particle = emitter.info.unwrap();
+        assert_eq!(particle.start_size, 2.5);
+        assert_eq!(particle.start_color, [255,64,0,255]);
+        assert_eq!(particle.end_color, [255,255,255,0]);
+    }
+
+    #[test]
     fn hierarchy_decodes_pivots_and_root_marker() {
         let mut h = vec![0; 36];
         h[4..7].copy_from_slice(b"Rig");
