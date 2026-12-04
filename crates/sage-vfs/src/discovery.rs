@@ -9,6 +9,7 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Command;
 
 use directories::{ProjectDirs, UserDirs};
@@ -289,22 +290,28 @@ fn has_archive_set(directory: &Path, required: &[&str]) -> bool {
     if !directory.is_dir() {
         return false;
     }
-    let Ok(entries) = fs::read_dir(directory) else {
-        return false;
-    };
-    let names = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let file_type = entry.file_type().ok()?;
-            if !file_type.is_file() {
-                return None;
-            }
+    let mut names = BTreeSet::new();
+    let mut pending = vec![directory.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let Ok(entries) = fs::read_dir(current) else {
+            continue;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
             let path = entry.path();
-            path.extension()
-                .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
-                .then(|| path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase())
-        })
-        .collect::<BTreeSet<_>>();
+            if file_type.is_dir() {
+                pending.push(path);
+            } else if file_type.is_file()
+                && path.extension().is_some_and(|extension| {
+                    extension.to_string_lossy().eq_ignore_ascii_case("big")
+                })
+            {
+                names.insert(path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase());
+            }
+        }
+    }
     required
         .iter()
         .all(|name| names.contains(&name.to_ascii_lowercase()))
