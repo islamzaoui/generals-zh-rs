@@ -5,8 +5,8 @@ use crate::{W3dChunk, W3dError};
 
 use super::{
     W3dAabTree, W3dFxShader, W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dShader,
-    W3dSkinInfluence, W3dTexture,
-    W3dTextureStage, W3dTriangle, W3dVertexMaterial, W3dVertexMaterialInfo,
+    W3dSkinInfluence, W3dTexture, W3dTextureStage, W3dTriangle, W3dVertexMaterial,
+    W3dVertexMaterialInfo,
     common::{
         child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
         u32_at, vec3,
