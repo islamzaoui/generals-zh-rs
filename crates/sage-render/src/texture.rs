@@ -86,45 +86,104 @@ fn pixel_bytes(width: u32, height: u32, channels: usize) -> Result<usize, Textur
         .ok_or(TextureError::InvalidDimensions { width, height })
 }
 
-/// Decodes uncompressed 8-bit grayscale and 24/32-bit true-color TGA images.
+fn decode_tga_pixel(pixel: &[u8], grayscale: bool, depth: u8, alpha_bits: u8) -> [u8; 4] {
+    match (grayscale, depth) {
+        (true, 8) => [pixel[0], pixel[0], pixel[0], 255],
+        (true, 16) => [pixel[0], pixel[0], pixel[0], pixel[1]],
+        (false, 16) => {
+            let packed = u16::from_le_bytes([pixel[0], pixel[1]]);
+            let expand5 = |value: u16| ((value << 3) | (value >> 2)) as u8;
+            let alpha = if alpha_bits == 0 || packed & 0x8000 != 0 { 255 } else { 0 };
+            [expand5((packed >> 10) & 0x1f), expand5((packed >> 5) & 0x1f), expand5(packed & 0x1f), alpha]
+        }
+        (false, 24) => [pixel[2], pixel[1], pixel[0], 255],
+        (false, 32) => [pixel[2], pixel[1], pixel[0], pixel[3]],
+        _ => unreachable!("TGA format was validated before pixel decoding"),
+    }
+}
+
+/// Decodes uncompressed and RLE-compressed 8/16-bit grayscale and 16/24/32-bit true-color TGA.
 pub fn decode_tga(bytes: &[u8]) -> Result<TextureImage, TextureError> {
     if bytes.len() < 18 { return Err(TextureError::InvalidHeader); }
-    let id_len = usize::from(bytes[0]);
+    let id_length = usize::from(bytes[0]);
+    let color_map_type = bytes[1];
     let image_type = bytes[2];
     let width = u32::from(u16::from_le_bytes([bytes[12], bytes[13]]));
     let height = u32::from(u16::from_le_bytes([bytes[14], bytes[15]]));
     let depth = bytes[16];
     let descriptor = bytes[17];
-    if bytes[1] != 0 { return Err(TextureError::UnsupportedEncoding("TGA color maps".into())); }
-    let channels = match (image_type, depth) {
-        (3, 8) => 1,
-        (2, 24) => 3,
-        (2, 32) => 4,
-        (10, _) | (11, _) => return Err(TextureError::UnsupportedEncoding("RLE TGA".into())),
-        _ => return Err(TextureError::UnsupportedEncoding(format!("TGA type {image_type}, {depth} bpp"))),
-    };
-    let input_size = pixel_bytes(width, height, channels)?;
-    let start = 18usize.checked_add(id_len).ok_or(TextureError::InvalidHeader)?;
-    let end = start.checked_add(input_size).ok_or(TextureError::InvalidHeader)?;
-    if bytes.len() < end {
-        return Err(TextureError::InvalidDataLength { expected: end, actual: bytes.len() });
+    if color_map_type != 0 {
+        return Err(TextureError::UnsupportedEncoding("TGA color maps".into()));
     }
-    let mut rgba = vec![0; pixel_bytes(width, height, 4)?];
-    let w = width as usize;
-    let h = height as usize;
-    for sy in 0..h {
-        for sx in 0..w {
-            let x = if descriptor & 0x10 != 0 { w - 1 - sx } else { sx };
-            let y = if descriptor & 0x20 != 0 { sy } else { h - 1 - sy };
-            let src = start + (sy * w + sx) * channels;
-            let dst = (y * w + x) * 4;
-            match channels {
-                1 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src], bytes[src], bytes[src], 255]),
-                3 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src + 2], bytes[src + 1], bytes[src], 255]),
-                4 => rgba[dst..dst + 4].copy_from_slice(&[bytes[src + 2], bytes[src + 1], bytes[src], bytes[src + 3]]),
-                _ => unreachable!(),
+    let (grayscale, rle) = match image_type {
+        2 => (false, false),
+        3 => (true, false),
+        10 => (false, true),
+        11 => (true, true),
+        _ => return Err(TextureError::UnsupportedEncoding(format!("TGA image type {image_type}"))),
+    };
+    let bytes_per_pixel = match (grayscale, depth) {
+        (true, 8) => 1,
+        (true, 16) | (false, 16) => 2,
+        (false, 24) => 3,
+        (false, 32) => 4,
+        _ => return Err(TextureError::UnsupportedEncoding(format!("TGA {depth}-bit pixel encoding"))),
+    };
+    let pixel_count = pixel_bytes(width, height, 1)?;
+    let output_size = pixel_bytes(width, height, 4)?;
+    let mut cursor = 18usize.checked_add(id_length).ok_or(TextureError::InvalidHeader)?;
+    if cursor > bytes.len() {
+        return Err(TextureError::InvalidDataLength { expected: cursor, actual: bytes.len() });
+    }
+    let alpha_bits = descriptor & 0x0f;
+    let mut decoded = Vec::with_capacity(pixel_count);
+    while decoded.len() < pixel_count {
+        let packet_count = if rle {
+            let header = *bytes.get(cursor).ok_or(TextureError::InvalidDataLength {
+                expected: cursor + 1, actual: bytes.len(),
+            })?;
+            cursor += 1;
+            usize::from(header & 0x7f) + 1
+        } else {
+            pixel_count - decoded.len()
+        };
+        if packet_count > pixel_count - decoded.len() {
+            return Err(TextureError::InvalidHeader);
+        }
+        if rle && bytes[cursor - 1] & 0x80 != 0 {
+            let end = cursor.checked_add(bytes_per_pixel).ok_or(TextureError::InvalidHeader)?;
+            let pixel = bytes.get(cursor..end).ok_or(TextureError::InvalidDataLength {
+                expected: end, actual: bytes.len(),
+            })?;
+            cursor = end;
+            let rgba = decode_tga_pixel(pixel, grayscale, depth, alpha_bits);
+            decoded.extend(std::iter::repeat_n(rgba, packet_count));
+        } else {
+            let byte_count = packet_count.checked_mul(bytes_per_pixel).ok_or(TextureError::InvalidHeader)?;
+            let end = cursor.checked_add(byte_count).ok_or(TextureError::InvalidHeader)?;
+            let packet = bytes.get(cursor..end).ok_or(TextureError::InvalidDataLength {
+                expected: end, actual: bytes.len(),
+            })?;
+            cursor = end;
+            for pixel in packet.chunks_exact(bytes_per_pixel) {
+                decoded.push(decode_tga_pixel(pixel, grayscale, depth, alpha_bits));
             }
         }
+        if !rle { break; }
+    }
+
+    let mut rgba = vec![0; output_size];
+    let width_usize = width as usize;
+    let height_usize = height as usize;
+    let right_origin = descriptor & 0x10 != 0;
+    let top_origin = descriptor & 0x20 != 0;
+    for (source_index, pixel) in decoded.into_iter().enumerate() {
+        let sx = source_index % width_usize;
+        let sy = source_index / width_usize;
+        let x = if right_origin { width_usize - 1 - sx } else { sx };
+        let y = if top_origin { sy } else { height_usize - 1 - sy };
+        let target = (y * width_usize + x) * 4;
+        rgba[target..target + 4].copy_from_slice(&pixel);
     }
     TextureImage::rgba8(width, height, rgba)
 }
@@ -148,6 +207,8 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
     }
     let width = u32_at(bytes, 16)?;
     let height = u32_at(bytes, 12)?;
+    let header_flags = u32_at(bytes, 8)?;
+    let declared_pitch = u32_at(bytes, 20)? as usize;
     let mip_count = u32_at(bytes, 28)?.max(1);
     let flags = u32_at(bytes, 80)?;
     let fourcc = bytes.get(84..88).ok_or(TextureError::InvalidHeader)?;
@@ -171,25 +232,39 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
     let mut offset = 128usize;
     let mut mw = width;
     let mut mh = height;
-    for _ in 0..mip_count {
-        let len = if format.is_compressed() {
-            (mw as usize).div_ceil(4).checked_mul((mh as usize).div_ceil(4))
-                .and_then(|n| n.checked_mul(format.bytes_per_block()))
-        } else { pixel_bytes(mw, mh, 4).ok() }
-            .ok_or(TextureError::InvalidDimensions { width: mw, height: mh })?;
+    for level in 0..mip_count {
+        let packed_row_bytes = if format.is_compressed() {
+            (mw as usize).div_ceil(4).checked_mul(format.bytes_per_block())
+        } else {
+            Some((mw as usize).checked_mul(4).ok_or(TextureError::InvalidHeader)?)
+        }.ok_or(TextureError::InvalidHeader)?;
+        let source_row_pitch = if format == TextureFormat::Rgba8 && level == 0
+            && header_flags & 0x8 != 0
+        {
+            declared_pitch.max(packed_row_bytes)
+        } else {
+            packed_row_bytes
+        };
+        let len = source_row_pitch.checked_mul(mh as usize).ok_or(TextureError::InvalidHeader)?;
         let end = offset.checked_add(len).ok_or(TextureError::InvalidHeader)?;
-        let src = bytes.get(offset..end).ok_or(TextureError::InvalidDataLength { expected: end, actual: bytes.len() })?;
+        let src = bytes.get(offset..end).ok_or(TextureError::InvalidDataLength {
+            expected: end, actual: bytes.len(),
+        })?;
         let data = if format == TextureFormat::Rgba8 {
-            let mut rgba = Vec::with_capacity(len);
-            for p in src.chunks_exact(4) {
-                let px = u32::from_le_bytes(p.try_into().expect("four bytes"));
-                rgba.extend_from_slice(&[
-                    mask_channel(px, masks[0], 0), mask_channel(px, masks[1], 0),
-                    mask_channel(px, masks[2], 0), mask_channel(px, masks[3], 255),
-                ]);
+            let mut rgba = Vec::with_capacity(pixel_bytes(mw, mh, 4)?);
+            for row in src.chunks_exact(source_row_pitch).take(mh as usize) {
+                for p in row[..packed_row_bytes].chunks_exact(4) {
+                    let px = u32::from_le_bytes(p.try_into().expect("four bytes"));
+                    rgba.extend_from_slice(&[
+                        mask_channel(px, masks[0], 0), mask_channel(px, masks[1], 0),
+                        mask_channel(px, masks[2], 0), mask_channel(px, masks[3], 255),
+                    ]);
+                }
             }
             rgba
-        } else { src.to_vec() };
+        } else {
+            src.to_vec()
+        };
         mips.push(TextureMip { width: mw, height: mh, data });
         offset = end;
         mw = (mw / 2).max(1);
@@ -251,7 +326,7 @@ impl GpuTexture {
             queue.write_texture(
                 wgpu::ImageCopyTexture { texture: &texture, mip_level: level as u32, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
                 &mip.data,
-                wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(row_bytes as u32), rows_per_image: Some(mip.height) },
+                wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(row_bytes as u32), rows_per_image: None },
                 wgpu::Extent3d { width: mip.width, height: mip.height, depth_or_array_layers: 1 },
             );
         }
@@ -341,6 +416,32 @@ mod tests {
         let image = decode_tga(&tga).unwrap();
         assert_eq!(image.mips[0].data, [255, 0, 0, 255, 0, 0, 255, 255]);
     }
+    #[test]
+    fn tga_rle_grayscale_preserves_opaque_alpha_and_origin() {
+        let mut tga = vec![0; 18];
+        tga[2] = 11;
+        tga[12..14].copy_from_slice(&2_u16.to_le_bytes());
+        tga[14..16].copy_from_slice(&1_u16.to_le_bytes());
+        tga[16] = 8;
+        tga[17] = 0x20;
+        tga.extend_from_slice(&[0x81, 64]);
+        let image = decode_tga(&tga).unwrap();
+        assert_eq!(image.mips[0].data, [64, 64, 64, 255, 64, 64, 64, 255]);
+    }
+
+    #[test]
+    fn tga_truecolor_16_decodes_5551_alpha() {
+        let mut tga = vec![0; 18];
+        tga[2] = 2;
+        tga[12..14].copy_from_slice(&1_u16.to_le_bytes());
+        tga[14..16].copy_from_slice(&1_u16.to_le_bytes());
+        tga[16] = 16;
+        tga[17] = 1;
+        tga.extend_from_slice(&0xfc00_u16.to_le_bytes());
+        let image = decode_tga(&tga).unwrap();
+        assert_eq!(image.mips[0].data, [255, 0, 0, 255]);
+    }
+
     #[test]
     fn dds_retains_bc1_mips_without_decompression() {
         let mut dds = vec![0; 144];
