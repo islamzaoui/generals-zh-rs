@@ -5,7 +5,7 @@ use glam::Vec3;
 
 use super::Matrix3x3;
 
-/// Unit-rotation quaternion matching the original Quaternion class.
+/// Unit-rotation quaternion matching the original `Quaternion` class.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Quaternion {
     /// X component.

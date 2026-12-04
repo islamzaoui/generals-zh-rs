@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod tests {
     use super::{Matrix3D, Matrix3x3, Quaternion};
     use glam::Vec3;
 
@@ -30,4 +28,3 @@ mod tests {
         assert!((reconstructed.rotate_vector(Vec3::X).distance(Vec3::Y)) < 1.0e-6);
         assert!((Quaternion::identity().slerp(q, 0.5).length() - 1.0).abs() < 1.0e-6);
     }
-}

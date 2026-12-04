@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod tests {
     use super::*;
     use crate::{Matrix3D, Matrix3x3};
 
@@ -80,4 +78,3 @@ mod tests {
         let far = Obb::axis_aligned(Aabb::new(Vec3::splat(4.0), Vec3::splat(5.0)).unwrap());
         assert!(!a.intersects(far));
     }
-}
