@@ -1,7 +1,7 @@
 //! Tokenizer for SAGE INI files.
 //!
 //! This module preserves quoted strings as single tokens and strips comments
-//! only outside quoted strings. Directive expansion and FieldParse dispatch
+//! only outside quoted strings. Directive expansion and `FieldParse` dispatch
 //! are implemented by higher-level parser stages.
 
 /// One token with its 1-based source line.
@@ -26,6 +26,10 @@ pub enum TokenizeError {
 
 /// Splits INI source into tokens, treating braces, commas and equals as
 /// standalone tokens and preserving quoted strings containing whitespace.
+///
+/// # Errors
+///
+/// Returns [`TokenizeError::UnterminatedString`] when a quoted value is not closed.
 pub fn tokenize(source: &str) -> Result<Vec<IniToken>, TokenizeError> {
     let mut tokens = Vec::new();
     let mut current = String::new();
