@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sage_vfs::{normalize_vfs_path, VirtualFileSystem};
+use sage_vfs::{VirtualFileSystem, normalize_vfs_path};
 
 use crate::IniError;
 
@@ -123,19 +123,21 @@ impl IniPreprocessor {
                                 "expected a quoted or bare include path",
                             )
                         })?;
-                        let include_path = resolve_include_path(file, include).ok_or_else(|| {
-                            preprocessor_error(
-                                file,
-                                line_number,
-                                "include path escapes the virtual root",
-                            )
-                        })?;
-                        let included = loader(&include_path).map_err(|message| IniError::Include {
-                            file: file.to_owned(),
-                            path: include_path.clone(),
-                            line: line_number,
-                            message,
-                        })?;
+                        let include_path =
+                            resolve_include_path(file, include).ok_or_else(|| {
+                                preprocessor_error(
+                                    file,
+                                    line_number,
+                                    "include path escapes the virtual root",
+                                )
+                            })?;
+                        let included =
+                            loader(&include_path).map_err(|message| IniError::Include {
+                                file: file.to_owned(),
+                                path: include_path.clone(),
+                                line: line_number,
+                                message,
+                            })?;
                         let included = included.ok_or_else(|| IniError::Include {
                             file: file.to_owned(),
                             path: include_path.clone(),
@@ -218,7 +220,11 @@ pub fn preprocess_vfs(
 ) -> Result<PreprocessedIni, IniError> {
     let root_path = normalize_vfs_path(root_file);
     if root_path.is_empty() {
-        return Err(preprocessor_error(root_file, 1, "invalid virtual file path"));
+        return Err(preprocessor_error(
+            root_file,
+            1,
+            "invalid virtual file path",
+        ));
     }
     let root = vfs.read(&root_path)?.ok_or_else(|| IniError::Include {
         file: "<root>".to_owned(),
@@ -435,7 +441,9 @@ End
         let expanded = IniPreprocessor::default()
             .preprocess_with_loader("root.ini", source, |path| {
                 assert_eq!(path, "child.ini");
-                Ok(Some("#pragma once\nGameData\nWindowed = Yes\nEnd\n".to_owned()))
+                Ok(Some(
+                    "#pragma once\nGameData\nWindowed = Yes\nEnd\n".to_owned(),
+                ))
             })
             .unwrap();
         assert_eq!(expanded.source.matches("Windowed").count(), 1);

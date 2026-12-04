@@ -162,7 +162,11 @@ impl SchemaRegistry {
     ///
     /// Returns unknown-block, unknown-field, or value-conversion errors.
     pub fn parse_document(&self, document: &IniDocument) -> Result<Vec<ParsedIniBlock>, IniError> {
-        document.blocks.iter().map(|block| self.parse_block(block)).collect()
+        document
+            .blocks
+            .iter()
+            .map(|block| self.parse_block(block))
+            .collect()
     }
 
     /// Parses one block through its field descriptors.
@@ -190,9 +194,8 @@ impl SchemaRegistry {
             });
             let kind = match descriptor {
                 Some(field) => field.kind,
-                None
-                    if schema.is_none()
-                        || schema.is_some_and(|table| table.allow_unknown_fields) =>
+                None if schema.is_none()
+                    || schema.is_some_and(|table| table.allow_unknown_fields) =>
                 {
                     FieldKind::Tokens
                 }
@@ -276,9 +279,10 @@ const RANK_FIELDS: &[FieldParse] = &[
     fields!(UInt: "SciencePurchasePointsGranted"),
 ];
 
-const RAW_FIELDS: &[FieldParse] = &[
-    FieldParse { token: "*", kind: FieldKind::Tokens },
-];
+const RAW_FIELDS: &[FieldParse] = &[FieldParse {
+    token: "*",
+    kind: FieldKind::Tokens,
+}];
 
 const BLOCK_TYPES: &[&str] = &[
     "AIData",
@@ -390,7 +394,8 @@ mod tests {
         let document = parse_ini(
             "GameData\nWindowed = Yes\nXResolution = 1920\nRefundPercent = 50\nEnd\n",
             "GameData.ini",
-        ).unwrap();
+        )
+        .unwrap();
         let parsed = SchemaRegistry::default().parse_document(&document).unwrap();
         assert_eq!(parsed[0].fields[0].value, IniValue::Boolean(true));
         assert_eq!(parsed[0].fields[1].value, IniValue::Signed(1920));
@@ -413,10 +418,9 @@ SciencePurchasePointsGranted = 2
 End
 ",
             "Water.ini",
-        ).unwrap();
-        let parsed = SchemaRegistry::default()
-            .parse_document(&document)
-            .unwrap();
+        )
+        .unwrap();
+        let parsed = SchemaRegistry::default().parse_document(&document).unwrap();
         assert_eq!(parsed[0].fields[1].value, IniValue::Signed(4));
         assert_eq!(parsed[0].fields[2].value, IniValue::Rgba([1, 2, 3, 255]));
         assert_eq!(parsed[1].fields[1].value, IniValue::Signed(100));
@@ -431,7 +435,8 @@ End
         let document = parse_ini(
             "CommandMap\nShortcut = KEY_A CTRL\nEnd\nWeather Rain\nIntensity = high steady\nEnd\n",
             "CommandMap.ini",
-        ).unwrap();
+        )
+        .unwrap();
         let parsed = SchemaRegistry::default().parse_document(&document).unwrap();
         assert_eq!(
             parsed[0].fields[0].value,
@@ -448,7 +453,8 @@ End
         let valid = parse_ini(
             "GameData\nClearAlpha = 255\nEnd\nWaterSet Morning\nVertex00Color = R:1 G:2 B:3\nEnd\n",
             "GameData.ini",
-        ).unwrap();
+        )
+        .unwrap();
         let parsed = SchemaRegistry::default().parse_document(&valid).unwrap();
         assert_eq!(parsed[0].fields[0].value, IniValue::Unsigned(255));
         assert_eq!(parsed[1].fields[0].value, IniValue::Rgba([1, 2, 3, 255]));

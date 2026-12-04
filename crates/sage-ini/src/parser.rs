@@ -102,9 +102,8 @@ fn parse_internal(
                 continue;
             }
 
-            let values_start = usize::from(
-                line_tokens.get(1).is_some_and(|token| token == "="),
-            ) + 1;
+            let values_start =
+                usize::from(line_tokens.get(1).is_some_and(|token| token == "=")) + 1;
             if let Some(block) = current.as_mut() {
                 block.entries.push(IniEntry {
                     key: first.clone(),
@@ -182,11 +181,8 @@ End
 
     #[test]
     fn parses_field_values_without_equals_for_legacy_lines() {
-        let document = parse_ini(
-            "CommandMap\n  Attack ButtonOne\nEnd\n",
-            "CommandMap.ini",
-        )
-        .unwrap();
+        let document =
+            parse_ini("CommandMap\n  Attack ButtonOne\nEnd\n", "CommandMap.ini").unwrap();
         assert_eq!(document.blocks[0].entries[0].values, ["ButtonOne"]);
     }
 }

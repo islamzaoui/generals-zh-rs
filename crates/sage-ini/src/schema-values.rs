@@ -38,7 +38,9 @@ pub(super) fn parse_field(kind: FieldKind, values: &[String]) -> Result<IniValue
             Ok(IniValue::Real(value))
         }
         FieldKind::PositiveReal => {
-            let value = parse_one(values)?.parse::<f64>().map_err(|error| error.to_string())?;
+            let value = parse_one(values)?
+                .parse::<f64>()
+                .map_err(|error| error.to_string())?;
             if value <= 0.0 {
                 return Err("expected a value greater than zero".to_owned());
             }
@@ -47,10 +49,14 @@ pub(super) fn parse_field(kind: FieldKind, values: &[String]) -> Result<IniValue
         FieldKind::Percent => {
             let token = parse_one(values)?;
             let token = token.strip_suffix('%').unwrap_or(token);
-            Ok(IniValue::Real(token.parse::<f64>().map_err(|error| error.to_string())? / 100.0))
+            Ok(IniValue::Real(
+                token.parse::<f64>().map_err(|error| error.to_string())? / 100.0,
+            ))
         }
         FieldKind::Angle => {
-            let degrees = parse_one(values)?.parse::<f64>().map_err(|error| error.to_string())?;
+            let degrees = parse_one(values)?
+                .parse::<f64>()
+                .map_err(|error| error.to_string())?;
             Ok(IniValue::Real(degrees.to_radians()))
         }
         FieldKind::Text => Ok(IniValue::Text(parse_one(values)?.to_owned())),
@@ -161,4 +167,3 @@ fn parse_coordinate(values: &[String], dimensions: usize) -> Result<[f64; 3], St
     }
     Ok(result)
 }
-

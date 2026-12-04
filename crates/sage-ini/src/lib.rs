@@ -10,8 +10,8 @@ pub mod preprocessor;
 pub mod schema;
 pub mod tokenizer;
 
-pub use parser::{parse_ini, parse_preprocessed, IniBlock, IniDocument};
-pub use preprocessor::{preprocess_vfs, IniPreprocessor, PreprocessedIni, SourceLocation};
+pub use parser::{IniBlock, IniDocument, parse_ini, parse_preprocessed};
+pub use preprocessor::{IniPreprocessor, PreprocessedIni, SourceLocation, preprocess_vfs};
 pub use schema::{
     BlockSchema, FieldKind, FieldParse, IniValue, ParsedField, ParsedIniBlock, SchemaRegistry,
 };
