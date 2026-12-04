@@ -15,7 +15,7 @@ pub const MAX_SKIN_BONES: usize = 128;
 
 /// Interleaved vertex layout shared by 3D meshes and generated render batches.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct RenderVertex {
     /// Object-space position.
     pub position: [f32; 3],
