@@ -58,18 +58,7 @@ impl StreamState {
         value = add_with_carry(value.0, self.0[0], carry);
         self.0[0] = value.0;
 
-        if self.0[5].wrapping_add(1) == 0
-            && self.0[4].wrapping_add(1) == 0
-            && self.0[3].wrapping_add(1) == 0
-            && self.0[2].wrapping_add(1) == 0
-            && self.0[1].wrapping_add(1) == 0
-        {
-            self.0[0] = self.0[0].wrapping_add(1);
-            value.0 = value.0.wrapping_add(1);
-        }
         self.0[5] = self.0[5].wrapping_add(1);
-        // The conditional increments above are deliberately cascaded, matching
-        // the nested ++seed[n] tests in the original C++ implementation.
         if self.0[5] == 0 {
             self.0[4] = self.0[4].wrapping_add(1);
             if self.0[4] == 0 {
@@ -78,7 +67,10 @@ impl StreamState {
                     self.0[2] = self.0[2].wrapping_add(1);
                     if self.0[2] == 0 {
                         self.0[1] = self.0[1].wrapping_add(1);
-                        if self.0[1] == 0 { self.0[0] = self.0[0].wrapping_add(1); value.0 = value.0.wrapping_add(1); }
+                        if self.0[1] == 0 {
+                            self.0[0] = self.0[0].wrapping_add(1);
+                            value.0 = value.0.wrapping_add(1);
+                        }
                     }
                 }
             }
