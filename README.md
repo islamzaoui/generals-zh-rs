@@ -20,7 +20,12 @@ A 1:1 clean-architecture Rust port of **Command & Conquer: Generals – Zero Hou
    cargo check --workspace
    cargo test --workspace
    ```
-3. See [`plan.md`](plan.md) for the phased porting checklist and [`AGENTS.md`](AGENTS.md) for contributor/agent conventions.
+3. Launch with your existing game installations (the executable validates and mounts both asset sets before continuing):
+   ```powershell
+   cargo run -p generals-zh -- --generals-dir "C:\Games\Generals" --zh-dir "C:\Games\Zero Hour"
+   ```
+   The same paths can be stored in the platform config file under `[paths]`; see [`docs/assets-and-modding.md`](docs/assets-and-modding.md) for Steam/EA discovery, `./mods`, and the Documents Maps override.
+4. See [`plan.md`](plan.md) for the phased porting checklist and [`AGENTS.md`](AGENTS.md) for contributor/agent conventions.
 
 ## Legal Notice
 
