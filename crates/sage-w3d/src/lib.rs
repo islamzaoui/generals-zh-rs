@@ -8,7 +8,8 @@
 mod assets;
 
 pub use assets::{
-    W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox, W3dCompressedAnimation,
+    W3dAabTree, W3dAabTreeNode, W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox,
+    W3dCompressedAnimation,
     W3dBitChannel, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
     W3dEmitterInfo, W3dHierarchy, W3dHlod, W3dMaterialInfo, W3dMaterialPass,
     W3dShader, W3dTextureStage, W3dVertexMaterial, W3dVertexMaterialInfo,
@@ -43,6 +44,14 @@ pub enum W3dChunkType {
     MeshHeader3 = 0x01f,
     /// Mesh triangle array.
     Triangles = 0x020,
+    /// Axis-aligned bounding-box tree wrapper.
+    AabTree = 0x090,
+    /// Axis-aligned bounding-box tree header.
+    AabTreeHeader = 0x091,
+    /// AAB tree polygon index array.
+    AabTreePolygonIndices = 0x092,
+    /// AAB tree node array.
+    AabTreeNodes = 0x093,
     /// Mesh material pass-count metadata.
     MaterialInfo = 0x028,
     /// Mesh shader table.
@@ -178,6 +187,9 @@ pub enum W3dError {
     /// An HLOD array disagrees with its declared sub-object count.
     #[error("W3D HLOD array disagrees with its declared count")]
     InvalidHlodArray,
+    /// A mesh collision tree contains inconsistent polygon or node references.
+    #[error("W3D mesh AAB tree data is inconsistent")]
+    InvalidAabTree,
     /// A material table or pass count disagrees with its declared inventory.
     #[error("W3D material inventory does not match decoded tables")]
     InvalidMaterialInventory,

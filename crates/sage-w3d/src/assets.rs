@@ -69,6 +69,8 @@ pub struct W3dMesh {
     pub normals: Vec<W3dVertex>,
     /// Decoded triangle records and face planes.
     pub triangles: Vec<W3dTriangle>,
+    /// Optional axis-aligned collision/culling tree.
+    pub aab_tree: Option<W3dAabTree>,
     /// First texture-stage UV coordinates, with V converted to runtime convention.
     pub texcoords: Vec<[f32; 2]>,
     /// Per-triangle texture-coordinate indices where explicitly present.
@@ -94,6 +96,39 @@ pub struct W3dMesh {
 }
 
 
+
+
+/// One node in a W3D axis-aligned bounding-box collision tree.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dAabTreeNode {
+    /// Minimum corner of the node bounds.
+    pub min: [f32; 3],
+    /// Maximum corner of the node bounds.
+    pub max: [f32; 3],
+    /// Child index for internal nodes, or first polygon index with the high bit set.
+    pub front_or_poly0: u32,
+    /// Back child index for internal nodes, or polygon count for leaf nodes.
+    pub back_or_poly_count: u32,
+}
+
+impl W3dAabTreeNode {
+    /// Returns whether this node is a leaf containing polygon references.
+    #[must_use]
+    pub const fn is_leaf(self) -> bool { self.front_or_poly0 & 0x8000_0000 != 0 }
+}
+
+/// Axis-aligned collision/culling tree attached to a W3D mesh.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dAabTree {
+    /// Number of tree nodes.
+    pub node_count: u32,
+    /// Number of source mesh polygons.
+    pub polygon_count: u32,
+    /// Reordered triangle indices referenced by leaf nodes.
+    pub polygon_indices: Vec<u32>,
+    /// Tree nodes in file order.
+    pub nodes: Vec<W3dAabTreeNode>,
+}
 
 /// Material counts declared by the material inventory chunk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -495,6 +530,8 @@ pub struct W3dEmitter {
 mod common;
 #[path = "asset-modules/mesh.rs"]
 mod mesh;
+#[path = "asset-modules/collision.rs"]
+mod collision;
 #[path = "asset-modules/animation.rs"]
 mod animation;
 #[path = "asset-modules/objects.rs"]

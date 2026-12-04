@@ -4,7 +4,7 @@ use crate::{W3dChunk, W3dError};
 
 use super::{
     common::{child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at, u32_at, vec3},
-    W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dShader, W3dSkinInfluence,
+    W3dAabTree, W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dShader, W3dSkinInfluence,
     W3dTexture, W3dTextureStage, W3dTriangle, W3dVertexMaterial, W3dVertexMaterialInfo,
 };
 
@@ -282,6 +282,9 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         parsed
     } else { Vec::new() };
 
+    let aab_tree = root.children.iter().find(|c| c.header.chunk_type == 0x090)
+        .map(|tree| super::collision::decode_aab_tree(tree, triangle_count))
+        .transpose()?;
     let material_info = decode_material_info(root)?;
     let shaders = decode_shaders(root)?;
     let vertex_materials = decode_vertex_materials(root)?;
@@ -354,7 +357,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         sphere_center: vec3(data, 100),
         sphere_radius: f32_at(data, 112),
         vertices, normals, triangles, texcoords, triangle_texcoord_indices,
-        vertex_colors, skin_influences, material_info, shaders, vertex_materials,
+        vertex_colors, skin_influences, aab_tree, material_info, shaders, vertex_materials,
         material_passes, textures, vertex_material_names, chunks: root.children.clone(),
     })
 }

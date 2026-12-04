@@ -17,10 +17,10 @@ fn decode_hlod_subobjects(
     if objects.len() != count { return Err(W3dError::InvalidHlodArray); }
     let mut models = Vec::with_capacity(count);
     for object in objects {
-        ensure(&object.data, 68, array.header.chunk_type, 0x704)?;
+        ensure(&object.data, 36, array.header.chunk_type, 0x704)?;
         models.push(W3dHlodSubObject {
             bone_index: u32_at(&object.data, 0),
-            name: name(&object.data[4..68]),
+            name: name(&object.data[4..36]),
         });
     }
     Ok((f32_at(header, 4), models))
@@ -40,10 +40,10 @@ pub(super) fn decode_hlod(root: &W3dChunk) -> Result<W3dHlod, W3dError> {
     let mut proxies = Vec::new();
     if let Some(proxy_array) = root.children.iter().find(|c| c.header.chunk_type == 0x706) {
         for proxy in proxy_array.children.iter().filter(|c| c.header.chunk_type == 0x704) {
-            ensure(&proxy.data, 68, 0x706, 0x704)?;
+            ensure(&proxy.data, 36, 0x706, 0x704)?;
             proxies.push(W3dHlodSubObject {
                 bone_index: u32_at(&proxy.data, 0),
-                name: name(&proxy.data[4..68]),
+                name: name(&proxy.data[4..36]),
             });
         }
     }

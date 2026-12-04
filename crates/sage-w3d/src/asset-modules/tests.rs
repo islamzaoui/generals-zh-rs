@@ -224,7 +224,7 @@ fn hlod_decodes_lod_thresholds_bone_links_and_proxy_names() {
     let mut lod_header = vec![0; 8];
     lod_header[0..4].copy_from_slice(&1_u32.to_le_bytes());
     lod_header[4..8].copy_from_slice(&128.0_f32.to_le_bytes());
-    let mut subobject = vec![0; 68];
+    let mut subobject = vec![0; 36];
     subobject[0..4].copy_from_slice(&4_u32.to_le_bytes());
     subobject[4..8].copy_from_slice(b"Body");
     let lod = container(0x702, vec![leaf(0x703, lod_header), leaf(0x704, subobject.clone())]);
