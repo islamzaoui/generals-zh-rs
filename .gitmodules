@@ -1,4 +1,0 @@
-[submodule "external/generals-game-code"]
-	path = external/generals-game-code
-	url = https://github.com/TheSuperHackers/GeneralsGameCode.git
-	branch = weekly-2026-11-27

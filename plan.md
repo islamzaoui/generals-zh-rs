@@ -92,10 +92,10 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
 
 Detailed spec: [`docs/steamworks-multiplayer.md`](docs/steamworks-multiplayer.md)
 
-- [ ] **6.1 Menu Rewiring**: Remove `GameSpy` / **Online** screen; route the Main Menu **Multiplayer** button directly to the **Network** screen.
-- [ ] **6.2 Steamworks SDK Integration**: Initialize `steamworks::Client`, handle `AppId`, Steam Overlay callbacks, and friend rich presence.
-- [ ] **6.3 Steam Lobbies & Matchmaking**: Implement lobby creation, public lobby browser (`Matchmaking::request_lobby_list`), Steam friend invites (`Overlay` / `NewUrlLaunchParameters`), lobby chat, map/slot/faction sync via `LobbyDataUpdate`.
-- [ ] **6.4 Lockstep Transport**: Port `Network` / `ConnectionManager` / `FrameDataManager` lockstep command & CRC verification over `steamworks::NetworkingSockets` (with fallback P2P relay).
+- [ ] **6.1 Preserve Online & Network destinations**: Keep the **Online** screen; route the Main Menu **Multiplayer** button to **Online**. Keep the separate **Network** screen and its existing local/direct networking behavior unchanged.
+- [ ] **6.2 Steamworks SDK Integration (Online only)**: Initialize `steamworks::Client`, handle `AppId`, Steam Overlay callbacks, and friend rich presence for Online. Do not change Network mode.
+- [ ] **6.3 Online Steam Lobbies & Matchmaking**: Implement lobby creation, public lobby browser (`Matchmaking::request_lobby_list`), Steam friend invites, lobby chat, and map/slot/faction sync via lobby metadata and callbacks.
+- [ ] **6.4 Online Lockstep Transport**: Carry `ConnectionManager` / `FrameDataManager` lockstep commands and CRC verification over Steam Networking Sockets / Steam Datagram Relay. Keep the separate Network mode transport unchanged.
 
 ---
 
