@@ -587,6 +587,8 @@ pub struct W3dEmitterProperties {
     pub opacity_random: f32,
     /// Random size amount.
     pub size_random: f32,
+    /// Reserved values retained from the property header.
+    pub reserved: [u32; 4],
     /// Color animation keyframes.
     pub color_keys: Vec<W3dEmitterColorKey>,
     /// Opacity animation keyframes.
@@ -613,6 +615,57 @@ pub struct W3dEmitterUserData {
     pub string_parameter: String,
 }
 
+
+/// Fixed-width rendering and motion settings for line particle emitters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dEmitterLineProperties {
+    /// Emitter line-rendering flags.
+    pub flags: u32,
+    /// Line subdivision level.
+    pub subdivision_level: u32,
+    /// Noise displacement amplitude.
+    pub noise_amplitude: f32,
+    /// Intersections beyond this factor are not merged.
+    pub merge_abort_factor: f32,
+    /// Texture tiling factor.
+    pub texture_tile_factor: f32,
+    /// U texture scroll speed.
+    pub u_per_second: f32,
+    /// V texture scroll speed.
+    pub v_per_second: f32,
+    /// Reserved values retained from the file.
+    pub reserved: [u32; 9],
+}
+
+/// Rotation keyframe channel for particle orientation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dEmitterRotation {
+    /// Random starting rotational velocity.
+    pub random: f32,
+    /// Random starting orientation.
+    pub orientation_random: f32,
+    /// Rotational velocity keyframes.
+    pub keys: Vec<W3dEmitterScalarKey>,
+}
+
+/// Texture-frame keyframe channel for animated particle sheets.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dEmitterFrameAnimation {
+    /// Random starting frame offset.
+    pub random: f32,
+    /// Texture frame keyframes.
+    pub keys: Vec<W3dEmitterScalarKey>,
+}
+
+/// Blur-time keyframe channel for line-group particle tails.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dEmitterBlurAnimation {
+    /// Random initial blur time.
+    pub random: f32,
+    /// Blur duration keyframes.
+    pub keys: Vec<W3dEmitterScalarKey>,
+}
+
 /// Particle emitter header and decoded parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dEmitter {
@@ -630,6 +683,14 @@ pub struct W3dEmitter {
     pub extra_info: Option<W3dEmitterExtraInfo>,
     /// User-defined emitter metadata chunks.
     pub user_data: Vec<W3dEmitterUserData>,
+    /// Optional line-rendering settings.
+    pub line_properties: Option<W3dEmitterLineProperties>,
+    /// Optional particle rotation animation.
+    pub rotation: Option<W3dEmitterRotation>,
+    /// Optional texture-frame animation.
+    pub frame_animation: Option<W3dEmitterFrameAnimation>,
+    /// Optional line blur-time animation.
+    pub blur_animation: Option<W3dEmitterBlurAnimation>,
     /// Original emitter definition chunks for unported properties and keyframes.
     pub chunks: Vec<W3dChunk>,
 }

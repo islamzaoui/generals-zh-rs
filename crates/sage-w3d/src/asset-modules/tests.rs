@@ -360,6 +360,48 @@ fn emitter_decodes_v2_properties_user_data_and_extra_info() {
 }
 
 #[test]
+fn emitter_decodes_line_rotation_frame_and_blur_channels() {
+    let mut header = vec![0; 20];
+    header[4..8].copy_from_slice(b"Line");
+    let mut line = vec![0; 64];
+    line[0..4].copy_from_slice(&3_u32.to_le_bytes());
+    line[4..8].copy_from_slice(&2_u32.to_le_bytes());
+    line[8..12].copy_from_slice(&0.5_f32.to_le_bytes());
+
+    let mut rotation = vec![0; 24];
+    rotation[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    rotation[4..8].copy_from_slice(&0.25_f32.to_le_bytes());
+    rotation[8..12].copy_from_slice(&0.75_f32.to_le_bytes());
+    rotation[16..20].copy_from_slice(&0.5_f32.to_le_bytes());
+    rotation[20..24].copy_from_slice(&1.25_f32.to_le_bytes());
+
+    let mut frame = vec![0; 24];
+    frame[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    frame[4..8].copy_from_slice(&0.1_f32.to_le_bytes());
+    frame[16..20].copy_from_slice(&0.75_f32.to_le_bytes());
+    frame[20..24].copy_from_slice(&3.0_f32.to_le_bytes());
+
+    let mut blur = vec![0; 20];
+    blur[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    blur[4..8].copy_from_slice(&0.2_f32.to_le_bytes());
+    blur[12..16].copy_from_slice(&0.5_f32.to_le_bytes());
+    blur[16..20].copy_from_slice(&0.8_f32.to_le_bytes());
+
+    let root = container(0x500, vec![
+        leaf(0x501, header),
+        leaf(0x509, line),
+        leaf(0x50a, rotation),
+        leaf(0x50b, frame),
+        leaf(0x50c, blur),
+    ]);
+    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
+    assert_eq!(emitter.line_properties.unwrap().subdivision_level, 2);
+    assert_eq!(emitter.rotation.unwrap().keys[0].value, 1.25);
+    assert_eq!(emitter.frame_animation.unwrap().keys[0].value, 3.0);
+    assert_eq!(emitter.blur_animation.unwrap().keys[0].value, 0.8);
+}
+
+#[test]
 fn emitter_decodes_version_one_particle_properties() {
     let mut header = vec![0; 20];
     header[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());

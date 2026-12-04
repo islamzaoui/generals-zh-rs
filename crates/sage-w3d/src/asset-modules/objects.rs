@@ -4,8 +4,9 @@ use crate::{W3dChunk, W3dError};
 
 use super::{
     common::{child, ensure, f32_at, name, optional_child, u32_at, vec3},
-    W3dBox, W3dEmitter, W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterInfo,
-    W3dEmitterInfoV2, W3dEmitterProperties, W3dEmitterScalarKey, W3dEmitterUserData,
+    W3dBox, W3dEmitter, W3dEmitterBlurAnimation, W3dEmitterColorKey, W3dEmitterExtraInfo,
+    W3dEmitterFrameAnimation, W3dEmitterInfo, W3dEmitterInfoV2, W3dEmitterLineProperties,
+    W3dEmitterProperties, W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData,
     W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dShader, W3dVolumeRandomizer,
 };
 
@@ -186,10 +187,82 @@ fn decode_emitter_properties(data: &[u8]) -> Result<W3dEmitterProperties, W3dErr
         });
         offset += 8;
     }
+    let mut reserved = [0; 4];
+    for (index, value) in reserved.iter_mut().enumerate() {
+        *value = u32_at(data, 24 + index * 4);
+    }
     Ok(W3dEmitterProperties {
-        color_random, opacity_random, size_random,
+        color_random, opacity_random, size_random, reserved,
         color_keys, opacity_keys, size_keys,
     })
+}
+
+
+fn decode_scalar_keyframes(
+    data: &[u8],
+    parent: u32,
+    header_size: usize,
+    count_offset: usize,
+) -> Result<(f32, Vec<W3dEmitterScalarKey>), W3dError> {
+    ensure(data, header_size, parent, parent)?;
+    let count = usize::try_from(u32_at(data, count_offset))
+        .map_err(|_| W3dError::InvalidEmitterProperties)?;
+    if count > 1_048_576 {
+        return Err(W3dError::InvalidEmitterProperties);
+    }
+    let key_bytes = count.checked_mul(8).ok_or(W3dError::InvalidEmitterProperties)?;
+    let expected = header_size.checked_add(key_bytes).ok_or(W3dError::InvalidEmitterProperties)?;
+    if data.len() != expected {
+        return Err(W3dError::InvalidHeaderSize {
+            parent: 0x500, child: parent, expected, actual: data.len(),
+        });
+    }
+    let mut keys = Vec::with_capacity(count);
+    for index in 0..count {
+        let offset = header_size + index * 8;
+        keys.push(W3dEmitterScalarKey {
+            time: f32_at(data, offset),
+            value: f32_at(data, offset + 4),
+        });
+    }
+    Ok((f32_at(data, count_offset + 4), keys))
+}
+
+fn decode_emitter_line_properties(data: &[u8]) -> Result<W3dEmitterLineProperties, W3dError> {
+    ensure(data, 64, 0x500, 0x509)?;
+    let mut reserved = [0; 9];
+    for (index, value) in reserved.iter_mut().enumerate() {
+        *value = u32_at(data, 28 + index * 4);
+    }
+    Ok(W3dEmitterLineProperties {
+        flags: u32_at(data, 0),
+        subdivision_level: u32_at(data, 4),
+        noise_amplitude: f32_at(data, 8),
+        merge_abort_factor: f32_at(data, 12),
+        texture_tile_factor: f32_at(data, 16),
+        u_per_second: f32_at(data, 20),
+        v_per_second: f32_at(data, 24),
+        reserved,
+    })
+}
+
+fn decode_emitter_rotation(data: &[u8]) -> Result<W3dEmitterRotation, W3dError> {
+    let (random, keys) = decode_scalar_keyframes(data, 0x50a, 16, 0)?;
+    Ok(W3dEmitterRotation {
+        random,
+        orientation_random: f32_at(data, 8),
+        keys,
+    })
+}
+
+fn decode_emitter_frame(data: &[u8]) -> Result<W3dEmitterFrameAnimation, W3dError> {
+    let (random, keys) = decode_scalar_keyframes(data, 0x50b, 16, 0)?;
+    Ok(W3dEmitterFrameAnimation { random, keys })
+}
+
+fn decode_emitter_blur(data: &[u8]) -> Result<W3dEmitterBlurAnimation, W3dError> {
+    let (random, keys) = decode_scalar_keyframes(data, 0x50c, 12, 0)?;
+    Ok(W3dEmitterBlurAnimation { random, keys })
 }
 
 pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
@@ -217,6 +290,11 @@ pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
     }).transpose()?;
     let info_v2 = optional_child(root, 0x504).map(decode_emitter_info_v2).transpose()?;
     let properties = optional_child(root, 0x505).map(decode_emitter_properties).transpose()?;
+    let line_properties = optional_child(root, 0x509)
+        .map(decode_emitter_line_properties).transpose()?;
+    let rotation = optional_child(root, 0x50a).map(decode_emitter_rotation).transpose()?;
+    let frame_animation = optional_child(root, 0x50b).map(decode_emitter_frame).transpose()?;
+    let blur_animation = optional_child(root, 0x50c).map(decode_emitter_blur).transpose()?;
     let extra_info = optional_child(root, 0x50d).map(|bytes| {
         ensure(bytes, 40, 0x500, 0x50d)?;
         let mut padding = [0; 9];
@@ -253,6 +331,10 @@ pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
         properties,
         extra_info,
         user_data,
+        line_properties,
+        rotation,
+        frame_animation,
+        blur_animation,
         chunks: root.children.clone(),
     })
 }

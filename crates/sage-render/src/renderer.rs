@@ -397,6 +397,27 @@ impl WgpuRenderer {
         GpuTextureSet::new(&self.device, &self.texture_layout, layers)
     }
 
+    /// Draws W3D material batches and resolves each batch's texture name from an uploaded texture cache.
+    ///
+    /// Batches without a texture name or without a cache entry use the renderer's white texture.
+    ///
+    /// # Errors
+    /// Returns an error if the surface or material shader state cannot be rendered.
+    pub fn render_material_batches(
+        &mut self,
+        clear: [f64; 4],
+        batches: &[GpuMaterialBatch],
+        texture_cache: &HashMap<String, GpuTexture>,
+    ) -> Result<(), RenderError> {
+        let draws: Vec<MeshDraw<'_>> = batches.iter().map(|batch| MeshDraw {
+            mesh: &batch.mesh,
+            texture: batch.texture_name.as_ref().and_then(|name| texture_cache.get(name)),
+            texture_set: None,
+            shader: batch.shader,
+        }).collect();
+        self.render(clear, &draws)
+    }
+
     /// Uploads W3D geometry using this renderer's buffer layouts.
     ///
     /// # Errors
