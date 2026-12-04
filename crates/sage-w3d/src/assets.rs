@@ -1,4 +1,4 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2 render-object loaders.
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/meshgeometry.cpp, meshmdlio.cpp, hanim.cpp, hcanim.cpp, hmdldef.cpp, boxrobj.cpp, and part_emt.cpp.
 //! Typed metadata decoding for W3D render-object chunk families.
 
 use crate::{W3dChunk, W3dError};

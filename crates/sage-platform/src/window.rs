@@ -1,4 +1,4 @@
-//! Ported from: Core/GameEngineDevice/Source/Win32Device/ window and input lifecycle; winit provides the portable implementation.
+//! Ported from: Core/GameEngineDevice/Source/Win32Device/Common/Win32GameEngine.cpp, Core/GameEngineDevice/Source/Win32Device/GameClient/Win32DIKeyboard.cpp, and Win32DIMouse.cpp.
 //! Desktop window creation, event dispatch, and input capture.
 
 use std::{

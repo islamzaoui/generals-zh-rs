@@ -1,4 +1,4 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h and WWLib chunk I/O.
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h and Core/Libraries/Source/WWVegas/WWLib/chunkio.cpp.
 //! Westwood 3D (`.w3d`) binary chunk parser.
 //!
 //! The file format is an IFF-like hierarchy: each chunk has a little-endian
