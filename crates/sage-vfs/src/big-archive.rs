@@ -164,9 +164,8 @@ mod tests {
     #[test]
     fn parses_directory_and_reads_case_insensitively() {
         let path = std::env::temp_dir().join(format!(
-            "sage-vfs-bigf-{}-{}.big",
-            std::process::id(),
-            std::thread::current().name().unwrap_or("test")
+            "sage-vfs-bigf-{}.big",
+            std::process::id()
         ));
         std::fs::write(&path, tiny_bigf()).unwrap();
         let archive = BigArchive::open(&path).unwrap();
