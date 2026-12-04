@@ -21,6 +21,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo check --package sage-platform --package sage-w3d --all-targets
+      - run: cargo check --package sage-platform --package sage-w3d --package sage-render --package game-client --all-targets
       - run: cargo clippy --package sage-platform --package sage-w3d --all-targets
       - run: cargo test --package sage-platform --package sage-w3d
