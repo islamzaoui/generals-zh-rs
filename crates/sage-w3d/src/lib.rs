@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h and WWLib chunk I/O.
 //! Westwood 3D (`.w3d`) binary chunk parser.
 //!
 //! The file format is an IFF-like hierarchy: each chunk has a little-endian
@@ -22,6 +23,9 @@ pub use assets::{
 
 /// Maximum accepted nesting depth for untrusted W3D data.
 pub const MAX_CHUNK_DEPTH: usize = 64;
+
+/// Maximum total chunks accepted in one W3D file.
+pub const MAX_CHUNK_COUNT: usize = 1_048_576;
 
 /// Bit in the size field indicating that the chunk contains child chunks.
 pub const CONTAINER_CHUNK_BIT: u32 = 0x8000_0000;
@@ -287,6 +291,9 @@ pub enum W3dError {
     /// The nested chunk hierarchy exceeds the parser safety limit.
     #[error("W3D chunk nesting exceeds the limit of {MAX_CHUNK_DEPTH}")]
     NestingTooDeep,
+    /// The file contains more chunks than the parser safety limit.
+    #[error("W3D file exceeds the limit of {MAX_CHUNK_COUNT} chunks")]
+    TooManyChunks,
 }
 
 /// Top-level W3D chunk header.
@@ -354,10 +361,15 @@ pub fn parse_assets(bytes: &[u8]) -> Result<Vec<W3dAsset>, W3dError> {
 /// Returns an error for truncated headers, payloads extending beyond their
 /// containing region, or nesting deeper than [`MAX_CHUNK_DEPTH`].
 pub fn parse_chunks(bytes: &[u8]) -> Result<Vec<W3dChunk>, W3dError> {
-    parse_region(bytes, 0)
+    let mut total_chunks = 0;
+    parse_region(bytes, 0, &mut total_chunks)
 }
 
-fn parse_region(bytes: &[u8], depth: usize) -> Result<Vec<W3dChunk>, W3dError> {
+fn parse_region(
+    bytes: &[u8],
+    depth: usize,
+    total_chunks: &mut usize,
+) -> Result<Vec<W3dChunk>, W3dError> {
     if depth > MAX_CHUNK_DEPTH {
         return Err(W3dError::NestingTooDeep);
     }
@@ -365,6 +377,10 @@ fn parse_region(bytes: &[u8], depth: usize) -> Result<Vec<W3dChunk>, W3dError> {
     let mut chunks = Vec::new();
     let mut offset = 0usize;
     while offset < bytes.len() {
+        *total_chunks = (*total_chunks).checked_add(1).ok_or(W3dError::TooManyChunks)?;
+        if *total_chunks > MAX_CHUNK_COUNT {
+            return Err(W3dError::TooManyChunks);
+        }
         let remaining = bytes.len() - offset;
         if remaining < 8 {
             return Err(W3dError::TruncatedHeader { offset });
@@ -385,7 +401,7 @@ fn parse_region(bytes: &[u8], depth: usize) -> Result<Vec<W3dChunk>, W3dError> {
         let payload_end = payload_start + payload_size;
         let payload = &bytes[payload_start..payload_end];
         let (children, data) = if header.is_container() {
-            (parse_region(payload, depth + 1)?, Vec::new())
+            (parse_region(payload, depth + 1, total_chunks)?, Vec::new())
         } else {
             (Vec::new(), payload.to_vec())
         };

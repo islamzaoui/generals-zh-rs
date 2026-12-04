@@ -1,3 +1,4 @@
+//! Ported from: Core/GameEngine/Source/Common/System/LocalFileSystem.cpp and Core/GameEngineDevice/Source/Win32Device/Common/Win32LocalFileSystem.cpp.
 //! Portable filesystem operations used by platform-facing subsystems.
 
 use std::{

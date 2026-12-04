@@ -1,3 +1,4 @@
+//! Ported from: Core/GameEngineDevice/Source/Win32Device/ window and input lifecycle; winit provides the portable implementation.
 //! Desktop window creation, event dispatch, and input capture.
 
 use std::{sync::Arc, time::{Duration, Instant}};

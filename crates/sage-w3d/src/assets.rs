@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2 render-object loaders.
 //! Typed metadata decoding for W3D render-object chunk families.
 
 use crate::{W3dChunk, W3dError};

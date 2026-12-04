@@ -1,3 +1,4 @@
+//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/meshmdl.cpp and w3d_file.h.
 //! Typed W3D mesh, geometry, and material decoder.
 
 use crate::{W3dChunk, W3dError};
