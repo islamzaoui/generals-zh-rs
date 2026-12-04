@@ -143,7 +143,8 @@ mod tests {
         let sphere = Sphere::new(Vec3::ZERO, 1.0).unwrap();
         let touching = Sphere::new(Vec3::new(2.0, 0.0, 0.0), 1.0).unwrap();
         let outside = Sphere::new(Vec3::new(2.01, 0.0, 0.0), 1.0).unwrap();
-        let bounds = Aabb::new(Vec3::splat(1.0), Vec3::splat(2.0)).unwrap();
+        // The nearest point is (0.5, 0.5, 0.5), within the unit sphere.
+        let bounds = Aabb::new(Vec3::splat(0.5), Vec3::ONE).unwrap();
 
         assert!(sphere.intersects(touching));
         assert!(!sphere.intersects(outside));
