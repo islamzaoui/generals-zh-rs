@@ -2,10 +2,25 @@
 
 #![warn(missing_docs)]
 
+mod filesystem;
+mod window;
+
+pub use filesystem::PlatformFileSystem;
+pub use window::{PlatformEventHandler, WindowConfig, WindowRuntime};
+
 /// Platform errors.
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
     /// Window creation failed.
     #[error("window creation failed: {0}")]
     WindowInit(String),
+    /// Event-loop initialization or execution failed.
+    #[error("window event loop failed: {0}")]
+    EventLoop(#[from] winit::error::EventLoopError),
+    /// Cursor capture failed.
+    #[error("cursor capture failed: {0}")]
+    CursorCapture(String),
+    /// A platform filesystem operation failed.
+    #[error("platform filesystem operation failed: {0}")]
+    Io(#[from] std::io::Error),
 }

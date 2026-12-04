@@ -1,0 +1,186 @@
+//! Desktop window creation, event dispatch, and input capture.
+
+use winit::{
+    application::ApplicationHandler,
+    dpi::LogicalSize,
+    event::{DeviceEvent, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    window::{CursorGrabMode, Window, WindowAttributes, WindowId},
+};
+
+use crate::PlatformError;
+
+/// Initial desktop window configuration.
+#[derive(Debug, Clone)]
+pub struct WindowConfig {
+    /// Window title.
+    pub title: String,
+    /// Initial logical width in points.
+    pub width: f64,
+    /// Initial logical height in points.
+    pub height: f64,
+    /// Whether the user may resize the window.
+    pub resizable: bool,
+    /// Whether the cursor remains visible.
+    pub cursor_visible: bool,
+    /// Optional cursor capture mode for relative mouse input.
+    pub cursor_grab: Option<CursorGrabMode>,
+}
+
+impl Default for WindowConfig {
+    fn default() -> Self {
+        Self {
+            title: "Command & Conquer: Generals – Zero Hour".to_owned(),
+            width: 1280.0,
+            height: 720.0,
+            resizable: true,
+            cursor_visible: true,
+            cursor_grab: None,
+        }
+    }
+}
+
+/// Receives window and raw device events from the platform event loop.
+///
+/// Implementations should enqueue input for the game client; they should not
+/// mutate deterministic simulation state from the operating-system callback.
+pub trait PlatformEventHandler {
+    /// Called whenever the application resumes and its window is available.
+    fn resumed(&mut self, _window: &Window) {}
+
+    /// Called for events associated with the application window.
+    fn window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
+
+    /// Called for raw device events, including relative mouse motion.
+    fn device_event(&mut self, _event: &DeviceEvent) {}
+
+    /// Called before the event loop waits for more events.
+    fn about_to_wait(&mut self, _window: &Window) {}
+
+    /// Called when the application is suspended.
+    fn suspended(&mut self) {}
+}
+
+/// Owns the desktop event loop and dispatches events to a game-facing handler.
+pub struct WindowRuntime;
+
+impl WindowRuntime {
+    /// Creates a high-DPI-aware window and runs the platform event loop.
+    ///
+    /// The event loop owns the calling thread until the handler requests exit
+    /// by closing the window or the operating system terminates the process.
+    pub fn run<H: PlatformEventHandler>(
+        config: WindowConfig,
+        handler: H,
+    ) -> Result<(), PlatformError> {
+        let event_loop = EventLoop::new()?;
+        event_loop.set_control_flow(ControlFlow::Wait);
+        let mut app = WindowApplication {
+            config,
+            handler,
+            window: None,
+            failure: None,
+        };
+        event_loop.run_app(&mut app)?;
+        if let Some(error) = app.failure {
+            return Err(PlatformError::WindowInit(error));
+        }
+        Ok(())
+    }
+}
+
+struct WindowApplication<H> {
+    config: WindowConfig,
+    handler: H,
+    window: Option<Window>,
+    failure: Option<String>,
+}
+
+impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+
+        let attributes: WindowAttributes = Window::default_attributes()
+            .with_title(self.config.title.clone())
+            .with_inner_size(LogicalSize::new(self.config.width, self.config.height))
+            .with_resizable(self.config.resizable);
+
+        let window = match event_loop.create_window(attributes) {
+            Ok(window) => window,
+            Err(error) => {
+                self.failure = Some(error.to_string());
+                event_loop.exit();
+                return;
+            }
+        };
+
+        window.set_cursor_visible(self.config.cursor_visible);
+        if let Some(mode) = self.config.cursor_grab {
+            if let Err(error) = window.set_cursor_grab(mode) {
+                self.failure = Some(error.to_string());
+                event_loop.exit();
+                return;
+            }
+        }
+
+        self.handler.resumed(&window);
+        self.window = Some(window);
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        if window.id() != window_id {
+            return;
+        }
+
+        self.handler.window_event(window, &event);
+        if event == WindowEvent::CloseRequested {
+            event_loop.exit();
+        }
+    }
+
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: winit::event::DeviceId,
+        event: DeviceEvent,
+    ) {
+        if self.window.is_some() {
+            self.handler.device_event(&event);
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = self.window.as_ref() {
+            self.handler.about_to_wait(window);
+        }
+    }
+
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        self.handler.suspended();
+        self.window = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_window_configuration_is_hd_ready_and_unconfined() {
+        let config = WindowConfig::default();
+        assert_eq!(config.width, 1280.0);
+        assert_eq!(config.height, 720.0);
+        assert!(config.cursor_visible);
+        assert!(config.cursor_grab.is_none());
+    }
+}
