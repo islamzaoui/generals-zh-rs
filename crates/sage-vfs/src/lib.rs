@@ -82,7 +82,7 @@ impl VirtualFileSystem {
         if path.is_dir() {
             self.mount_directory(path)
         } else if path.is_file()
-            && path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("big"))
+            && path.extension().is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
         {
             self.mount_big(path)
         } else {
@@ -237,7 +237,7 @@ fn sorted_big_archives(directory: &Path) -> Result<Vec<PathBuf>, VfsError> {
         .filter(|path| {
             path.is_file()
                 && path.extension()
-                    .is_some_and(|extension| extension.eq_ignore_ascii_case("big"))
+                    .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
         })
         .collect::<Vec<_>>();
     archives.sort_by_key(|path| {
