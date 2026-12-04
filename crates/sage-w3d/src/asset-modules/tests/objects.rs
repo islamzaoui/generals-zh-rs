@@ -76,7 +76,8 @@ fn emitter_decodes_v2_properties_user_data_and_extra_info() {
     properties[20..24].copy_from_slice(&0.3_f32.to_le_bytes());
     properties[40..44].copy_from_slice(&0.0_f32.to_le_bytes());
     properties[44..48].copy_from_slice(&[255, 0, 0, 255]);
-    properties[48..52].copy_from_slice(&0.5_f32.to_le_bytes());
+    properties[48..52].copy_from_slice(&0.0_f32.to_le_bytes());
+    properties[52..56].copy_from_slice(&0.5_f32.to_le_bytes());
     properties[56..60].copy_from_slice(&0.0_f32.to_le_bytes());
     properties[60..64].copy_from_slice(&0.8_f32.to_le_bytes());
 
