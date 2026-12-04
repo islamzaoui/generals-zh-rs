@@ -96,7 +96,8 @@ fn map_uv(
             let last_frame = max(params.z, 0.0);
             let frame = min(floor(time_seconds * params.x + params.w), last_frame);
             let cell = vec2<f32>(frame - floor(frame / width) * width, floor(frame / width));
-            return (uv + cell) / width;
+            let base_uv = select(uv, normalize(normal).xy * 0.5 + vec2<f32>(0.5), mapper != 7u);
+            return (base_uv + cell) / width;
         }
         case 8u: {
             let angle = 6.28318530718 * time_seconds * params.x;
@@ -216,8 +217,8 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if stage_count > 1u {
             let detail = textureSample(texture_stage1, sampler_stage1, input.uv1);
             albedo = vec4<f32>(
-                detail_color(albedo, detail, material.flags1.y),
-                detail_alpha(albedo.a, detail.a, material.flags1.z)
+                detail_color(albedo, detail, material.flags1.w),
+                detail_alpha(albedo.a, detail.a, material.flags2.x)
             );
         }
         if stage_count > 2u {
@@ -244,9 +245,12 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         color = vec4<f32>(albedo.rgb + input.color.rgb, input.color.a);
     } else if primary == 3u || primary == 4u {
         let env_uv = normalize(input.normal).xy * 0.5 + vec2<f32>(0.5);
-        let environment = textureSample(texture_stage1, sampler_stage1, env_uv);
-        let environment_light = select(vec3<f32>(1.0), vec3<f32>(max(dot(normalize(input.normal), normalize(vec3<f32>(0.35, 0.8, 0.45))), 0.0)), primary == 4u);
-        color = vec4<f32>(albedo.rgb * environment.rgb * environment_light, albedo.a * input.color.a);
+        let bump_offset = (albedo.rg - vec2<f32>(0.5)) * 0.08;
+        let environment_uv = input.uv1 + bump_offset;
+        let environment = textureSample(texture_stage1, sampler_stage1, environment_uv);
+        let luminance = dot(albedo.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        let environment_light = select(1.0, luminance, primary == 4u);
+        color = vec4<f32>(environment.rgb * environment_light * input.color.rgb, environment.a * input.color.a);
     } else if primary == 5u {
         color = vec4<f32>(albedo.rgb * input.color.rgb * 2.0, albedo.a * input.color.a);
     }

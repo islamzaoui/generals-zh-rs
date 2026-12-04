@@ -170,6 +170,8 @@ pub struct GpuMaterialBatch {
     pub fx_shader_id: Option<u32>,
     /// Decoded fixed-function shader state.
     pub shader: Option<sage_w3d::W3dShader>,
+    /// Programmable FX shader metadata retained for client effect dispatch.
+    pub fx_shader: Option<sage_w3d::W3dFxShader>,
     /// Referenced texture filename, when the texture table contains the ID.
     pub texture_name: Option<String>,
     /// Texture filenames bound to each texture stage in this material pass.
@@ -365,10 +367,11 @@ impl GpuMesh {
                 device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
             )?;
             let shader = shader_id.and_then(|id| source.shaders.get(id as usize).copied());
+            let fx_shader = fx_shader_id.and_then(|id| source.fx_shaders.get(id as usize)).cloned();
             let texture_name = texture_id.and_then(|id| source.textures.get(id as usize))
                 .map(|texture| texture.name.clone());
             batches.push(GpuMaterialBatch {
-                pass_index, shader_id, texture_id, fx_shader_id, shader,
+                pass_index, shader_id, texture_id, fx_shader_id, shader, fx_shader,
                 texture_name: texture_name.clone(), texture_stage_names: vec![texture_name],
                 stage_count: u32::from(stage.is_some()), mesh,
             });
@@ -485,8 +488,9 @@ impl GpuMesh {
             let texture_name = stage_names.first().cloned().flatten();
             let texture_id = texture_ids.first().copied().flatten();
             let shader = shader_id.and_then(|id| source.shaders.get(id as usize).copied());
+            let fx_shader = fx_shader_id.and_then(|id| source.fx_shaders.get(id as usize)).cloned();
             batches.push(GpuMaterialBatch {
-                pass_index, shader_id, texture_id, fx_shader_id, shader,
+                pass_index, shader_id, texture_id, fx_shader_id, shader, fx_shader,
                 texture_name, texture_stage_names: stage_names,
                 stage_count: texture_ids.len() as u32, mesh,
             });
