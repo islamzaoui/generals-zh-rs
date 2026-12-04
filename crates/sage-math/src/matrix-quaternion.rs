@@ -56,13 +56,13 @@ impl Matrix3x3 {
 
     /// Builds a matrix from a quaternion.
     #[must_use]
-    pub fn from_quaternion(q: Quaternion) -> Self {
-        let q = q.normalized();
-        let (x,y,z,w) = (q.x,q.y,q.z,q.w);
+    pub fn from_quaternion(rotation: Quaternion) -> Self {
+        let normalized = rotation.normalized();
+        let (q_x, q_y, q_z, q_w) = (normalized.x, normalized.y, normalized.z, normalized.w);
         Self::new(
-            1.0-2.0*(y*y+z*z), 2.0*(x*y-z*w), 2.0*(x*z+y*w),
-            2.0*(x*y+z*w), 1.0-2.0*(x*x+z*z), 2.0*(y*z-x*w),
-            2.0*(x*z-y*w), 2.0*(y*z+x*w), 1.0-2.0*(x*x+y*y),
+            1.0-2.0*(q_y*q_y+q_z*q_z), 2.0*(q_x*q_y-q_z*q_w), 2.0*(q_x*q_z+q_y*q_w),
+            2.0*(q_x*q_y+q_z*q_w), 1.0-2.0*(q_x*q_x+q_z*q_z), 2.0*(q_y*q_z-q_x*q_w),
+            2.0*(q_x*q_z-q_y*q_w), 2.0*(q_y*q_z+q_x*q_w), 1.0-2.0*(q_x*q_x+q_y*q_y),
         )
     }
 
@@ -476,7 +476,7 @@ impl Quaternion {
         let a=self.normalized();
         let mut b=other.normalized();
         let mut dot=a.dot(b);
-        if dot<0.0 { b=b*-1.0; dot=-dot; }
+        if dot < 0.0 { b = b * -1.0; dot = -dot; }
         if dot>0.9995 { return (a+(b-a)*alpha).normalized(); }
         let theta=libm::acosf(dot.clamp(-1.0,1.0));
         let sin_theta=sin_f32(theta);
