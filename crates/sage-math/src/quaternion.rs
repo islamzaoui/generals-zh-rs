@@ -229,4 +229,3 @@ impl Mul<Vec3> for Quaternion {
         self.rotate_vector(rhs)
     }
 }
-

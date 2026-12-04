@@ -1,6 +1,6 @@
 use super::*;
-use glam::Vec3;
 use crate::{Matrix3D, Matrix3x3};
+use glam::Vec3;
 
 #[test]
 fn aabb_inclusive_containment_overlap_and_transform_work() {

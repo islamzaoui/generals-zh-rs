@@ -231,4 +231,3 @@ impl Mul<Vec3> for Matrix3D {
         self.transform_point(rhs)
     }
 }
-

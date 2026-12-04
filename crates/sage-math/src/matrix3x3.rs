@@ -345,4 +345,3 @@ impl Mul<f32> for Matrix3x3 {
         out
     }
 }
-

@@ -2,9 +2,9 @@
 
 use glam::Vec3;
 
-use crate::{Matrix3D, sqrt_f32};
 use super::bounds::is_finite_vec3;
 use super::{Aabb, Sphere};
+use crate::{Matrix3D, sqrt_f32};
 
 /// Plane classification result for a point or segment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -290,4 +290,3 @@ impl Obb {
 
 /// Compatibility spelling for `WWMath`'s oriented bounding box.
 pub type OBBox = Obb;
-
