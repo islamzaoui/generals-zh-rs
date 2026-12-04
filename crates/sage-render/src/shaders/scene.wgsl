@@ -30,6 +30,11 @@ struct MaterialBlock {
     flags1: vec4<u32>,
     flags2: vec4<u32>,
     mapper_time: vec4<f32>,
+    light_direction: vec4<f32>,
+    light_color: vec4<f32>,
+    ambient_color: vec4<f32>,
+    fog_color: vec4<f32>,
+    fog_range: vec4<f32>,
 };
 
 @group(4) @binding(0)
@@ -72,6 +77,7 @@ struct VertexOutput {
     @location(11) mapper_params0: vec4<f32>,
     @location(12) mapper_params1: vec4<f32>,
     @location(13) @interpolate(flat) material_flags: u32,
+    @location(14) view_distance: f32,
 };
 
 fn environment_uv(direction: vec3<f32>) -> vec2<f32> {
@@ -202,6 +208,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     output.mapper_params0 = input.mapper_params0;
     output.mapper_params1 = input.mapper_params1;
     output.material_flags = input.material_flags;
+    output.view_distance = distance(camera.view_position.xyz, world_position.xyz);
     output.color = input.color;
     output.ambient = input.ambient;
     output.emissive = input.emissive;
@@ -307,19 +314,38 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         }
         return color;
     }
-    let light_direction = normalize(vec3<f32>(0.35, 0.8, 0.45));
-    let diffuse = max(dot(normalize(input.normal), light_direction), 0.18);
-    var lit = color.rgb * diffuse + input.ambient * 0.18 + input.emissive;
+    let light_direction = normalize(material.light_direction.xyz);
+    let diffuse = max(dot(normalize(input.normal), light_direction), 0.0);
+    var lit = color.rgb * material.light_color.rgb * diffuse
+        + input.ambient * material.ambient_color.rgb + input.emissive;
     let emissive_only = (input.material_flags & 0x00000002u) != 0u;
     let no_realtime_lighting = (input.material_flags & 0x08000000u) != 0u;
     let copy_specular_to_diffuse = (input.material_flags & 0x00000004u) != 0u;
     if emissive_only || no_realtime_lighting {
         lit = color.rgb + input.emissive;
     }
-    if material.flags0.w != 0u || copy_specular_to_diffuse {
+    if material.flags0.w != 0u {
+        lit += input.specular * material.light_color.rgb;
+    }
+    if copy_specular_to_diffuse {
         lit += input.specular;
     }
     color = vec4<f32>(lit, color.a);
+
+    let uses_depth_cue = (input.material_flags & 0x00000001u) != 0u;
+    let depth_cue_to_alpha = (input.material_flags & 0x00000008u) != 0u;
+    if uses_depth_cue && material.fog_range.z > 0.5 {
+        let fog_factor = clamp(
+            (input.view_distance - material.fog_range.x) /
+                max(material.fog_range.y - material.fog_range.x, 0.0001),
+            0.0, 1.0
+        );
+        if depth_cue_to_alpha {
+            color.a *= 1.0 - fog_factor;
+        } else {
+            color = vec4<f32>(mix(color.rgb, material.fog_color.rgb, fog_factor), color.a);
+        }
+    }
     if material.flags0.z != 0u && color.a < 0.5 {
         discard;
     }

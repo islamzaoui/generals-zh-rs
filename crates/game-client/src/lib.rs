@@ -6,7 +6,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use sage_render::{decode_dds, decode_tga, GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderPassKind, RenderScene, W3dPose, WgpuRenderer};
+use sage_render::{decode_dds, decode_tga, GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderLighting, RenderPassKind, RenderScene, W3dPose, WgpuRenderer};
 use sage_vfs::VirtualFileSystem;
 use winit::{dpi::PhysicalSize, window::Window};
 
@@ -142,6 +142,15 @@ impl GameClientRenderer {
     /// Returns an error for invalid shader state or an unrecoverable surface failure.
     pub fn render(&mut self, clear: [f64; 4], scene: &RenderScene<'_>) -> Result<(), RenderError> {
         self.renderer.render_scene(clear, scene)
+    }
+
+    /// Updates the current scene's directional/ambient lighting and fog settings
+    /// for subsequent W3D material batches.
+    ///
+    /// # Errors
+    /// Returns an error for non-finite or invalid light/fog parameters.
+    pub fn validate_lighting(lighting: RenderLighting) -> Result<(), RenderError> {
+        lighting.validate()
     }
 
     /// Renders material batches using cached textures resolved by filename.

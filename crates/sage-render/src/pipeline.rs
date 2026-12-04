@@ -57,6 +57,67 @@ pub enum RenderPassKind {
     Sprite,
 }
 
+
+/// Scene lighting and fog inputs consumed by W3D material shading.
+///
+/// Values use linear color space. The renderer never invents a light direction
+/// or fog color when the caller supplies this structure.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RenderLighting {
+    /// World-space direction pointing from a surface toward the directional light.
+    pub direction_to_light: [f32; 3],
+    /// Linear RGB intensity of the directional light.
+    pub directional_color: [f32; 3],
+    /// Linear RGB ambient illumination.
+    pub ambient_color: [f32; 3],
+    /// Linear RGBA fog color.
+    pub fog_color: [f32; 4],
+    /// Distance at which depth cue begins.
+    pub fog_start: f32,
+    /// Distance at which depth cue reaches full fog color.
+    pub fog_end: f32,
+    /// Enables depth cue for materials with W3D depth-cue attributes.
+    pub fog_enabled: bool,
+}
+
+impl Default for RenderLighting {
+    fn default() -> Self {
+        Self {
+            direction_to_light: [0.0, 0.0, 1.0],
+            directional_color: [0.0; 3],
+            ambient_color: [1.0; 3],
+            fog_color: [0.0, 0.0, 0.0, 1.0],
+            fog_start: 0.0,
+            fog_end: 1.0,
+            fog_enabled: false,
+        }
+    }
+}
+
+impl RenderLighting {
+    /// Validates finite values, non-negative light intensities, and fog range.
+    ///
+    /// # Errors
+    /// Returns an error when the direction is zero, values are non-finite,
+    /// light colors are negative, or enabled fog has an invalid interval.
+    pub fn validate(self) -> Result<(), RenderError> {
+        let finite = self.direction_to_light.iter()
+            .chain(self.directional_color.iter())
+            .chain(self.ambient_color.iter())
+            .chain(self.fog_color.iter())
+            .all(|value| value.is_finite())
+            && self.fog_start.is_finite() && self.fog_end.is_finite();
+        let direction_length_squared = self.direction_to_light.iter().map(|v| v * v).sum::<f32>();
+        if !finite || direction_length_squared <= 1.0e-12
+            || self.directional_color.iter().chain(self.ambient_color.iter()).any(|v| *v < 0.0)
+            || (self.fog_enabled && self.fog_end <= self.fog_start)
+        {
+            return Err(RenderError::InvalidBatch("invalid scene lighting or fog parameters".into()));
+        }
+        Ok(())
+    }
+}
+
 /// Per-draw fixed-function state consumed by the fragment shader.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -69,10 +130,20 @@ pub(crate) struct MaterialUniform {
     pub flags2: [u32; 4],
     /// Render time in seconds for animated texture mappers.
     pub mapper_time: [f32; 4],
+    /// Direction toward the directional light.
+    pub light_direction: [f32; 4],
+    /// Linear RGB directional-light intensity.
+    pub light_color: [f32; 4],
+    /// Linear RGB ambient-light intensity.
+    pub ambient_color: [f32; 4],
+    /// Linear RGBA fog color.
+    pub fog_color: [f32; 4],
+    /// Fog start, end, enabled flag, and reserved value.
+    pub fog_range: [f32; 4],
 }
 
 impl MaterialUniform {
-    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32, pass_kind: RenderPassKind, time_seconds: f32) -> Self {
+    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32, pass_kind: RenderPassKind, time_seconds: f32, lighting: RenderLighting) -> Self {
         Self {
             flags0: [
                 u32::from(shader.primary_gradient),
@@ -88,6 +159,11 @@ impl MaterialUniform {
             ],
             flags2: [u32::from(shader.post_detail_alpha_function), pass_kind as u32, 0, 0],
             mapper_time: [time_seconds, 0.0, 0.0, 0.0],
+            light_direction: [lighting.direction_to_light[0], lighting.direction_to_light[1], lighting.direction_to_light[2], 0.0],
+            light_color: [lighting.directional_color[0], lighting.directional_color[1], lighting.directional_color[2], 1.0],
+            ambient_color: [lighting.ambient_color[0], lighting.ambient_color[1], lighting.ambient_color[2], 1.0],
+            fog_color: lighting.fog_color,
+            fog_range: [lighting.fog_start, lighting.fog_end, f32::from(lighting.fog_enabled), 0.0],
         }
     }
 }

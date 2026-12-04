@@ -64,6 +64,8 @@ pub struct RenderScene<'a> {
     pub sprites: &'a [MeshDraw<'a>],
     /// Deterministic animation clock in seconds for texture mappers and material effects.
     pub time_seconds: f32,
+    /// Scene illumination and optional fog applied to W3D vertex materials.
+    pub lighting: RenderLighting,
 }
 
 fn default_w3d_shader() -> W3dShader {
@@ -353,6 +355,7 @@ impl WgpuRenderer {
     pub fn render(&mut self, clear: [f64; 4], draws: &[MeshDraw<'_>]) -> Result<(), RenderError> {
         let scene = RenderScene {
             opaque: draws, terrain: &[], shadows: &[], water: &[], sprites: &[], time_seconds: 0.0,
+            lighting: RenderLighting::default(),
         };
         self.render_scene(clear, &scene)
     }
@@ -371,6 +374,7 @@ impl WgpuRenderer {
         clear: [f64; 4],
         scene: &RenderScene<'_>,
     ) -> Result<(), RenderError> {
+        scene.lighting.validate()?;
         if !scene.time_seconds.is_finite() || scene.time_seconds < 0.0 {
             return Err(RenderError::InvalidBatch("render time must be finite and non-negative".into()));
         }
@@ -415,7 +419,7 @@ impl WgpuRenderer {
             let stage_count = if draw.stage_count == 0 && draw.texture.is_some() {
                 1
             } else { draw.stage_count };
-            let uniform = MaterialUniform::from_shader(shader, stage_count, *kind, scene.time_seconds);
+            let uniform = MaterialUniform::from_shader(shader, stage_count, *kind, scene.time_seconds, scene.lighting);
             let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("sage-render-material-uniform"),
                 contents: bytemuck::bytes_of(&uniform),
@@ -611,18 +615,23 @@ impl WgpuRenderer {
         let scene = match pass_kind {
             RenderPassKind::Opaque => RenderScene {
                 opaque: &draws, terrain: &empty, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
+                lighting: RenderLighting::default(),
             },
             RenderPassKind::Terrain => RenderScene {
                 opaque: &empty, terrain: &draws, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
+                lighting: RenderLighting::default(),
             },
             RenderPassKind::Shadow => RenderScene {
                 opaque: &empty, terrain: &empty, shadows: &draws, water: &empty, sprites: &empty, time_seconds,
+                lighting: RenderLighting::default(),
             },
             RenderPassKind::Water => RenderScene {
                 opaque: &empty, terrain: &empty, shadows: &empty, water: &draws, sprites: &empty, time_seconds,
+                lighting: RenderLighting::default(),
             },
             RenderPassKind::Sprite => RenderScene {
                 opaque: &empty, terrain: &empty, shadows: &empty, water: &empty, sprites: &draws, time_seconds,
+                lighting: RenderLighting::default(),
             },
         };
         self.render_scene(clear, &scene)
