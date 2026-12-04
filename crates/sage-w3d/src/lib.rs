@@ -1,20 +1,246 @@
-//! Westwood 3D (`.w3d`) binary chunk format parser: meshes, hierarchies, animations, HLODs.
+//! Westwood 3D (`.w3d`) binary chunk parser.
+//!
+//! The file format is an IFF-like hierarchy: each chunk has a little-endian
+//! type and size, and the high bit of the size marks a container chunk.
 
 #![warn(missing_docs)]
 
-/// W3D chunk parsing errors.
-#[derive(Debug, thiserror::Error)]
-pub enum W3dError {
-    /// Underlying I/O error.
-    #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+/// Maximum accepted nesting depth for untrusted W3D data.
+pub const MAX_CHUNK_DEPTH: usize = 64;
+
+/// Bit in the size field indicating that the chunk contains child chunks.
+pub const CONTAINER_CHUNK_BIT: u32 = 0x8000_0000;
+
+/// Mask for the chunk payload size, excluding the eight-byte header.
+pub const CHUNK_SIZE_MASK: u32 = 0x7fff_ffff;
+
+/// W3D chunk identifiers used by Generals and Zero Hour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum W3dChunkType {
+    /// Mesh root chunk.
+    Mesh = 0x000,
+    /// Mesh vertex array.
+    Vertices = 0x002,
+    /// Mesh vertex-normal array.
+    VertexNormals = 0x003,
+    /// Mesh user text.
+    MeshUserText = 0x00c,
+    /// Mesh vertex influences.
+    VertexInfluences = 0x00e,
+    /// Version 3 mesh header.
+    MeshHeader3 = 0x01f,
+    /// Mesh triangle array.
+    Triangles = 0x020,
+    /// Hierarchy root chunk.
+    Hierarchy = 0x100,
+    /// Hierarchy header.
+    HierarchyHeader = 0x101,
+    /// Hierarchy pivots.
+    Pivots = 0x102,
+    /// Animation root chunk.
+    Animation = 0x200,
+    /// Animation header.
+    AnimationHeader = 0x201,
+    /// Animation channel.
+    AnimationChannel = 0x202,
+    /// Compressed animation root chunk.
+    CompressedAnimation = 0x280,
+    /// Compressed animation header.
+    CompressedAnimationHeader = 0x281,
+    /// Compressed animation channel.
+    CompressedAnimationChannel = 0x282,
+    /// Particle emitter root chunk.
+    Emitter = 0x500,
+    /// HLOD root chunk.
+    Hlod = 0x700,
+    /// Box render-object chunk.
+    Box = 0x740,
 }
 
-/// Top-level W3D chunk header (`W3dChunkHeader`).
+/// W3D parsing errors.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum W3dError {
+    /// The input ended before a complete chunk header was available.
+    #[error("truncated W3D chunk header at byte offset {offset}")]
+    TruncatedHeader {
+        /// Offset of the incomplete header.
+        offset: usize,
+    },
+    /// A chunk declares a payload larger than its containing region.
+    #[error("W3D chunk at byte offset {offset} declares {declared} bytes, only {remaining} remain")]
+    ChunkOutOfBounds {
+        /// Offset of the chunk header.
+        offset: usize,
+        /// Declared payload size.
+        declared: usize,
+        /// Remaining bytes in the parent region.
+        remaining: usize,
+    },
+    /// The nested chunk hierarchy exceeds the parser safety limit.
+    #[error("W3D chunk nesting exceeds the limit of {MAX_CHUNK_DEPTH}")]
+    NestingTooDeep,
+}
+
+/// Top-level W3D chunk header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct W3dChunkHeader {
     /// Chunk type identifier.
     pub chunk_type: u32,
-    /// Payload size in bytes (MSB indicates sub-chunks).
+    /// Raw size field; the high bit indicates a container chunk.
     pub chunk_size: u32,
+}
+
+impl W3dChunkHeader {
+    /// Returns whether this chunk contains nested chunks.
+    #[must_use]
+    pub const fn is_container(self) -> bool {
+        self.chunk_size & CONTAINER_CHUNK_BIT != 0
+    }
+
+    /// Returns the payload size, excluding the eight-byte chunk header.
+    #[must_use]
+    pub const fn payload_size(self) -> usize {
+        (self.chunk_size & CHUNK_SIZE_MASK) as usize
+    }
+
+    fn read(bytes: &[u8], offset: usize) -> Self {
+        Self {
+            chunk_type: u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()),
+            chunk_size: u32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap()),
+        }
+    }
+}
+
+/// A parsed W3D chunk.
+///
+/// Container chunks populate `children`; leaf chunks preserve their raw
+/// payload in `data`. Unknown chunk types are retained without interpretation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dChunk {
+    /// Parsed chunk header.
+    pub header: W3dChunkHeader,
+    /// Child chunks, empty for leaf chunks.
+    pub children: Vec<Self>,
+    /// Raw payload bytes, empty for container chunks.
+    pub data: Vec<u8>,
+}
+
+/// Parses all chunks in a W3D file or nested chunk payload.
+///
+/// The parser validates every boundary before slicing or allocating. Unknown
+/// chunk identifiers remain available to callers as raw leaf data.
+pub fn parse_chunks(bytes: &[u8]) -> Result<Vec<W3dChunk>, W3dError> {
+    parse_region(bytes, 0)
+}
+
+fn parse_region(bytes: &[u8], depth: usize) -> Result<Vec<W3dChunk>, W3dError> {
+    if depth > MAX_CHUNK_DEPTH {
+        return Err(W3dError::NestingTooDeep);
+    }
+
+    let mut chunks = Vec::new();
+    let mut offset = 0usize;
+    while offset < bytes.len() {
+        let remaining = bytes.len() - offset;
+        if remaining < 8 {
+            return Err(W3dError::TruncatedHeader { offset });
+        }
+
+        let header = W3dChunkHeader::read(bytes, offset);
+        let payload_start = offset + 8;
+        let payload_size = header.payload_size();
+        let available = bytes.len() - payload_start;
+        if payload_size > available {
+            return Err(W3dError::ChunkOutOfBounds {
+                offset,
+                declared: payload_size,
+                remaining: available,
+            });
+        }
+
+        let payload_end = payload_start + payload_size;
+        let payload = &bytes[payload_start..payload_end];
+        let (children, data) = if header.is_container() {
+            (parse_region(payload, depth + 1)?, Vec::new())
+        } else {
+            (Vec::new(), payload.to_vec())
+        };
+
+        chunks.push(W3dChunk {
+            header,
+            children,
+            data,
+        });
+        offset = payload_end;
+    }
+
+    Ok(chunks)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chunk(chunk_type: u32, payload: &[u8], container: bool) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(8 + payload.len());
+        bytes.extend_from_slice(&chunk_type.to_le_bytes());
+        let size = payload.len() as u32
+            | if container { CONTAINER_CHUNK_BIT } else { 0 };
+        bytes.extend_from_slice(&size.to_le_bytes());
+        bytes.extend_from_slice(payload);
+        bytes
+    }
+
+    #[test]
+    fn parses_leaf_chunk_and_preserves_unknown_payload() {
+        let bytes = chunk(0xfeed_beef, &[1, 2, 3, 4], false);
+        let parsed = parse_chunks(&bytes).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].header.chunk_type, 0xfeed_beef);
+        assert!(!parsed[0].header.is_container());
+        assert_eq!(parsed[0].data, [1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn parses_nested_container_chunks() {
+        let leaf = chunk(W3dChunkType::Vertices as u32, &[9, 8, 7], false);
+        let parent = chunk(W3dChunkType::Mesh as u32, &leaf, true);
+        let parsed = parse_chunks(&parent).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert!(parsed[0].header.is_container());
+        assert_eq!(parsed[0].children.len(), 1);
+        assert_eq!(parsed[0].children[0].data, [9, 8, 7]);
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        assert_eq!(
+            parse_chunks(&[1, 2, 3, 4]),
+            Err(W3dError::TruncatedHeader { offset: 0 })
+        );
+    }
+
+    #[test]
+    fn rejects_payload_beyond_parent_boundary() {
+        let bytes = [1, 0, 0, 0, 5, 0, 0, 0, 0xaa];
+        assert_eq!(
+            parse_chunks(&bytes),
+            Err(W3dError::ChunkOutOfBounds {
+                offset: 0,
+                declared: 5,
+                remaining: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_nested_container() {
+        let child = [1, 0, 0, 0, 5, 0, 0, 0, 0xaa];
+        let bytes = chunk(0, &child, true);
+        assert!(matches!(
+            parse_chunks(&bytes),
+            Err(W3dError::ChunkOutOfBounds { .. })
+        ));
+    }
 }
