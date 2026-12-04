@@ -453,6 +453,8 @@ pub struct W3dHlod {
     pub hierarchy_name: String,
     /// Decoded LOD arrays.
     pub lods: Vec<W3dHlodLevel>,
+    /// Aggregate child arrays attached to the hierarchy.
+    pub aggregates: Vec<W3dHlodLevel>,
     /// Proxy objects retained as typed bone/name references.
     pub proxies: Vec<W3dHlodSubObject>,
     /// Original HLOD child chunks, including aggregate data.

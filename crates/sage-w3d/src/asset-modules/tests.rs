@@ -261,13 +261,16 @@ fn hlod_decodes_lod_thresholds_bone_links_and_proxy_names() {
     subobject[0..4].copy_from_slice(&4_u32.to_le_bytes());
     subobject[4..8].copy_from_slice(b"Body");
     let lod = container(0x702, vec![leaf(0x703, lod_header), leaf(0x704, subobject.clone())]);
+    let aggregate_header = leaf(0x703, lod_header.clone());
+    let aggregate = container(0x705, vec![aggregate_header, leaf(0x704, subobject.clone())]);
     let proxy = container(0x706, vec![leaf(0x704, subobject)]);
-    let root = container(0x700, vec![leaf(0x701, header), lod, proxy]);
+    let root = container(0x700, vec![leaf(0x701, header), lod, aggregate, proxy]);
     let W3dAsset::Hlod(hlod) = decode_asset(&root).unwrap() else { panic!("HLOD expected") };
     assert_eq!(hlod.name, "Unit");
     assert_eq!(hlod.hierarchy_name, "Rig");
     assert_eq!(hlod.lods[0].max_screen_size, 128.0);
     assert_eq!(hlod.lods[0].models[0].bone_index, 4);
+    assert_eq!(hlod.aggregates[0].models[0].name, "Body");
     assert_eq!(hlod.proxies[0].name, "Body");
 }
 
@@ -296,7 +299,7 @@ fn emitter_decodes_v2_properties_user_data_and_extra_info() {
     info_v2[92..96].copy_from_slice(&1_u32.to_le_bytes());
     info_v2[96..100].copy_from_slice(&2_u32.to_le_bytes());
 
-    let mut properties = vec![0; 56];
+    let mut properties = vec![0; 64];
     properties[0..4].copy_from_slice(&1_u32.to_le_bytes());
     properties[4..8].copy_from_slice(&1_u32.to_le_bytes());
     properties[8..12].copy_from_slice(&1_u32.to_le_bytes());
@@ -306,7 +309,8 @@ fn emitter_decodes_v2_properties_user_data_and_extra_info() {
     properties[40..44].copy_from_slice(&0.0_f32.to_le_bytes());
     properties[44..48].copy_from_slice(&[255, 0, 0, 255]);
     properties[48..52].copy_from_slice(&0.5_f32.to_le_bytes());
-    properties[52..56].copy_from_slice(&0.8_f32.to_le_bytes());
+    properties[56..60].copy_from_slice(&0.0_f32.to_le_bytes());
+    properties[60..64].copy_from_slice(&0.8_f32.to_le_bytes());
 
     let mut extra = vec![0; 40];
     extra[0..4].copy_from_slice(&1.25_f32.to_le_bytes());

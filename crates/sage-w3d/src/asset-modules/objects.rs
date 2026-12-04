@@ -39,6 +39,11 @@ pub(super) fn decode_hlod(root: &W3dChunk) -> Result<W3dHlod, W3dError> {
         let (max_screen_size, models) = decode_hlod_subobjects(array)?;
         lods.push(W3dHlodLevel { max_screen_size, models });
     }
+    let mut aggregates = Vec::new();
+    for array in root.children.iter().filter(|c| c.header.chunk_type == 0x705) {
+        let (max_screen_size, models) = decode_hlod_subobjects(array)?;
+        aggregates.push(W3dHlodLevel { max_screen_size, models });
+    }
     let mut proxies = Vec::new();
     if let Some(proxy_array) = root.children.iter().find(|c| c.header.chunk_type == 0x706) {
         for proxy in proxy_array.children.iter().filter(|c| c.header.chunk_type == 0x704) {
@@ -55,6 +60,7 @@ pub(super) fn decode_hlod(root: &W3dChunk) -> Result<W3dHlod, W3dError> {
         name: name(&header[8..24]),
         hierarchy_name: name(&header[24..40]),
         lods,
+        aggregates,
         proxies,
         chunks: root.children.clone(),
     })
