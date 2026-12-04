@@ -1,7 +1,7 @@
 //! Copy-on-write adapters for the game's byte and UTF-16 string classes.
 //!
 //! Ported from: Core/GameEngine/Include/Common/AsciiString.h and UnicodeString.h.
-//! Raw AsciiString storage is Windows-1252, selected explicitly so behavior is
+//! Raw `AsciiString` storage is Windows-1252, selected explicitly so behavior is
 //! stable across host operating systems rather than inheriting each OS locale.
 
 use std::borrow::Cow;
@@ -15,7 +15,7 @@ fn encode_ansi(value: &str, limit: usize) -> Vec<u8> {
     encoded.iter().copied().take(limit).collect()
 }
 
-/// Byte-oriented string adapter corresponding to the original AsciiString.
+/// Byte-oriented string adapter corresponding to the original `AsciiString`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct AsciiString(Arc<Vec<u8>>);
 
@@ -164,7 +164,7 @@ impl AsciiString {
         Arc::make_mut(&mut self.0).truncate(length);
     }
 
-    /// Truncates to at most max_length bytes.
+    /// Truncates to at most `max_length` bytes.
     pub fn truncate_to(&mut self, max_length: usize) {
         Arc::make_mut(&mut self.0).truncate(max_length.min(Self::MAX_LEN));
     }
@@ -256,7 +256,7 @@ impl std::fmt::Display for AsciiString {
     }
 }
 
-/// UTF-16 string adapter corresponding to the original UnicodeString.
+/// UTF-16 string adapter corresponding to the original `UnicodeString`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct UnicodeString(Arc<Vec<u16>>);
 
@@ -403,7 +403,7 @@ impl UnicodeString {
         Arc::make_mut(&mut self.0).truncate(length);
     }
 
-    /// Truncates to at most max_length UTF-16 code units.
+    /// Truncates to at most `max_length` UTF-16 code units.
     pub fn truncate_to(&mut self, max_length: usize) {
         Arc::make_mut(&mut self.0).truncate(max_length.min(Self::MAX_LEN));
     }
@@ -477,6 +477,14 @@ impl From<&str> for UnicodeString {
 impl std::fmt::Display for UnicodeString {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(&self.to_string_lossy())
+    }
+}
+
+impl std::str::FromStr for UnicodeString {
+    type Err = std::convert::Infallible;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Ok(UnicodeString::from_str(value))
     }
 }
 

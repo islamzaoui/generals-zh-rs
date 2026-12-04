@@ -6,7 +6,7 @@ use crate::{cos_f32, sin_f32, sqrt_f32};
 use glam::{Vec2, Vec3, Vec4};
 
 /// WWMath operations for two-dimensional vectors.
-pub trait Vector2Ext {
+pub trait Vector2Ext: Sized {
     /// Squared Euclidean length.
     fn length_squared_ww(self) -> f32;
     /// Deterministic Euclidean length.
@@ -106,7 +106,7 @@ impl Vector2Ext for Vec2 {
 }
 
 /// WWMath operations for three-dimensional vectors.
-pub trait Vector3Ext {
+pub trait Vector3Ext: Sized {
     /// Squared Euclidean length.
     fn length_squared_ww(self) -> f32;
     /// Deterministic Euclidean length.
@@ -244,7 +244,7 @@ impl Vector3Ext for Vec3 {
 }
 
 /// WWMath operations for four-dimensional vectors.
-pub trait Vector4Ext {
+pub trait Vector4Ext: Sized {
     /// Squared Euclidean length.
     fn length_squared_ww(self) -> f32;
     /// Deterministic Euclidean length.

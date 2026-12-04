@@ -26,19 +26,15 @@ pub trait Subsystem {
     fn shutdown(&mut self) {}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum ManagerState {
+    #[default]
     Collecting,
     Ready,
     Failed,
     Stopped,
 }
 
-impl Default for ManagerState {
-    fn default() -> Self {
-        Self::Collecting
-    }
-}
 
 /// Owns subsystems and enforces deterministic initialization/update/shutdown order.
 ///

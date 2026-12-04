@@ -1,4 +1,4 @@
-//! Core SAGE runtime primitives ported from WWLib and GeneralsMD.
+//! Core SAGE runtime primitives ported from `WWLib` and `GeneralsMD`.
 //!
 //! C++ provenance: `Core/Libraries/Source/WWVegas/WWLib/`,
 //! `Core/GameEngine/Source/Common/System/`, and
@@ -18,7 +18,7 @@ pub mod subsystem;
 pub use bit_flags::BitFlags;
 pub use crc32::{Crc32, crc32};
 pub use name_key::{NAMEKEY_INVALID, NAMEKEY_MAX, NameKey, NameKeyGenerator};
-/// Compatibility spelling used by the original NameKeyType typedef.
+/// Compatibility spelling used by the original `NameKeyType` typedef.
 pub type NameKeyType = NameKey;
 pub use random::{GameRandom, RandomStream};
 pub use strings::{AsciiString, UnicodeString};

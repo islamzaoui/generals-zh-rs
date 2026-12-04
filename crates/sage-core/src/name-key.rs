@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 /// Invalid name key; valid keys begin at one in the retail game.
 pub const NAMEKEY_INVALID: u32 = 0;
-/// Maximum valid retail name-key ordinal (NAMEKEY_MAX in the pinned source).
+/// Maximum valid retail name-key ordinal (`NAMEKEY_MAX` in the pinned source).
 pub const NAMEKEY_MAX: u32 = 1 << 23;
 
 /// Stable 32-bit wrapper for the game's name-key ordinal.

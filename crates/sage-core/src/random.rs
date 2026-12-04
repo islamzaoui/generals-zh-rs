@@ -14,8 +14,40 @@ const SEED_OFFSETS: [u32; 6] = [
     0x9E35_3F7D,
     0x6FDF_3B64,
 ];
-const UINT_MAX_AS_F32: f32 = u32::MAX as f32;
+const UINT_MAX_AS_F32: f32 = 4_294_967_296.0;
 const RANDOM_REAL_SCALE: f32 = 1.0_f32 / UINT_MAX_AS_F32;
+
+// Preserve the bit reinterpretation used by the original unsigned 32-bit range arithmetic.
+#[inline]
+fn signed_bits_as_unsigned(value: i32) -> u32 {
+    u32::from_ne_bytes(value.to_ne_bytes())
+}
+
+#[inline]
+fn unsigned_bits_as_signed(value: u32) -> i32 {
+    i32::from_ne_bytes(value.to_ne_bytes())
+}
+
+#[inline]
+fn inclusive_range_width(low: i32, high: i32) -> u32 {
+    signed_bits_as_unsigned(high)
+        .wrapping_sub(signed_bits_as_unsigned(low))
+        .wrapping_add(1)
+}
+
+#[inline]
+fn add_unsigned_offset(low: i32, offset: u32) -> i32 {
+    low.wrapping_add(unsigned_bits_as_signed(offset))
+}
+
+// The retail algorithm rounds each raw u32 to f32 before scaling; retain that behavior.
+#[inline]
+fn random_value_as_f32(value: u32) -> f32 {
+    #[allow(clippy::cast_precision_loss)]
+    {
+        value as f32
+    }
+}
 
 /// Independent random stream used by audio, presentation, and simulation code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,11 +196,11 @@ impl GameRandom {
     /// The modulo mapping (rather than rejection sampling) is preserved because
     /// changing it changes replay and multiplayer outcomes.
     pub fn logic_int(&mut self, low: i32, high: i32) -> i32 {
-        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
+        let delta = inclusive_range_width(low, high);
         if delta == 0 {
             return high;
         }
-        low.wrapping_add((self.next_u32(RandomStream::Logic) % delta) as i32)
+        add_unsigned_offset(low, self.next_u32(RandomStream::Logic) % delta)
     }
 
     /// Returns an inclusive client integer range; no RNG state is consumed when low >= high.
@@ -176,8 +208,8 @@ impl GameRandom {
         if low >= high {
             return high;
         }
-        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
-        low.wrapping_add((self.next_u32(RandomStream::Client) % delta) as i32)
+        let delta = inclusive_range_width(low, high);
+        add_unsigned_offset(low, self.next_u32(RandomStream::Client) % delta)
     }
 
     /// Returns an inclusive audio integer range; no RNG state is consumed when low >= high.
@@ -185,8 +217,8 @@ impl GameRandom {
         if low >= high {
             return high;
         }
-        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
-        low.wrapping_add((self.next_u32(RandomStream::Audio) % delta) as i32)
+        let delta = inclusive_range_width(low, high);
+        add_unsigned_offset(low, self.next_u32(RandomStream::Audio) % delta)
     }
 
     /// Returns a logic float in the half-open interval [low, high), matching the original scale.
@@ -195,7 +227,7 @@ impl GameRandom {
         if delta <= 0.0 {
             return high;
         }
-        ((self.next_u32(RandomStream::Logic) as f32 * RANDOM_REAL_SCALE) * delta) + low
+        ((random_value_as_f32(self.next_u32(RandomStream::Logic)) * RANDOM_REAL_SCALE) * delta) + low
     }
 
     /// Returns a client float; no RNG state is consumed when low >= high.
@@ -203,7 +235,7 @@ impl GameRandom {
         if low >= high {
             return high;
         }
-        ((self.next_u32(RandomStream::Client) as f32 * RANDOM_REAL_SCALE) * (high - low)) + low
+        ((random_value_as_f32(self.next_u32(RandomStream::Client)) * RANDOM_REAL_SCALE) * (high - low)) + low
     }
 
     /// Returns an audio float; no RNG state is consumed when low >= high.
@@ -211,18 +243,18 @@ impl GameRandom {
         if low >= high {
             return high;
         }
-        ((self.next_u32(RandomStream::Audio) as f32 * RANDOM_REAL_SCALE) * (high - low)) + low
+        ((random_value_as_f32(self.next_u32(RandomStream::Audio)) * RANDOM_REAL_SCALE) * (high - low)) + low
     }
 
     /// Peeks at the next logic integer without advancing the live logic stream.
     #[must_use]
     pub fn logic_int_unchanged(&self, low: i32, high: i32) -> i32 {
         let mut state = self.logic;
-        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
+        let delta = inclusive_range_width(low, high);
         if delta == 0 {
             return high;
         }
-        low.wrapping_add((state.next() % delta) as i32)
+        add_unsigned_offset(low, state.next() % delta)
     }
 
     /// Peeks at the next logic float without advancing the live logic stream.
@@ -233,7 +265,7 @@ impl GameRandom {
             return high;
         }
         let mut state = self.logic;
-        ((state.next() as f32 * RANDOM_REAL_SCALE) * delta) + low
+        ((random_value_as_f32(state.next()) * RANDOM_REAL_SCALE) * delta) + low
     }
 }
 

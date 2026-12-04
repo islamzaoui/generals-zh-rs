@@ -1,7 +1,8 @@
-//! Fixed-width deterministic bit flags corresponding to GeneralsMD's `BitFlags`.
+//! Fixed-width deterministic bit flags corresponding to `GeneralsMD`'s `BitFlags`.
 //!
 //! Ported from: GeneralsMD/Code/GameEngine/Include/Common/BitFlags.h
 
+use std::fmt::Write as _;
 use std::ops::{BitAnd, BitOr, Not};
 
 /// A fixed-width bit set with explicit bounds and deterministic word ordering.
@@ -204,7 +205,8 @@ impl<const N: usize> BitFlags<N> {
     /// Returns the low 32 bits as an unsigned integer, matching `toUnsignedInt`.
     #[must_use]
     pub fn to_unsigned_int(&self) -> u32 {
-        self.words.first().copied().unwrap_or(0) as u32
+        let low_word = self.words.first().copied().unwrap_or(0) & u64::from(u32::MAX);
+        u32::try_from(low_word).unwrap_or_default()
     }
 
     /// Returns the canonical uppercase hexadecimal representation.
@@ -216,7 +218,7 @@ impl<const N: usize> BitFlags<N> {
         let highest = self.words.iter().rposition(|word| *word != 0).unwrap_or(0);
         let mut output = format!("{:X}", self.words[highest]);
         for word in self.words[..highest].iter().rev() {
-            output.push_str(&format!("{word:016X}"));
+            let _ = write!(output, "{word:016X}");
         }
         output
     }
