@@ -341,7 +341,7 @@ fn validate_required_archives(
         if !names.contains(&archive.to_ascii_lowercase()) {
             return Err(VfsError::MissingRequiredArchive {
                 game,
-                archive: *archive,
+                archive,
                 directory: directory.to_path_buf(),
             });
         }
@@ -386,11 +386,18 @@ fn sorted_big_archives(directory: &Path) -> Result<Vec<PathBuf>, VfsError> {
     }
 
     archives.sort_by_key(|path| {
-        path.strip_prefix(directory)
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        let relative = path
+            .strip_prefix(directory)
             .unwrap_or(path)
             .to_string_lossy()
             .replace('\\', "/")
-            .to_ascii_lowercase()
+            .to_ascii_lowercase();
+        (name, relative)
     });
     Ok(archives)
 }
