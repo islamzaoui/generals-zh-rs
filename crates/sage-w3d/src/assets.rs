@@ -34,6 +34,8 @@ pub enum W3dAsset {
     Other {
         /// Unrecognized root chunk identifier.
         chunk_type: u32,
+        /// Raw size field, including the container marker bit.
+        chunk_size: u32,
         /// Original child chunks retained without interpretation.
         children: Vec<W3dChunk>,
         /// Original leaf payload, retained without interpretation.
@@ -78,6 +80,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x500 => objects::decode_emitter(root).map(W3dAsset::Emitter),
         kind => Ok(W3dAsset::Other {
             chunk_type: kind,
+            chunk_size: root.header.chunk_size,
             children: root.children.clone(),
             data: root.data.clone(),
         }),

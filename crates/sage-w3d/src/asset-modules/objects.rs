@@ -81,6 +81,7 @@ pub(super) fn decode_box(root: &W3dChunk) -> Result<W3dBox, W3dError> {
         ],
         center: vec3(&root.data, 44),
         extent: vec3(&root.data, 56),
+        raw_data: root.data.clone(),
     })
 }
 

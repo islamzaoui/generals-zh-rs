@@ -164,6 +164,7 @@ fn box_and_emitter_headers_decode() {
         panic!("box expected")
     };
     assert_eq!(box_data.name, "Box1");
+    assert_eq!(box_data.raw_data.len(), 76);
     let mut e = vec![0; 20];
     e[4..9].copy_from_slice(b"Smoke");
     let decoded = decode_asset(&container(0x500, vec![leaf(0x501, e)])).unwrap();

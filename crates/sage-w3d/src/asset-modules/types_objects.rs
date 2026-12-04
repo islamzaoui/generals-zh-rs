@@ -57,6 +57,8 @@ pub struct W3dBox {
     pub center: [f32; 3],
     /// Box half-extents.
     pub extent: [f32; 3],
+    /// Original box payload, including any trailing format extensions.
+    pub raw_data: Vec<u8>,
 }
 
 /// Base particle-emitter parameters from W3D_CHUNK_EMITTER_INFO.
