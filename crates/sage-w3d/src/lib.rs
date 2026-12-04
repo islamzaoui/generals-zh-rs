@@ -466,4 +466,14 @@ mod tests {
             Err(W3dError::ChunkOutOfBounds { .. })
         ));
     }
+
+    #[test]
+    fn typed_decoder_preserves_unknown_root_leaf_data() {
+        let bytes = chunk(0xfeed_beef, &[9, 8, 7, 6], false);
+        let assets = parse_assets(&bytes).unwrap();
+        assert!(matches!(
+            &assets[0],
+            W3dAsset::Other { chunk_type: 0xfeed_beef, data, .. } if data == &[9, 8, 7, 6]
+        ));
+    }
 }

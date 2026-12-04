@@ -125,6 +125,9 @@ pub(super) fn decode_time_coded_channel(data: &[u8], parent: u32) -> Result<W3dC
     let count = usize::try_from(u32_at(data, 0))
         .map_err(|_| invalid_array(parent, 0x282, 4, data.len()))?;
     let vector_len = usize::from(data[6]);
+    if count == 0 {
+        return Err(invalid_array(parent, 0x282, 1, data.len()));
+    }
     if vector_len == 0 || vector_len > 4
         || count.checked_mul(vector_len).filter(|n| *n <= MAX_ANIMATION_SAMPLES).is_none()
     {
@@ -134,7 +137,7 @@ pub(super) fn decode_time_coded_channel(data: &[u8], parent: u32) -> Result<W3dC
         .ok_or_else(|| invalid_array(parent, 0x282, 4, data.len()))?;
     let expected = 8usize.checked_add(count.checked_mul(stride).unwrap_or(usize::MAX))
         .ok_or_else(|| invalid_array(parent, 0x282, stride, data.len()))?;
-    if data.len() < expected { return Err(invalid_array(parent, 0x282, expected, data.len())); }
+    if data.len() != expected { return Err(invalid_array(parent, 0x282, expected, data.len())); }
     let mut values = Vec::with_capacity(count);
     let mut time_codes = Vec::with_capacity(count);
     let mut binary_movement = Vec::with_capacity(count);
