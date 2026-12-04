@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use memmap2::Mmap;
 
 const HEADER_SIZE: usize = 16;
-const MAX_ARCHIVE_PATH: usize = 260;
+const MAX_ARCHIVE_PATH: usize = 259;
 
 /// A read-only, memory-mapped BIGF or BIG4 archive.
 #[derive(Debug)]
@@ -58,11 +58,10 @@ impl BigArchive {
         if map.len() < HEADER_SIZE {
             return Err(super::VfsError::InvalidBigHeader(path));
         }
-        let format = match &map[0..4] {
-            b"BIGF" => BigFormat::BigF,
-            b"BIG4" => BigFormat::Big4,
+        match &map[0..4] {
+            b"BIGF" | b"BIG4" => {}
             _ => return Err(super::VfsError::InvalidBigHeader(path)),
-        };
+        }
 
         let archive_size = read_le_u32(&map, 4)
             .and_then(|value| usize::try_from(value).ok())
@@ -132,9 +131,7 @@ impl BigArchive {
             return Err(super::VfsError::InvalidBigDirectory(path));
         }
 
-        let archive = Self { path, map, entries };
-        let _ = format;
-        Ok(archive)
+        Ok(Self { path, map, entries })
     }
 
     /// Returns the archive's source path.
