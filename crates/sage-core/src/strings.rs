@@ -1,5 +1,3 @@
-pub use crate::unicode_string::UnicodeString;
-
 //! Copy-on-write adapters for the game's byte and UTF-16 string classes.
 //!
 //! Ported from: Core/GameEngine/Include/Common/AsciiString.h and UnicodeString.h.
@@ -10,6 +8,8 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use encoding_rs::WINDOWS_1252;
+
+pub use crate::unicode_string::UnicodeString;
 
 fn encode_ansi(value: &str, limit: usize) -> Vec<u8> {
     let end = value.find('\0').unwrap_or(value.len());
