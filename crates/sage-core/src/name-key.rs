@@ -7,10 +7,10 @@ use std::collections::BTreeMap;
 
 /// Invalid name key; valid keys begin at one in the retail game.
 pub const NAMEKEY_INVALID: u32 = 0;
-/// Exclusive upper bound of the retail 23-bit name-key ID space.
+/// Maximum valid retail name-key ordinal (NAMEKEY_MAX in the pinned source).
 pub const NAMEKEY_MAX: u32 = 1 << 23;
 
-/// Stable 32-bit wrapper for the game's 24-bit name key.
+/// Stable 32-bit wrapper for the game's name-key ordinal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct NameKey(pub u32);
 
@@ -59,7 +59,7 @@ impl NameKeyGenerator {
     ///
     /// # Panics
     ///
-    /// Panics if the 24-bit retail key space is exhausted.
+    /// Panics if the retail name-key ordinal range is exhausted.
     pub fn name_to_key(&mut self, name: &str) -> NameKey { self.intern(name) }
 
     /// Interns a name after ASCII-lowercasing it, preserving retail
@@ -99,7 +99,7 @@ impl NameKeyGenerator {
     fn intern(&mut self, name: &str) -> NameKey {
         assert_ne!(self.next_id, NAMEKEY_INVALID, "NameKeyGenerator::init must run before name interning");
         if let Some(key) = self.by_name.get(name) { return *key; }
-        assert!(self.next_id < NAMEKEY_MAX, "retail 23-bit name-key space exhausted");
+        assert!(self.next_id <= NAMEKEY_MAX, "retail name-key ordinal range exhausted");
         let key = NameKey(self.next_id);
         self.next_id += 1;
         let owned = name.to_owned();
