@@ -1,4 +1,4 @@
-//! Primitive value conversion used by safe FieldParse dispatch.
+//! Primitive value conversion used by safe `FieldParse` dispatch.
 
 use super::{FieldKind, IniValue};
 

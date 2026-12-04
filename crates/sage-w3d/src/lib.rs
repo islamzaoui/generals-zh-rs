@@ -130,6 +130,11 @@ pub struct W3dChunk {
 ///
 /// The parser validates every boundary before slicing or allocating. Unknown
 /// chunk identifiers remain available to callers as raw leaf data.
+///
+/// # Errors
+///
+/// Returns an error for truncated headers, payloads extending beyond their
+/// containing region, or nesting deeper than [`MAX_CHUNK_DEPTH`].
 pub fn parse_chunks(bytes: &[u8]) -> Result<Vec<W3dChunk>, W3dError> {
     parse_region(bytes, 0)
 }
@@ -185,8 +190,8 @@ mod tests {
     fn chunk(chunk_type: u32, payload: &[u8], container: bool) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(8 + payload.len());
         bytes.extend_from_slice(&chunk_type.to_le_bytes());
-        let size = payload.len() as u32
-            | if container { CONTAINER_CHUNK_BIT } else { 0 };
+        let payload_size = u32::try_from(payload.len()).expect("test payload fits in u32");
+        let size = payload_size | if container { CONTAINER_CHUNK_BIT } else { 0 };
         bytes.extend_from_slice(&size.to_le_bytes());
         bytes.extend_from_slice(payload);
         bytes

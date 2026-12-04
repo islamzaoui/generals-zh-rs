@@ -45,6 +45,14 @@ impl Default for IniPreprocessor {
     }
 }
 
+struct ExpansionState<'a, F> {
+    loader: &'a mut F,
+    macros: BTreeMap<String, String>,
+    stack: Vec<String>,
+    pragma_once: BTreeSet<String>,
+    output: PreprocessedIni,
+}
+
 impl IniPreprocessor {
     /// Expands includes and object-like macros using the supplied include loader.
     ///
@@ -62,31 +70,22 @@ impl IniPreprocessor {
     where
         F: FnMut(&str) -> Result<Option<String>, String>,
     {
-        let mut output = PreprocessedIni::default();
-        let mut macros = BTreeMap::new();
-        let mut stack = Vec::new();
-        let mut pragma_once = BTreeSet::new();
-        self.expand_file(
-            root_file,
-            root_source,
-            &mut loader,
-            &mut macros,
-            &mut stack,
-            &mut pragma_once,
-            &mut output,
-        )?;
-        Ok(output)
+        let mut state = ExpansionState {
+            loader: &mut loader,
+            macros: BTreeMap::new(),
+            stack: Vec::new(),
+            pragma_once: BTreeSet::new(),
+            output: PreprocessedIni::default(),
+        };
+        self.expand_file(root_file, root_source, &mut state)?;
+        Ok(state.output)
     }
 
     fn expand_file<F>(
         &self,
         file: &str,
         source: &str,
-        loader: &mut F,
-        macros: &mut BTreeMap<String, String>,
-        stack: &mut Vec<String>,
-        pragma_once: &mut BTreeSet<String>,
-        output: &mut PreprocessedIni,
+        state: &mut ExpansionState<'_, F>,
     ) -> Result<(), IniError>
     where
         F: FnMut(&str) -> Result<Option<String>, String>,
@@ -95,114 +94,107 @@ impl IniPreprocessor {
         if canonical.is_empty() {
             return Err(preprocessor_error(file, 1, "invalid virtual file path"));
         }
-        if pragma_once.contains(&canonical) {
+        if state.pragma_once.contains(&canonical) {
             return Ok(());
         }
-        if stack.iter().any(|entry| entry == &canonical) {
+        if state.stack.iter().any(|entry| entry == &canonical) {
             return Err(IniError::IncludeCycle { path: canonical });
         }
-        if stack.len() >= self.max_include_depth {
+        if state.stack.len() >= self.max_include_depth {
             return Err(IniError::IncludeDepthExceeded { path: canonical });
         }
 
-        stack.push(canonical.clone());
+        state.stack.push(canonical.clone());
         for (index, raw_line) in source.lines().enumerate() {
             let line_number = index + 1;
-            let trimmed = raw_line.trim_start();
-            if let Some(directive) = trimmed.strip_prefix('#') {
-                let directive = directive.trim_start();
-                let (name, rest) = split_first_word(directive);
-                match name {
-                    "include" => {
-                        let expanded = expand_macros(rest.trim(), macros, self.max_macro_depth)
-                            .map_err(|message| preprocessor_error(file, line_number, &message))?;
-                        let include = parse_include_argument(&expanded).ok_or_else(|| {
-                            preprocessor_error(
-                                file,
-                                line_number,
-                                "expected a quoted or bare include path",
-                            )
-                        })?;
-                        let include_path =
-                            resolve_include_path(file, include).ok_or_else(|| {
-                                preprocessor_error(
-                                    file,
-                                    line_number,
-                                    "include path escapes the virtual root",
-                                )
-                            })?;
-                        let included =
-                            loader(&include_path).map_err(|message| IniError::Include {
-                                file: file.to_owned(),
-                                path: include_path.clone(),
-                                line: line_number,
-                                message,
-                            })?;
-                        let included = included.ok_or_else(|| IniError::Include {
-                            file: file.to_owned(),
-                            path: include_path.clone(),
-                            line: line_number,
-                            message: "file not found".to_owned(),
-                        })?;
-                        self.expand_file(
-                            &include_path,
-                            &included,
-                            loader,
-                            macros,
-                            stack,
-                            pragma_once,
-                            output,
-                        )?;
-                    }
-                    "define" => {
-                        let (macro_name, value) = split_first_word(rest);
-                        if !valid_identifier(macro_name) || macro_name.contains('(') {
-                            return Err(preprocessor_error(
-                                file,
-                                line_number,
-                                "invalid object-like macro name",
-                            ));
-                        }
-                        let _ = macros.insert(
-                            macro_name.to_owned(),
-                            strip_comment(value).trim().to_owned(),
-                        );
-                    }
-                    "undef" => {
-                        let (macro_name, trailing) = split_first_word(rest);
-                        if !valid_identifier(macro_name) || !trailing.trim().is_empty() {
-                            return Err(preprocessor_error(
-                                file,
-                                line_number,
-                                "expected one macro name",
-                            ));
-                        }
-                        let _ = macros.remove(macro_name);
-                    }
-                    "pragma" if rest.trim() == "once" => {
-                        pragma_once.insert(canonical.clone());
-                    }
-                    "" => {}
-                    other => {
-                        return Err(preprocessor_error(
-                            file,
-                            line_number,
-                            &format!("unsupported directive #{other}"),
-                        ));
-                    }
-                }
+            if let Some(directive) = raw_line.trim_start().strip_prefix('#') {
+                self.expand_directive(file, line_number, &canonical, directive, state)?;
             } else {
-                let expanded = expand_macros(raw_line, macros, self.max_macro_depth)
+                let expanded = expand_macros(raw_line, &state.macros, self.max_macro_depth)
                     .map_err(|message| preprocessor_error(file, line_number, &message))?;
-                output.source.push_str(&expanded);
-                output.source.push('\n');
-                output.source_map.push(SourceLocation {
+                state.output.source.push_str(&expanded);
+                state.output.source.push('\n');
+                state.output.source_map.push(SourceLocation {
                     file: file.to_owned(),
                     line: line_number,
                 });
             }
         }
-        let _ = stack.pop();
+        let _ = state.stack.pop();
+        Ok(())
+    }
+
+    fn expand_directive<F>(
+        &self,
+        file: &str,
+        line: usize,
+        canonical: &str,
+        directive: &str,
+        state: &mut ExpansionState<'_, F>,
+    ) -> Result<(), IniError>
+    where
+        F: FnMut(&str) -> Result<Option<String>, String>,
+    {
+        let (name, rest) = split_first_word(directive.trim_start());
+        match name {
+            "include" => {
+                let expanded = expand_macros(rest.trim(), &state.macros, self.max_macro_depth)
+                    .map_err(|message| preprocessor_error(file, line, &message))?;
+                let include = parse_include_argument(&expanded).ok_or_else(|| {
+                    preprocessor_error(file, line, "expected a quoted or bare include path")
+                })?;
+                let include_path = resolve_include_path(file, include).ok_or_else(|| {
+                    preprocessor_error(file, line, "include path escapes the virtual root")
+                })?;
+                let included = (state.loader)(&include_path).map_err(|message| {
+                    IniError::Include {
+                        file: file.to_owned(),
+                        path: include_path.clone(),
+                        line,
+                        message,
+                    }
+                })?;
+                let included = included.ok_or_else(|| IniError::Include {
+                    file: file.to_owned(),
+                    path: include_path.clone(),
+                    line,
+                    message: "file not found".to_owned(),
+                })?;
+                self.expand_file(&include_path, &included, state)?;
+            }
+            "define" => {
+                let (macro_name, value) = split_first_word(rest);
+                if !valid_identifier(macro_name) || macro_name.contains('(') {
+                    return Err(preprocessor_error(
+                        file,
+                        line,
+                        "invalid object-like macro name",
+                    ));
+                }
+                let _ = state.macros.insert(
+                    macro_name.to_owned(),
+                    strip_comment(value).trim().to_owned(),
+                );
+            }
+            "undef" => {
+                let (macro_name, trailing) = split_first_word(rest);
+                if !valid_identifier(macro_name) || !trailing.trim().is_empty() {
+                    return Err(preprocessor_error(file, line, "expected one macro name"));
+                }
+                let _ = state.macros.remove(macro_name);
+            }
+            "pragma" if rest.trim() == "once" => {
+                state.pragma_once.insert(canonical.to_owned());
+            }
+            "" => {}
+            other => {
+                return Err(preprocessor_error(
+                    file,
+                    line,
+                    &format!("unsupported directive #{other}"),
+                ));
+            }
+        }
         Ok(())
     }
 }

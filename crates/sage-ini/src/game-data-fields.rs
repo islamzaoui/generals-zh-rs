@@ -1,4 +1,4 @@
-//! Complete typed field descriptors extracted in upstream GlobalData table order.
+//! Complete typed field descriptors extracted in upstream `GlobalData` table order.
 
 use super::{FieldKind, FieldParse};
 

@@ -69,6 +69,11 @@ impl WindowRuntime {
     ///
     /// The event loop owns the calling thread until the handler requests exit
     /// by closing the window or the operating system terminates the process.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if event-loop creation, window creation, cursor capture,
+    /// or event-loop execution fails.
     pub fn run<H: PlatformEventHandler>(
         config: WindowConfig,
         handler: H,

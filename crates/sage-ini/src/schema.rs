@@ -1,6 +1,6 @@
 //! Safe FieldParse-style descriptors and built-in INI schemas.
 //!
-//! Descriptor metadata is derived from the pinned upstream INI block table and GlobalData field
+//! Descriptor metadata is derived from the pinned upstream INI block table and `GlobalData` field
 //! table. Rust handlers use typed values instead of C++ pointer offsets and function pointers.
 
 use crate::{IniBlock, IniDocument, IniError};
@@ -194,8 +194,7 @@ impl SchemaRegistry {
             });
             let kind = match descriptor {
                 Some(field) => field.kind,
-                None if schema.is_none()
-                    || schema.is_some_and(|table| table.allow_unknown_fields) =>
+                None if schema.is_none_or(|table| table.allow_unknown_fields) =>
                 {
                     FieldKind::Tokens
                 }
