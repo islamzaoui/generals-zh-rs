@@ -100,7 +100,6 @@ impl AssetLocations {
 
 #[derive(Debug)]
 enum Mount {
-    Loose,
     Big(BigArchive),
 }
 
@@ -198,7 +197,6 @@ impl VirtualFileSystem {
             }
         }
 
-        self.mounts.push(Mount::Loose);
         self.mount_paths.push(root);
         for (key, source) in discovered {
             self.index.entry(key).or_insert(source);
@@ -445,4 +443,59 @@ mod tests {
         assert_eq!(normalize_vfs_path("../outside.ini"), "");
         assert_eq!(normalize_vfs_path("Data/./INI/Test.INI"), "data/ini/test.ini");
     }
+    fn write_big_archive(path: &Path, virtual_name: &str, payload: &[u8]) {
+        let name = virtual_name.as_bytes();
+        let first_data_offset = 16 + 8 + name.len() + 1;
+        let archive_size = first_data_offset + payload.len();
+        let mut bytes = Vec::with_capacity(archive_size);
+        bytes.extend_from_slice(b"BIGF");
+        bytes.extend_from_slice(&u32::try_from(archive_size).unwrap().to_le_bytes());
+        bytes.extend_from_slice(&1_u32.to_be_bytes());
+        bytes.extend_from_slice(&u32::try_from(first_data_offset).unwrap().to_be_bytes());
+        bytes.extend_from_slice(&u32::try_from(first_data_offset).unwrap().to_be_bytes());
+        bytes.extend_from_slice(&u32::try_from(payload.len()).unwrap().to_be_bytes());
+        bytes.extend_from_slice(name);
+        bytes.push(0);
+        bytes.extend_from_slice(payload);
+        fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn asset_mount_order_applies_mod_maps_zero_hour_and_generals_precedence() {
+        let root = temp_dir("asset-order");
+        let mods = root.join("mods");
+        let maps = root.join("user-maps");
+        let zero_hour = root.join("zero-hour");
+        let generals = root.join("generals");
+        fs::create_dir_all(mods.join("Data")).unwrap();
+        fs::create_dir_all(&maps).unwrap();
+        fs::create_dir_all(&zero_hour).unwrap();
+        fs::create_dir_all(&generals).unwrap();
+
+        fs::write(mods.join("Data/priority.txt"), b"mod loose").unwrap();
+        fs::write(maps.join("user.map"), b"user map").unwrap();
+        write_big_archive(&mods.join("a.big"), "Data/mod-archive.txt", b"earlier");
+        write_big_archive(&mods.join("z.big"), "Data/mod-archive.txt", b"later");
+        write_big_archive(&zero_hour.join("PatchZH.big"), "Data/game-data.txt", b"patch");
+        write_big_archive(&zero_hour.join("TexturesZH.big"), "Data/game-data.txt", b"zero hour");
+        write_big_archive(&generals.join("Textures.big"), "Data/game-data.txt", b"generals");
+
+        let locations = AssetLocations {
+            generals_dir: generals.clone(),
+            zero_hour_dir: zero_hour.clone(),
+            mods_dir: mods,
+            user_maps_dir: Some(maps),
+        };
+        let mut vfs = VirtualFileSystem::default();
+        vfs.mount_asset_locations(&locations).unwrap();
+
+        assert_eq!(vfs.read("data/priority.txt").unwrap(), Some(b"mod loose".to_vec()));
+        assert_eq!(vfs.read("DATA/MOD-ARCHIVE.TXT").unwrap(), Some(b"later".to_vec()));
+        assert_eq!(vfs.read("user.map").unwrap(), Some(b"user map".to_vec()));
+        assert_eq!(vfs.read("data/game-data.txt").unwrap(), Some(b"patch".to_vec()));
+
+        drop(vfs);
+        fs::remove_dir_all(root).unwrap();
+    }
+
 }
