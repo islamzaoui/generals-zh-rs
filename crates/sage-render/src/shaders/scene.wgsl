@@ -1,16 +1,23 @@
+struct CameraBlock {
+    view_projection: mat4x4<f32>,
+};
+
 struct TransformBlock {
     model: mat4x4<f32>,
 };
 
 @group(0) @binding(0)
-var<uniform> transform: TransformBlock;
+var<uniform> camera: CameraBlock;
 
 @group(1) @binding(0)
-var<storage, read> bone_matrices: array<mat4x4<f32>>;
+var<uniform> transform: TransformBlock;
 
 @group(2) @binding(0)
+var<storage, read> bone_matrices: array<mat4x4<f32>>;
+
+@group(3) @binding(0)
 var base_texture: texture_2d<f32>;
-@group(2) @binding(1)
+@group(3) @binding(1)
 var base_sampler: sampler;
 
 struct VertexInput {
@@ -35,7 +42,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
     let skin = bone_matrices[input.bone_index];
     let world_position = skin * vec4<f32>(input.position, 1.0);
-    output.clip_position = transform.model * world_position;
+    output.clip_position = camera.view_projection * transform.model * world_position;
     output.normal = normalize((skin * vec4<f32>(input.normal, 0.0)).xyz);
     output.uv = input.uv;
     output.color = input.color;

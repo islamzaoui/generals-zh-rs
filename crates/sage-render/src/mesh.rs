@@ -68,25 +68,38 @@ impl GpuMesh {
         if mesh.vertices.is_empty() || mesh.triangles.is_empty() {
             return Err(RenderError::InvalidMesh("W3D mesh has no vertex or triangle data".into()));
         }
-        let mut vertices = Vec::with_capacity(mesh.vertices.len());
-        for (index, position) in mesh.vertices.iter().enumerate() {
-            let normal = mesh.normals.get(index).map_or([0.0, 1.0, 0.0], |v| v.value);
-            let bone = mesh.skin_influences.get(index).map_or(0, |v| u32::from(v.bone_index));
-            if bone as usize >= MAX_SKIN_BONES {
-                return Err(RenderError::InvalidMesh(format!("bone index {bone} exceeds renderer limit")));
-            }
-            vertices.push(RenderVertex {
-                position: position.value,
-                normal,
-                uv: [0.0, 0.0],
-                color: [1.0; 4],
-                splat_weights: [0.0; 4],
-                bone_index: bone,
-            });
-        }
+        let mut vertices = Vec::with_capacity(mesh.triangles.len() * 3);
         let mut indices = Vec::with_capacity(mesh.triangles.len() * 3);
-        for triangle in &mesh.triangles {
-            indices.extend_from_slice(&triangle.vertex_indices);
+        for (triangle_index, triangle) in mesh.triangles.iter().enumerate() {
+            for corner in 0..3 {
+                let source_index = triangle.vertex_indices[corner] as usize;
+                let position = mesh.vertices.get(source_index)
+                    .ok_or_else(|| RenderError::InvalidMesh("triangle references a missing vertex".into()))?;
+                let normal = mesh.normals.get(source_index).map_or([0.0, 1.0, 0.0], |v| v.value);
+                let bone = mesh.skin_influences.get(source_index).map_or(0, |v| u32::from(v.bone_index));
+                if bone as usize >= MAX_SKIN_BONES {
+                    return Err(RenderError::InvalidMesh(format!("bone index {bone} exceeds renderer limit")));
+                }
+                let uv_index = mesh.triangle_texcoord_indices.get(triangle_index)
+                    .map(|indices| indices[corner] as usize)
+                    .or_else(|| (mesh.texcoords.len() == mesh.vertices.len()).then_some(source_index));
+                let uv = uv_index.and_then(|index| mesh.texcoords.get(index).copied()).unwrap_or([0.0, 0.0]);
+                let color = mesh.vertex_colors.get(source_index).map_or([1.0; 4], |rgba| [
+                    f32::from(rgba[0]) / 255.0,
+                    f32::from(rgba[1]) / 255.0,
+                    f32::from(rgba[2]) / 255.0,
+                    f32::from(rgba[3]) / 255.0,
+                ]);
+                vertices.push(RenderVertex {
+                    position: position.value,
+                    normal,
+                    uv,
+                    color,
+                    splat_weights: [0.0; 4],
+                    bone_index: bone,
+                });
+                indices.push((vertices.len() - 1) as u32);
+            }
         }
         Self::from_vertices(
             device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
@@ -120,7 +133,7 @@ impl GpuMesh {
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-vertices"),
             contents: bytemuck::cast_slice(vertices),
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-indices"),
@@ -161,7 +174,7 @@ impl GpuMesh {
         })
     }
 
-    /// Replaces the model transform associated with this mesh.
+    /// Replaces the model-to-world transform associated with this mesh.
     pub fn set_transform(&self, queue: &wgpu::Queue, transform: Mat4) {
         let matrix = transform.to_cols_array_2d();
         queue.write_buffer(&self.transform_buffer, 0, bytemuck::bytes_of(&matrix));
@@ -186,6 +199,25 @@ impl GpuMesh {
             *target = matrix.to_cols_array_2d();
         }
         queue.write_buffer(&self.bone_buffer, 0, bytemuck::cast_slice(&palette));
+        Ok(())
+    }
+
+    /// Replaces vertex data for a dynamic mesh such as water or animated geometry.
+    ///
+    /// # Errors
+    /// Returns an error when the supplied vertex count differs from the allocated buffer.
+    pub fn update_vertices(
+        &self,
+        queue: &wgpu::Queue,
+        vertices: &[RenderVertex],
+    ) -> Result<(), RenderError> {
+        let expected = self.vertex_buffer.size() as usize / std::mem::size_of::<RenderVertex>();
+        if vertices.len() != expected {
+            return Err(RenderError::InvalidMesh(format!(
+                "dynamic vertex update has {} vertices, expected {expected}", vertices.len()
+            )));
+        }
+        queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(vertices));
         Ok(())
     }
 

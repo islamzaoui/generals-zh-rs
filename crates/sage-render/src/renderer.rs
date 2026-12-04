@@ -38,6 +38,8 @@ pub struct WgpuRenderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    camera_buffer: wgpu::Buffer,
+    camera_bind_group: wgpu::BindGroup,
     _depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
     transform_layout: wgpu::BindGroupLayout,
@@ -100,6 +102,33 @@ impl WgpuRenderer {
         }
         surface.configure(&device, &config);
 
+        let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sage-render-camera-layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let camera_matrix = glam::Mat4::IDENTITY.to_cols_array_2d();
+        let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("sage-render-camera-buffer"),
+            contents: bytemuck::bytes_of(&camera_matrix),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sage-render-camera-bind-group"),
+            layout: &camera_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            }],
+        });
         let transform_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sage-render-transform-layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -162,7 +191,7 @@ impl WgpuRenderer {
         };
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sage-render-pipeline-layout"),
-            bind_group_layouts: &[&transform_layout, &bone_layout, &texture_layout],
+            bind_group_layouts: &[&camera_layout, &transform_layout, &bone_layout, &texture_layout],
             push_constant_ranges: &[],
         });
         let mesh_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -207,8 +236,9 @@ impl WgpuRenderer {
             .map_err(|error| RenderError::Texture(error.to_string()))?;
 
         Ok(Self {
-            window, surface, adapter, device, queue, config, _depth_texture: depth_texture,
-            depth_view, transform_layout, bone_layout, texture_layout, mesh_pipeline, white_texture,
+            window, surface, adapter, device, queue, config, camera_buffer, camera_bind_group,
+            _depth_texture: depth_texture, depth_view, transform_layout, bone_layout,
+            texture_layout, mesh_pipeline, white_texture,
         })
     }
 
@@ -271,9 +301,10 @@ impl WgpuRenderer {
             });
             pass.set_pipeline(&self.mesh_pipeline);
             for draw in draws {
-                pass.set_bind_group(0, draw.mesh.transform_bind_group(), &[]);
-                pass.set_bind_group(1, draw.mesh.bone_bind_group(), &[]);
-                pass.set_bind_group(2, draw.texture.map_or(
+                pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
+                pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
+                pass.set_bind_group(3, draw.texture.map_or(
                     self.white_texture.bind_group(), GpuTexture::bind_group,
                 ), &[]);
                 pass.set_vertex_buffer(0, draw.mesh.vertex_buffer().slice(..));
@@ -301,6 +332,12 @@ impl WgpuRenderer {
     /// Returns an error when W3D geometry cannot be uploaded.
     pub fn upload_mesh(&self, mesh: &sage_w3d::W3dMesh) -> Result<GpuMesh, RenderError> {
         GpuMesh::from_w3d(&self.device, mesh, &self.transform_layout, &self.bone_layout)
+    }
+
+    /// Replaces the view-projection matrix used for all meshes in subsequent frames.
+    pub fn set_view_projection(&self, matrix: glam::Mat4) {
+        let data = matrix.to_cols_array_2d();
+        self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&data));
     }
 
     /// Returns the window whose surface is presented.
