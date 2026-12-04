@@ -337,7 +337,7 @@ fn validate_required_archives(
         if !names.contains(&archive.to_ascii_lowercase()) {
             return Err(VfsError::MissingRequiredArchive {
                 game,
-                archive,
+                archive: *archive,
                 directory: directory.to_path_buf(),
             });
         }
