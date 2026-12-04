@@ -28,6 +28,12 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
   - [ ] Port `INI` tokenizer, `#include` / `#define` macro expansion, and `FieldParse` descriptor tables.
   - [ ] Port `GameData.ini`, `Water.ini`, `Weather.ini`, `CommandMap.ini`, and `Rank.ini` schemas.
 
+### Phase 1 implementation progress
+
+- Added deterministic geometry types and compatibility aliases in `sage-math`; the full WWMath/GameMath parity port remains open.
+- Added incremental IEEE CRC-32 and expanded `NameKeyGenerator` tests in `sage-core`; the original `GameRandom` and string adapters remain open.
+- Added a read-only memory-mapped BIGF reader and a quote-aware INI tokenizer. BIG4, archive mounting/precedence, asset discovery, directive expansion, and FieldParse remain open.
+
 ---
 
 ## Phase 2: SAGE Media, Platform & Rendering (`sage-platform`, `sage-w3d`, `sage-render`, `sage-audio`, `sage-video`)
