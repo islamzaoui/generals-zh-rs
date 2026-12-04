@@ -9,7 +9,7 @@ mod terrain;
 mod texture;
 
 pub use batch::{BridgeMesh, RoadMesh, ShadowMesh, SpriteBatch, SpriteQuad, WaterMesh};
-pub use mesh::{GpuMesh, MAX_SKIN_BONES, RenderVertex};
+pub use mesh::{GpuMaterialBatch, GpuMesh, MAX_SKIN_BONES, RenderVertex};
 pub use renderer::{MeshDraw, RendererConfig, WgpuRenderer};
 pub use terrain::TerrainMesh;
 pub use texture::{GpuTexture, GpuTextureSet, TextureError, TextureFormat, TextureImage, TextureMip, decode_dds, decode_tga};

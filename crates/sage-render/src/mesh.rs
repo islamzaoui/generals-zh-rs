@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
-use sage_w3d::W3dMesh;
+use sage_w3d::{W3dMaterialPass, W3dMesh};
 
 use crate::RenderError;
 
@@ -37,6 +37,21 @@ impl RenderVertex {
             position, normal, uv, color: [1.0; 4], splat_weights: [0.0; 4], bone_index: 0,
         }
     }
+}
+
+
+/// A GPU mesh batch corresponding to one W3D material-pass state.
+pub struct GpuMaterialBatch {
+    /// Index of the W3D material pass.
+    pub pass_index: usize,
+    /// First-stage shader identifier, when the pass supplies one.
+    pub shader_id: Option<u32>,
+    /// First texture-stage texture identifier, when supplied.
+    pub texture_id: Option<u32>,
+    /// FX shader identifier, when the pass supplies one.
+    pub fx_shader_id: Option<u32>,
+    /// Uploaded geometry for this material group.
+    pub mesh: GpuMesh,
 }
 
 /// Vertex and index buffers representing one renderable object.
@@ -104,6 +119,115 @@ impl GpuMesh {
         Self::from_vertices(
             device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
         )
+    }
+
+    /// Uploads W3D geometry as one GPU batch per distinct shader/texture selection.
+    ///
+    /// The first available diffuse-color array takes precedence. When absent,
+    /// each vertex uses its bound vertex-material diffuse color and opacity.
+    /// Texture-stage UV seams are expanded before grouping, so the resulting
+    /// batches do not lose per-face texture coordinates.
+    ///
+    /// # Errors
+    /// Returns an error if the pass/stage is invalid or the geometry cannot be uploaded.
+    pub fn from_w3d_material_batches(
+        device: &wgpu::Device,
+        source: &W3dMesh,
+        pass_index: usize,
+        stage_index: usize,
+        transform_layout: &wgpu::BindGroupLayout,
+        bone_layout: &wgpu::BindGroupLayout,
+    ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
+        if source.vertices.is_empty() || source.triangles.is_empty() {
+            return Err(RenderError::InvalidMesh("W3D mesh has no vertex or triangle data".into()));
+        }
+        let pass = source.material_passes.get(pass_index)
+            .ok_or_else(|| RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent")))?;
+        let stage = pass.texture_stages.get(stage_index);
+        let mut groups: BTreeMap<(Option<u32>, Option<u32>, Option<u32>), (Vec<RenderVertex>, Vec<u32>)> =
+            BTreeMap::new();
+
+        let index_for = |values: &[u32], fallback: usize| -> Option<u32> {
+            if values.len() == 1 { values.first().copied() }
+            else { values.get(fallback).copied() }
+        };
+        for (triangle_index, triangle) in source.triangles.iter().enumerate() {
+            let shader_id = index_for(&pass.shader_ids, triangle_index);
+            let fx_shader_id = index_for(&pass.fx_shader_ids, triangle_index);
+            let texture_id = stage.and_then(|stage| index_for(&stage.texture_ids, triangle_index));
+            let entry = groups.entry((shader_id, texture_id, fx_shader_id))
+                .or_insert_with(|| (Vec::new(), Vec::new()));
+            let (vertices, indices) = entry;
+
+            for corner in 0..3 {
+                let source_index = triangle.vertex_indices[corner] as usize;
+                let position = source.vertices.get(source_index)
+                    .ok_or_else(|| RenderError::InvalidMesh("triangle references a missing vertex".into()))?;
+                let normal = source.normals.get(source_index)
+                    .map_or([0.0, 1.0, 0.0], |value| value.value);
+                let bone = source.skin_influences.get(source_index)
+                    .map_or(0, |value| u32::from(value.bone_index));
+                if bone as usize >= MAX_SKIN_BONES {
+                    return Err(RenderError::InvalidMesh(format!("bone index {bone} exceeds renderer limit")));
+                }
+
+                let uv_index = stage.and_then(|stage| {
+                    stage.triangle_texcoord_indices.get(triangle_index)
+                        .map(|indices| indices[corner] as usize)
+                        .or_else(|| (stage.texcoords.len() == source.vertices.len()).then_some(source_index))
+                });
+                let uv = uv_index
+                    .and_then(|index| stage.and_then(|stage| stage.texcoords.get(index).copied()))
+                    .unwrap_or([0.0, 0.0]);
+
+                let vertex_material_id = index_for(&pass.vertex_material_ids, source_index)
+                    .map(|value| value as usize)
+                    .unwrap_or(0);
+                let material = source.vertex_materials.get(vertex_material_id).and_then(|material| material.info);
+                let mut color = if let Some(rgba) = pass.diffuse_colors.get(source_index) {
+                    [
+                        f32::from(rgba[0]) / 255.0,
+                        f32::from(rgba[1]) / 255.0,
+                        f32::from(rgba[2]) / 255.0,
+                        f32::from(rgba[3]) / 255.0,
+                    ]
+                } else if let Some(material) = material {
+                    [
+                        f32::from(material.diffuse[0]) / 255.0,
+                        f32::from(material.diffuse[1]) / 255.0,
+                        f32::from(material.diffuse[2]) / 255.0,
+                        material.opacity.clamp(0.0, 1.0),
+                    ]
+                } else {
+                    [1.0; 4]
+                };
+                if let Some(illumination) = pass.diffuse_illumination.get(source_index) {
+                    for channel in 0..3 {
+                        color[channel] *= f32::from(illumination[channel]) / 255.0;
+                    }
+                }
+                vertices.push(RenderVertex {
+                    position: position.value,
+                    normal,
+                    uv,
+                    color,
+                    splat_weights: [0.0; 4],
+                    bone_index: bone,
+                });
+                indices.push((vertices.len() - 1) as u32);
+            }
+        }
+
+        let mut batches = Vec::with_capacity(groups.len());
+        for ((shader_id, texture_id, fx_shader_id), (vertices, indices)) in groups {
+            let mesh = Self::from_vertices(
+                device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
+            )?;
+            batches.push(GpuMaterialBatch {
+                pass_index, shader_id, texture_id, fx_shader_id, mesh,
+            });
+        }
+        Ok(batches)
     }
 
     /// Uploads arbitrary render vertices and triangle indices.

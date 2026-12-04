@@ -6,7 +6,7 @@ use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
-    mesh::GpuMesh,
+    mesh::{GpuMaterialBatch, GpuMesh},
     texture::{GpuTexture, GpuTextureSet, TextureImage},
     RenderError,
 };
@@ -348,6 +348,29 @@ impl WgpuRenderer {
     /// Returns an error when W3D geometry cannot be uploaded.
     pub fn upload_mesh(&self, mesh: &sage_w3d::W3dMesh) -> Result<GpuMesh, RenderError> {
         GpuMesh::from_w3d(&self.device, mesh, &self.transform_layout, &self.bone_layout)
+    }
+
+    /// Uploads one set of GPU mesh batches for a selected W3D material pass and texture stage.
+    ///
+    /// Each returned batch carries its shader and texture table IDs so the game
+    /// client can resolve the corresponding GPU resources before submitting draws.
+    ///
+    /// # Errors
+    /// Returns an error if the pass/stage is absent or the geometry is invalid.
+    pub fn upload_mesh_material_batches(
+        &self,
+        mesh: &sage_w3d::W3dMesh,
+        pass_index: usize,
+        stage_index: usize,
+    ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
+        GpuMesh::from_w3d_material_batches(
+            &self.device,
+            mesh,
+            pass_index,
+            stage_index,
+            &self.transform_layout,
+            &self.bone_layout,
+        )
     }
 
     /// Replaces the view-projection matrix used for all meshes in subsequent frames.
