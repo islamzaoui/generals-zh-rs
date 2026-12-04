@@ -36,7 +36,9 @@ pub struct AssetLocations {
 /// Normalized virtual path key (lowercase, forward-slash separated).
 #[must_use]
 pub fn normalize_vfs_path(path: &str) -> String {
-    path.replace('\\', "/").trim_start_matches('/').to_ascii_lowercase()
+    path.replace('\\', "/")
+        .trim_start_matches('/')
+        .to_ascii_lowercase()
 }
 
 /// Layered virtual file system mounting `/mods`, Zero Hour, and Generals base archives.

@@ -9,3 +9,4 @@ Thumbs.db
 /mods/*.big
 !/mods/README.md
 /steam_appid.txt
+steam_api64.dll
