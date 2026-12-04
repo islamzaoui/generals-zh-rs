@@ -1,6 +1,6 @@
 //! Steamworks SDK multiplayer transport & lobby matchmaking for `generals-zh-rs`.
 //!
-//! Replaces legacy GameSpy (`Online`) and IP-only LAN with Steam Lobbies and
+//! Replaces legacy `GameSpy` (`Online`) and IP-only LAN with Steam Lobbies and
 //! `NetworkingSockets` P2P transport while preserving Zero Hour lockstep `FrameData` sync.
 
 #![warn(missing_docs)]
