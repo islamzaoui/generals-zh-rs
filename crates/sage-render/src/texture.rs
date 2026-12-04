@@ -97,7 +97,7 @@ fn decode_tga_pixel(pixel: &[u8], grayscale: bool, depth: u8, alpha_bits: u8) ->
             [expand5((packed >> 10) & 0x1f), expand5((packed >> 5) & 0x1f), expand5(packed & 0x1f), alpha]
         }
         (false, 24) => [pixel[2], pixel[1], pixel[0], 255],
-        (false, 32) => [pixel[2], pixel[1], pixel[0], pixel[3]],
+        (false, 32) => [pixel[2], pixel[1], pixel[0], if alpha_bits == 0 { 255 } else { pixel[3] }],
         _ => unreachable!("TGA format was validated before pixel decoding"),
     }
 }
@@ -210,6 +210,10 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
     let header_flags = u32_at(bytes, 8)?;
     let declared_pitch = u32_at(bytes, 20)? as usize;
     let mip_count = u32_at(bytes, 28)?.max(1);
+    let max_mips = u32::BITS - width.max(height).leading_zeros();
+    if mip_count > max_mips {
+        return Err(TextureError::InvalidHeader);
+    }
     let flags = u32_at(bytes, 80)?;
     let fourcc = bytes.get(84..88).ok_or(TextureError::InvalidHeader)?;
     let bit_count = u32_at(bytes, 88)?;

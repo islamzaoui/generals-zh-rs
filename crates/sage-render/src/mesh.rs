@@ -124,6 +124,18 @@ impl GpuMesh {
         if vertices.is_empty() || indices.is_empty() {
             return Err(RenderError::InvalidMesh("render mesh cannot be empty".into()));
         }
+        if indices.len() % 3 != 0 || indices.len() > u32::MAX as usize {
+            return Err(RenderError::InvalidMesh("index count must be a representable triangle list".into()));
+        }
+        if vertices.len() > u32::MAX as usize {
+            return Err(RenderError::InvalidMesh("vertex count exceeds 32-bit index space".into()));
+        }
+        if vertices.iter().flat_map(|vertex| vertex.position.iter().chain(vertex.normal.iter())
+            .chain(vertex.uv.iter()).chain(vertex.color.iter()).chain(vertex.splat_weights.iter()))
+            .any(|value| !value.is_finite())
+        {
+            return Err(RenderError::InvalidMesh("vertex attributes must be finite".into()));
+        }
         if indices.iter().any(|index| *index as usize >= vertices.len()) {
             return Err(RenderError::InvalidMesh("index buffer references a missing vertex".into()));
         }
@@ -189,6 +201,9 @@ impl GpuMesh {
         queue: &wgpu::Queue,
         matrices: &[Mat4],
     ) -> Result<(), RenderError> {
+        if matrices.iter().flat_map(|matrix| matrix.to_cols_array()).any(|value| !value.is_finite()) {
+            return Err(RenderError::InvalidMesh("skinning matrices must contain finite values".into()));
+        }
         if matrices.len() > MAX_SKIN_BONES {
             return Err(RenderError::InvalidMesh(format!(
                 "{} bone matrices exceed limit {MAX_SKIN_BONES}", matrices.len()

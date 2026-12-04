@@ -368,6 +368,9 @@ pub struct W3dEmitter {
     pub chunks: Vec<W3dChunk>,
 }
 
+/// Maximum number of decoded scalar values accepted in a single animation channel.
+const MAX_ANIMATION_SAMPLES: usize = 1_048_576;
+
 /// Decode supported W3D roots into typed metadata while retaining raw payloads.
 ///
 /// # Errors
@@ -468,13 +471,24 @@ fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
     ensure(data, 116, root.header.chunk_type, 0x1f)?;
     let vertex_count = u32_at(data, 44);
     let triangle_count = u32_at(data, 40);
-    let vertices = optional_child(root, 0x002)
-        .map(|bytes| decode_vec3_array(bytes, 0x000, 0x002)).transpose()?.unwrap_or_default();
-    if !vertices.is_empty() && vertices.len() != vertex_count as usize {
-        return Err(invalid_array(0x000, 0x002, 12, vertices.len() * 12));
-    }
-    let normals = optional_child(root, 0x003)
-        .map(|bytes| decode_vec3_array(bytes, 0x000, 0x003)).transpose()?.unwrap_or_default();
+    let vertices = if let Some(bytes) = optional_child(root, 0x002) {
+        let decoded = decode_vec3_array(bytes, 0x000, 0x002)?;
+        if decoded.len() != vertex_count as usize {
+            return Err(invalid_array(0x000, 0x002, 12, bytes.len()));
+        }
+        decoded
+    } else {
+        Vec::new()
+    };
+    let normals = if let Some(bytes) = optional_child(root, 0x003) {
+        let decoded = decode_vec3_array(bytes, 0x000, 0x003)?;
+        if decoded.len() != vertex_count as usize {
+            return Err(invalid_array(0x000, 0x003, 12, bytes.len()));
+        }
+        decoded
+    } else {
+        Vec::new()
+    };
     let triangles = if let Some(bytes) = optional_child(root, 0x020) {
         if bytes.len() % 32 != 0 { return Err(invalid_array(0x000, 0x020, 32, bytes.len())); }
         let parsed: Vec<W3dTriangle> = bytes.chunks_exact(32).map(|entry| W3dTriangle {
@@ -488,7 +502,7 @@ fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
                 }
             }
         }
-        if !parsed.is_empty() && parsed.len() != triangle_count as usize {
+        if parsed.len() != triangle_count as usize {
             return Err(invalid_array(0x000, 0x020, 32, bytes.len()));
         }
         parsed
@@ -593,7 +607,7 @@ fn decode_hierarchy(root: &W3dChunk) -> Result<W3dHierarchy, W3dError> {
         .and_then(|n| n.checked_mul(60))
         .ok_or(W3dError::InvalidPivotData)?;
     if pivots_data.len() != expected {
-        return Err(W3dError::InvalidPivotData);
+        return Err(W3dError::InvalidHlodArray);
     }
     let mut pivots = Vec::with_capacity(pivot_count as usize);
     for p in pivots_data.chunks_exact(60) {
@@ -622,9 +636,12 @@ fn decode_classic_channels(root: &W3dChunk) -> Result<Vec<W3dAnimationChannel>, 
         let first = u16_at(data, 0);
         let last = u16_at(data, 2);
         let vector_len = u16_at(data, 4);
-        if last < first || vector_len == 0 { return Err(invalid_array(root.header.chunk_type, 0x202, 4, data.len())); }
+        if last < first || vector_len == 0 || vector_len > 4 {
+            return Err(invalid_array(root.header.chunk_type, 0x202, 4, data.len()));
+        }
         let frames = usize::from(last - first) + 1;
         let count = frames.checked_mul(usize::from(vector_len))
+            .filter(|count| *count <= MAX_ANIMATION_SAMPLES)
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x202, 4, data.len()))?;
         let expected = 12usize.checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x202, 4, data.len()))?;
@@ -645,9 +662,14 @@ fn decode_classic_channels(root: &W3dChunk) -> Result<Vec<W3dAnimationChannel>, 
 
 fn decode_time_coded_channel(data: &[u8], parent: u32) -> Result<W3dCompressedChannel, W3dError> {
     ensure(data, 8, parent, 0x282)?;
-    let count = u32_at(data, 0) as usize;
+    let count = usize::try_from(u32_at(data, 0))
+        .map_err(|_| invalid_array(parent, 0x282, 4, data.len()))?;
     let vector_len = usize::from(data[6]);
-    if vector_len == 0 { return Err(invalid_array(parent, 0x282, 4, data.len())); }
+    if vector_len == 0 || vector_len > 4
+        || count.checked_mul(vector_len).filter(|n| *n <= MAX_ANIMATION_SAMPLES).is_none()
+    {
+        return Err(invalid_array(parent, 0x282, 4, data.len()));
+    }
     let stride = 4usize.checked_add(vector_len.checked_mul(4).unwrap_or(usize::MAX))
         .ok_or_else(|| invalid_array(parent, 0x282, 4, data.len()))?;
     let expected = 8usize.checked_add(count.checked_mul(stride).unwrap_or(usize::MAX))
@@ -678,7 +700,9 @@ fn decode_adaptive_delta_channel(data: &[u8], parent: u32) -> Result<W3dCompress
     let frame_count = u32_at(data, 0) as usize;
     let pivot = u16_at(data, 4);
     let vector_len = usize::from(data[6]);
-    if vector_len == 0 || vector_len > 4 || frame_count == 0 {
+    if vector_len == 0 || vector_len > 4 || frame_count == 0
+        || frame_count.checked_mul(vector_len).filter(|n| *n <= MAX_ANIMATION_SAMPLES).is_none()
+    {
         return Err(invalid_array(parent, 0x282, 4, data.len()));
     }
     let scale = f32_at(data, 8);
@@ -734,6 +758,9 @@ fn decode_classic_bit_channels(root: &W3dChunk) -> Result<Vec<W3dBitChannel>, W3
             return Err(invalid_array(root.header.chunk_type, 0x203, 1, data.len()));
         }
         let frame_count = usize::from(last - first) + 1;
+        if frame_count > MAX_ANIMATION_SAMPLES {
+            return Err(invalid_array(root.header.chunk_type, 0x203, 1, data.len()));
+        }
         let packed_bytes = frame_count.div_ceil(8);
         let expected = 9usize.checked_add(packed_bytes)
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x203, 1, data.len()))?;
@@ -757,7 +784,11 @@ fn decode_compressed_bit_channels(root: &W3dChunk)
     for channel in root.children.iter().filter(|c| c.header.chunk_type == 0x283) {
         let data = channel.data.as_slice();
         ensure(data, 8, root.header.chunk_type, 0x283)?;
-        let count = u32_at(data, 0) as usize;
+        let count = usize::try_from(u32_at(data, 0))
+            .map_err(|_| invalid_array(root.header.chunk_type, 0x283, 4, data.len()))?;
+        if count > MAX_ANIMATION_SAMPLES {
+            return Err(invalid_array(root.header.chunk_type, 0x283, 4, data.len()));
+        }
         let expected = 8usize.checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x283, 4, data.len()))?;
         if data.len() < expected {
@@ -829,7 +860,7 @@ fn decode_hlod_subobjects(
     ensure(header, 8, array.header.chunk_type, 0x703)?;
     let count = u32_at(header, 0) as usize;
     let objects: Vec<_> = array.children.iter().filter(|c| c.header.chunk_type == 0x704).collect();
-    if objects.len() != count { return Err(W3dError::InvalidPivotData); }
+    if objects.len() != count { return Err(W3dError::InvalidHlodArray); }
     let mut models = Vec::with_capacity(count);
     for object in objects {
         ensure(&object.data, 68, array.header.chunk_type, 0x704)?;
@@ -846,7 +877,7 @@ fn decode_hlod(root: &W3dChunk) -> Result<W3dHlod, W3dError> {
     ensure(header, 40, 0x700, 0x701)?;
     let lod_count = u32_at(header, 4);
     let arrays: Vec<_> = root.children.iter().filter(|c| c.header.chunk_type == 0x702).collect();
-    if arrays.len() != lod_count as usize { return Err(W3dError::InvalidPivotData); }
+    if arrays.len() != lod_count as usize { return Err(W3dError::InvalidHlodArray); }
     let mut lods = Vec::with_capacity(arrays.len());
     for array in arrays {
         let (max_screen_size, models) = decode_hlod_subobjects(array)?;
