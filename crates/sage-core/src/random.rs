@@ -196,6 +196,15 @@ mod tests {
     use super::{GameRandom, RandomStream};
 
     #[test]
+    fn seed_zero_matches_the_pinned_retail_random_sequence() {
+        let mut random = GameRandom::new(0);
+        let expected = [0x559A_51ED, 0x274E_A7F5, 0xE827_F7E0, 0x76B6_5632, 0x7F1B_3FEB];
+        for value in expected {
+            assert_eq!(random.next_u32(RandomStream::Logic), value);
+        }
+    }
+
+    #[test]
     fn seed_expansion_and_logic_stream_are_reproducible() {
         let mut left = GameRandom::new(0x1234_5678);
         let mut right = GameRandom::new(0x1234_5678);
