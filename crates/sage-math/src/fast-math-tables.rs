@@ -86,7 +86,7 @@ pub fn fast_acos_f32(value: f32) -> f32 {
     let lower = bounded_floor_as_isize(position);
     let fraction = position - isize_to_exact_f32(lower);
     let index = usize::try_from(lower + arc_half_size_as_isize())
-        .expect("bounded arc lookup index is nonnegative");
+        .unwrap_or_default();
     let table = &tables().acos;
     (1.0 - fraction) * table[index] + fraction * table[index + 1]
 }
@@ -101,7 +101,7 @@ pub fn fast_asin_f32(value: f32) -> f32 {
     let lower = bounded_floor_as_isize(position);
     let fraction = position - isize_to_exact_f32(lower);
     let index = usize::try_from(lower + arc_half_size_as_isize())
-        .expect("bounded arc lookup index is nonnegative");
+        .unwrap_or_default();
     let table = &tables().asin;
     (1.0 - fraction) * table[index] + fraction * table[index + 1]
 }
