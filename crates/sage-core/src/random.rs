@@ -1,0 +1,249 @@
+//! Replay-compatible game RNG streams.
+//!
+//! Ported from: Core/GameEngine/Source/Common/RandomValue.cpp and
+//! Core/GameEngine/Include/Common/RandomValue.h. The six-word carry chain
+//! intentionally mirrors the original unsigned 32-bit operations.
+
+use crate::crc32::Crc32;
+
+const SEED_OFFSETS: [u32; 6] = [
+    0xF22D_0E56, 0x8831_26E9, 0xC624_DD2F, 0x0702_C49C, 0x9E35_3F7D, 0x6FDF_3B64,
+];
+const UINT_MAX_AS_F32: f32 = u32::MAX as f32;
+const RANDOM_REAL_SCALE: f32 = 1.0_f32 / UINT_MAX_AS_F32;
+
+/// Independent random stream used by audio, presentation, and simulation code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RandomStream {
+    /// Sound and audio variation; never affects deterministic simulation state.
+    Audio,
+    /// Client-only effects and presentation.
+    Client,
+    /// Gameplay state; must remain deterministic for lockstep and replay parity.
+    Logic,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct StreamState([u32; 6]);
+
+impl StreamState {
+    fn seeded(seed: u32) -> Self {
+        let mut words = [0_u32; 6];
+        let mut value = seed;
+        for (index, offset) in SEED_OFFSETS.into_iter().enumerate() {
+            value = value.wrapping_add(offset);
+            words[index] = value;
+        }
+        Self(words)
+    }
+
+    fn next(&mut self) -> u32 {
+        let mut carry = 0_u32;
+        let mut value = add_with_carry(self.0[5], self.0[4], carry);
+        self.0[4] = value.0;
+        carry = value.1;
+
+        value = add_with_carry(value.0, self.0[3], carry);
+        self.0[3] = value.0;
+        carry = value.1;
+
+        value = add_with_carry(value.0, self.0[2], carry);
+        self.0[2] = value.0;
+        carry = value.1;
+
+        value = add_with_carry(value.0, self.0[1], carry);
+        self.0[1] = value.0;
+        carry = value.1;
+
+        value = add_with_carry(value.0, self.0[0], carry);
+        self.0[0] = value.0;
+
+        if self.0[5].wrapping_add(1) == 0
+            && self.0[4].wrapping_add(1) == 0
+            && self.0[3].wrapping_add(1) == 0
+            && self.0[2].wrapping_add(1) == 0
+            && self.0[1].wrapping_add(1) == 0
+        {
+            self.0[0] = self.0[0].wrapping_add(1);
+            value.0 = value.0.wrapping_add(1);
+        }
+        self.0[5] = self.0[5].wrapping_add(1);
+        // The conditional increments above are deliberately cascaded, matching
+        // the nested ++seed[n] tests in the original C++ implementation.
+        if self.0[5] == 0 {
+            self.0[4] = self.0[4].wrapping_add(1);
+            if self.0[4] == 0 {
+                self.0[3] = self.0[3].wrapping_add(1);
+                if self.0[3] == 0 {
+                    self.0[2] = self.0[2].wrapping_add(1);
+                    if self.0[2] == 0 {
+                        self.0[1] = self.0[1].wrapping_add(1);
+                        if self.0[1] == 0 { self.0[0] = self.0[0].wrapping_add(1); value.0 = value.0.wrapping_add(1); }
+                    }
+                }
+            }
+        }
+        value.0
+    }
+}
+
+fn add_with_carry(a: u32, b: u32, carry: u32) -> (u32, u32) {
+    let (partial, carry_a) = a.overflowing_add(b);
+    let (sum, carry_b) = partial.overflowing_add(carry);
+    (sum, u32::from(carry_a || carry_b))
+}
+
+/// Three independent random streams and the seed used to initialize them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameRandom {
+    base_seed: u32,
+    audio: StreamState,
+    client: StreamState,
+    logic: StreamState,
+}
+
+impl Default for GameRandom {
+    fn default() -> Self { Self::new(0) }
+}
+
+impl GameRandom {
+    /// Creates all three streams using the exact seed expansion from the game.
+    #[must_use]
+    pub fn new(seed: u32) -> Self {
+        let state = StreamState::seeded(seed);
+        Self { base_seed: seed, audio: state, client: state, logic: state }
+    }
+
+    /// Reinitializes all streams from a replay/session seed.
+    pub fn init(&mut self, seed: u32) { *self = Self::new(seed); }
+
+    /// Returns the base logic seed stored in replay metadata.
+    #[must_use]
+    pub const fn logic_seed(&self) -> u32 { self.base_seed }
+
+    /// Returns the current six-word logic state.
+    #[must_use]
+    pub const fn logic_state(&self) -> [u32; 6] { self.logic.0 }
+
+    /// Returns the CRC of the current logic state as little-endian words.
+    #[must_use]
+    pub fn logic_seed_crc(&self) -> u32 {
+        let mut crc = Crc32::new();
+        for word in self.logic.0 { crc.update(&word.to_le_bytes()); }
+        crc.finalize()
+    }
+
+    /// Advances and returns the next raw unsigned value from the selected stream.
+    pub fn next_u32(&mut self, stream: RandomStream) -> u32 {
+        match stream {
+            RandomStream::Audio => self.audio.next(),
+            RandomStream::Client => self.client.next(),
+            RandomStream::Logic => self.logic.next(),
+        }
+    }
+
+    /// Returns an inclusive logic integer range using the retail modulo mapping.
+    ///
+    /// The modulo mapping (rather than rejection sampling) is preserved because
+    /// changing it changes replay and multiplayer outcomes.
+    pub fn logic_int(&mut self, low: i32, high: i32) -> i32 {
+        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
+        if delta == 0 { return high; }
+        low.wrapping_add((self.next_u32(RandomStream::Logic) % delta) as i32)
+    }
+
+    /// Returns an inclusive client integer range; no RNG state is consumed when low >= high.
+    pub fn client_int(&mut self, low: i32, high: i32) -> i32 {
+        if low >= high { return high; }
+        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
+        low.wrapping_add((self.next_u32(RandomStream::Client) % delta) as i32)
+    }
+
+    /// Returns an inclusive audio integer range; no RNG state is consumed when low >= high.
+    pub fn audio_int(&mut self, low: i32, high: i32) -> i32 {
+        if low >= high { return high; }
+        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
+        low.wrapping_add((self.next_u32(RandomStream::Audio) % delta) as i32)
+    }
+
+    /// Returns a logic float in the half-open interval [low, high), matching the original scale.
+    pub fn logic_real(&mut self, low: f32, high: f32) -> f32 {
+        let delta = high - low;
+        if delta <= 0.0 { return high; }
+        ((self.next_u32(RandomStream::Logic) as f32 * RANDOM_REAL_SCALE) * delta) + low
+    }
+
+    /// Returns a client float; no RNG state is consumed when low >= high.
+    pub fn client_real(&mut self, low: f32, high: f32) -> f32 {
+        if low >= high { return high; }
+        ((self.next_u32(RandomStream::Client) as f32 * RANDOM_REAL_SCALE) * (high - low)) + low
+    }
+
+    /// Returns an audio float; no RNG state is consumed when low >= high.
+    pub fn audio_real(&mut self, low: f32, high: f32) -> f32 {
+        if low >= high { return high; }
+        ((self.next_u32(RandomStream::Audio) as f32 * RANDOM_REAL_SCALE) * (high - low)) + low
+    }
+
+    /// Peeks at the next logic integer without advancing the live logic stream.
+    #[must_use]
+    pub fn logic_int_unchanged(&self, low: i32, high: i32) -> i32 {
+        let mut state = self.logic;
+        let delta = (high as u32).wrapping_sub(low as u32).wrapping_add(1);
+        if delta == 0 { return high; }
+        low.wrapping_add((state.next() % delta) as i32)
+    }
+
+    /// Peeks at the next logic float without advancing the live logic stream.
+    #[must_use]
+    pub fn logic_real_unchanged(&self, low: f32, high: f32) -> f32 {
+        let delta = high - low;
+        if delta <= 0.0 { return high; }
+        let mut state = self.logic;
+        ((state.next() as f32 * RANDOM_REAL_SCALE) * delta) + low
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GameRandom, RandomStream};
+
+    #[test]
+    fn seed_expansion_and_logic_stream_are_reproducible() {
+        let mut left = GameRandom::new(0x1234_5678);
+        let mut right = GameRandom::new(0x1234_5678);
+        for _ in 0..128 { assert_eq!(left.next_u32(RandomStream::Logic), right.next_u32(RandomStream::Logic)); }
+        assert_eq!(left.logic_state(), right.logic_state());
+        assert_eq!(left.logic_seed_crc(), right.logic_seed_crc());
+    }
+
+    #[test]
+    fn streams_are_independent_and_seed_crc_changes_with_state() {
+        let mut random = GameRandom::new(7);
+        let before = random.logic_seed_crc();
+        let _ = random.next_u32(RandomStream::Audio);
+        let _ = random.next_u32(RandomStream::Client);
+        assert_eq!(random.logic_seed_crc(), before);
+        let _ = random.next_u32(RandomStream::Logic);
+        assert_ne!(random.logic_seed_crc(), before);
+    }
+
+    #[test]
+    fn inclusive_ranges_and_peeks_preserve_expected_state() {
+        let mut random = GameRandom::new(123);
+        let before = random.logic_state();
+        let peek = random.logic_int_unchanged(-10, 10);
+        assert_eq!(random.logic_state(), before);
+        assert!((-10..=10).contains(&peek));
+        assert_eq!(random.logic_int(4, 4), 4);
+    }
+
+    #[test]
+    fn inverted_client_range_does_not_consume_state() {
+        let mut random = GameRandom::new(10);
+        let before = random.next_u32(RandomStream::Client);
+        let mut second = GameRandom::new(10);
+        assert_eq!(second.client_int(3, 1), 1);
+        assert_eq!(second.next_u32(RandomStream::Client), before);
+    }
+}
