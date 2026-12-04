@@ -15,7 +15,7 @@ pub use assets::{
     W3dEmitterInfo, W3dEmitterInfoV2, W3dEmitterLineProperties, W3dEmitterProperties,
     W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData, W3dVolumeRandomizer,
     W3dHierarchy, W3dHlod, W3dMaterialInfo, W3dMaterialPass,
-    W3dShader, W3dTextureStage, W3dVertexMaterial, W3dVertexMaterialInfo,
+    W3dFxShader, W3dShader, W3dTextureStage, W3dVertexMaterial, W3dVertexMaterialInfo,
     W3dHlodLevel, W3dHlodSubObject, W3dMesh, W3dPivot,
     W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
 };
@@ -65,6 +65,14 @@ pub enum W3dChunkType {
     MaterialInfo = 0x028,
     /// Mesh shader table.
     Shaders = 0x029,
+    /// FX shader table.
+    FxShaders = 0x050,
+    /// FX shader record wrapper.
+    FxShader = 0x051,
+    /// FX shader technique/name info.
+    FxShaderInfo = 0x052,
+    /// FX shader constant value block.
+    FxShaderConstant = 0x053,
     /// Mesh vertex-material table.
     VertexMaterials = 0x02a,
     /// Mesh vertex-material record wrapper.

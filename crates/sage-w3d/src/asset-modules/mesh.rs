@@ -110,6 +110,28 @@ fn decode_vertex_materials(root: &W3dChunk) -> Result<Vec<W3dVertexMaterial>, W3
     Ok(result)
 }
 
+fn decode_fx_shaders(root: &W3dChunk) -> Result<Vec<W3dFxShader>, W3dError> {
+    let Some(table) = root.children.iter().find(|chunk| chunk.header.chunk_type == 0x050) else {
+        return Ok(Vec::new());
+    };
+    let mut result = Vec::new();
+    for shader in table.children.iter().filter(|chunk| chunk.header.chunk_type == 0x051) {
+        let info = shader.children.iter().find(|chunk| chunk.header.chunk_type == 0x052)
+            .ok_or(W3dError::MissingRequiredChunk { parent: 0x051, child: 0x052 })?;
+        ensure(&info.data, 68, 0x051, 0x052)?;
+        let raw_constants = shader.children.iter()
+            .filter(|chunk| chunk.header.chunk_type == 0x053)
+            .map(|chunk| chunk.data.clone())
+            .collect();
+        result.push(W3dFxShader {
+            name: name(&info.data[..64]),
+            technique: info.data[64],
+            raw_constants,
+        });
+    }
+    Ok(result)
+}
+
 fn decode_material_info(root: &W3dChunk) -> Result<Option<W3dMaterialInfo>, W3dError> {
     let Some(data) = optional_child(root, 0x028) else { return Ok(None) };
     ensure(data, 16, root.header.chunk_type, 0x028)?;
@@ -187,6 +209,7 @@ fn decode_material_pass(
     vertex_material_count: usize,
     shader_count: usize,
     texture_count: usize,
+    fx_shader_count: usize,
 ) -> Result<W3dMaterialPass, W3dError> {
     let vertex_material_ids = optional_child(pass, 0x039)
         .map(|data| decode_indices(pass.header.chunk_type, 0x039, data, vertex_count))
@@ -201,6 +224,7 @@ fn decode_material_pass(
     let fx_shader_ids = optional_child(pass, 0x03f)
         .map(|data| decode_indices(pass.header.chunk_type, 0x03f, data, triangle_count))
         .transpose()?.unwrap_or_default();
+    validate_references(0x03f, &fx_shader_ids, fx_shader_count)?;
     let diffuse_colors = optional_child(pass, 0x03b)
         .map(|data| decode_rgba(pass.header.chunk_type, 0x03b, data, vertex_count))
         .transpose()?.unwrap_or_default();
@@ -311,6 +335,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         .transpose()?;
     let material_info = decode_material_info(root)?;
     let shaders = decode_shaders(root)?;
+    let fx_shaders = decode_fx_shaders(root)?;
     let vertex_materials = decode_vertex_materials(root)?;
 
     let mut textures = Vec::new();
@@ -341,7 +366,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
     for pass in root.children.iter().filter(|c| c.header.chunk_type == 0x038) {
         material_passes.push(decode_material_pass(
             pass, vertex_count, triangle_count,
-            vertex_materials.len(), shaders.len(), textures.len(),
+            vertex_materials.len(), shaders.len(), textures.len(), fx_shaders.len(),
         )?);
     }
     if let Some(info) = material_info {
@@ -382,7 +407,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         sphere_radius: f32_at(data, 112),
         vertices, normals, tangents, binormals, vertex_shade_indices, user_text,
         triangles, texcoords, triangle_texcoord_indices,
-        vertex_colors, skin_influences, aab_tree, material_info, shaders, vertex_materials,
+        vertex_colors, skin_influences, aab_tree, material_info, shaders, fx_shaders, vertex_materials,
         material_passes, textures, vertex_material_names, chunks: root.children.clone(),
     })
 }

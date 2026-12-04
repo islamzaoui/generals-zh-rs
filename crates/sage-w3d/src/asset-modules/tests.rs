@@ -113,6 +113,28 @@ fn mesh_header_decodes_inventory_and_bounds() {
 }
 
 #[test]
+fn mesh_decodes_fx_shader_technique_and_retains_constant_bytes() {
+    let mut header = vec![0; 116];
+    let mut info = vec![0; 68];
+    info[..8].copy_from_slice(b"Lighting");
+    info[64] = 2;
+    let fx_shader = container(0x051, vec![
+        leaf(0x052, info),
+        leaf(0x053, vec![1, 2, 3, 4, 5]),
+    ]);
+    let root = container(0, vec![
+        leaf(0x1f, header),
+        container(0x050, vec![fx_shader]),
+    ]);
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected");
+    };
+    assert_eq!(mesh.fx_shaders[0].name, "Lighting");
+    assert_eq!(mesh.fx_shaders[0].technique, 2);
+    assert_eq!(mesh.fx_shaders[0].raw_constants[0], [1, 2, 3, 4, 5]);
+}
+
+#[test]
 fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
     let mut header = vec![0; 116];
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());

@@ -91,6 +91,8 @@ pub struct W3dMesh {
     pub material_info: Option<W3dMaterialInfo>,
     /// Decoded fixed-function shader records.
     pub shaders: Vec<W3dShader>,
+    /// Decoded programmable FX shader names and opaque constants.
+    pub fx_shaders: Vec<W3dFxShader>,
     /// Decoded vertex materials and fixed-function properties.
     pub vertex_materials: Vec<W3dVertexMaterial>,
     /// Decoded material passes and their stage bindings.
@@ -149,6 +151,18 @@ pub struct W3dMaterialInfo {
     pub shader_count: u32,
     /// Number of texture records.
     pub texture_count: u32,
+}
+
+
+/// One programmable W3D FX shader definition.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dFxShader {
+    /// FX shader name.
+    pub name: String,
+    /// Technique index selected by the W3D asset.
+    pub technique: u8,
+    /// Raw FX shader constant chunks retained without interpretation.
+    pub raw_constants: Vec<Vec<u8>>,
 }
 
 /// One 16-byte fixed-function W3D shader record.
