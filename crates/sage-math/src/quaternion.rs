@@ -2,6 +2,7 @@
 
 use crate::{cos_f32, sin_f32, sqrt_f32};
 use glam::Vec3;
+use std::ops::{Add, Mul, Sub};
 
 use super::Matrix3x3;
 

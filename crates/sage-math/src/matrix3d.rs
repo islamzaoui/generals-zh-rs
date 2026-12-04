@@ -1,6 +1,7 @@
 //! Three-by-four affine matrix implementation.
 
 use glam::Vec3;
+use std::ops::Mul;
 
 use super::{Matrix3x3, Quaternion};
 
