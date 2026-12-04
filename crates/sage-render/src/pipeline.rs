@@ -32,11 +32,12 @@ pub(crate) struct MaterialBinding {
     pub(crate) bind_group: wgpu::BindGroup,
 }
 
-pub(crate) const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 12] = wgpu::vertex_attr_array![
+pub(crate) const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 15] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2,
     3 => Float32x2, 4 => Float32x2, 5 => Float32x2,
     6 => Float32x4, 7 => Float32x3, 8 => Float32x3,
-    9 => Float32x3, 10 => Float32x4, 11 => Uint32
+    9 => Float32x3, 10 => Float32x4, 11 => Uint32,
+    12 => Uint32x4, 13 => Float32x4, 14 => Float32x4
 ];
 
 /// Specialized GPU pass types used by the scene submission path.
@@ -63,12 +64,14 @@ pub(crate) struct MaterialUniform {
     pub flags0: [u32; 4],
     /// Stage count, detail-color, detail-alpha, post-detail-color operations.
     pub flags1: [u32; 4],
-    /// Post-detail-alpha operation and reserved values.
+    /// Post-detail-alpha operation, pass kind, and reserved values.
     pub flags2: [u32; 4],
+    /// Render time in seconds for animated texture mappers.
+    pub mapper_time: [f32; 4],
 }
 
 impl MaterialUniform {
-    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32, pass_kind: RenderPassKind) -> Self {
+    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32, pass_kind: RenderPassKind, time_seconds: f32) -> Self {
         Self {
             flags0: [
                 u32::from(shader.primary_gradient),
@@ -83,6 +86,7 @@ impl MaterialUniform {
                 u32::from(shader.post_detail_color_function),
             ],
             flags2: [u32::from(shader.post_detail_alpha_function), pass_kind as u32, 0, 0],
+            mapper_time: [time_seconds, 0.0, 0.0, 0.0],
         }
     }
 }

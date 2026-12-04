@@ -55,6 +55,8 @@ pub struct RenderScene<'a> {
     pub water: &'a [MeshDraw<'a>],
     /// Pixel-space HUD and sprite geometry, rendered without depth testing.
     pub sprites: &'a [MeshDraw<'a>],
+    /// Deterministic animation clock in seconds for texture mappers and material effects.
+    pub time_seconds: f32,
 }
 
 fn default_w3d_shader() -> W3dShader {
@@ -337,7 +339,7 @@ impl WgpuRenderer {
     /// Returns an error for unrecoverable surface acquisition or presentation failures.
     pub fn render(&mut self, clear: [f64; 4], draws: &[MeshDraw<'_>]) -> Result<(), RenderError> {
         let scene = RenderScene {
-            opaque: draws, terrain: &[], shadows: &[], water: &[], sprites: &[],
+            opaque: draws, terrain: &[], shadows: &[], water: &[], sprites: &[], time_seconds: 0.0,
         };
         self.render_scene(clear, &scene)
     }
@@ -356,6 +358,9 @@ impl WgpuRenderer {
         clear: [f64; 4],
         scene: &RenderScene<'_>,
     ) -> Result<(), RenderError> {
+        if !scene.time_seconds.is_finite() || scene.time_seconds < 0.0 {
+            return Err(RenderError::InvalidBatch("render time must be finite and non-negative".into()));
+        }
         let passes = [
             (RenderPassKind::Opaque, scene.opaque),
             (RenderPassKind::Terrain, scene.terrain),
@@ -397,7 +402,7 @@ impl WgpuRenderer {
             let stage_count = if draw.stage_count == 0 && draw.texture.is_some() {
                 1
             } else { draw.stage_count };
-            let uniform = MaterialUniform::from_shader(shader, stage_count, *kind);
+            let uniform = MaterialUniform::from_shader(shader, stage_count, *kind, scene.time_seconds);
             let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("sage-render-material-uniform"),
                 contents: bytemuck::bytes_of(&uniform),

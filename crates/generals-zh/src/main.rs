@@ -50,6 +50,7 @@ impl PlatformEventHandler for ClientApplication {
             shadows: &empty,
             water: &empty,
             sprites: &empty,
+            time_seconds: 0.0,
         };
         if let Err(failure) = renderer.render([0.025, 0.035, 0.055, 1.0], &scene) {
             error!(%failure, "Game-client frame submission failed");

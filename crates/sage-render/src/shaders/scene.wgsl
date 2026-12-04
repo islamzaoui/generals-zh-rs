@@ -28,6 +28,7 @@ struct MaterialBlock {
     flags0: vec4<u32>,
     flags1: vec4<u32>,
     flags2: vec4<u32>,
+    mapper_time: vec4<f32>,
 };
 
 @group(4) @binding(0)
@@ -46,6 +47,9 @@ struct VertexInput {
     @location(9) specular: vec3<f32>,
     @location(10) splat: vec4<f32>,
     @location(11) bone_index: u32,
+    @location(12) mapper_codes: vec4<u32>,
+    @location(13) mapper_params0: vec4<f32>,
+    @location(14) mapper_params1: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -60,7 +64,84 @@ struct VertexOutput {
     @location(7) emissive: vec3<f32>,
     @location(8) specular: vec3<f32>,
     @location(9) splat: vec4<f32>,
+    @location(10) @interpolate(flat) mapper_codes: vec4<u32>,
+    @location(11) mapper_params0: vec4<f32>,
+    @location(12) mapper_params1: vec4<f32>,
 };
+
+fn map_uv(
+    mapper: u32,
+    uv: vec2<f32>,
+    normal: vec3<f32>,
+    clip_position: vec4<f32>,
+    time_seconds: f32,
+    params: vec4<f32>,
+) -> vec2<f32> {
+    switch mapper {
+        case 1u, 2u, 12u, 13u, 14u, 15u, 19u, 20u: {
+            return normalize(normal).xy * 0.5 + vec2<f32>(0.5);
+        }
+        case 3u: {
+            let ndc = clip_position.xy / max(abs(clip_position.w), 0.00001);
+            return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5) * params.xy;
+        }
+        case 4u: {
+            return uv * params.xy + vec2<f32>(time_seconds * params.z, time_seconds * params.w);
+        }
+        case 6u: {
+            return uv * params.xy;
+        }
+        case 7u, 14u, 15u, 19u, 20u: {
+            let width = max(params.y, 1.0);
+            let last_frame = max(params.z, 0.0);
+            let frame = min(floor(time_seconds * params.x + params.w), last_frame);
+            let cell = vec2<f32>(frame - floor(frame / width) * width, floor(frame / width));
+            return (uv + cell) / width;
+        }
+        case 8u: {
+            let angle = 6.28318530718 * time_seconds * params.x;
+            let c = cos(angle);
+            let s = sin(angle);
+            let centered = (uv - params.yz) * vec2<f32>(params.w, params.w);
+            return vec2<f32>(centered.x * c - centered.y * s, centered.x * s + centered.y * c) + params.yz;
+        }
+        case 9u: {
+            return uv + vec2<f32>(
+                params.x * sin(6.28318530718 * params.y * time_seconds),
+                params.z * sin(6.28318530718 * params.w * time_seconds)
+            );
+        }
+        case 10u: {
+            return uv + floor(time_seconds * params.z) * params.xy;
+        }
+        case 11u: {
+            let period = max(params.z, 0.001);
+            let phase = fract(time_seconds / period);
+            let triangle = 1.0 - abs(phase * 2.0 - 1.0);
+            return uv + params.xy * (period * triangle);
+        }
+        case 16u: {
+            let frame = floor(time_seconds * max(params.x, 0.0));
+            let random_u = fract(sin(frame * 12.9898) * 43758.5453);
+            let random_v = fract(sin(frame * 78.233) * 12345.6789);
+            return uv + vec2<f32>(time_seconds * params.y + random_u, time_seconds * params.z + random_v);
+        }
+        case 17u: {
+            return vec2<f32>(normalize(normal).z * 0.5 + 0.5, uv.y + time_seconds * params.x + params.y);
+        }
+        case 18u: {
+            let angle = 6.28318530718 * time_seconds * params.x;
+            let n = normalize(normal).xy;
+            let c = cos(angle);
+            let s = sin(angle);
+            let rotated = vec2<f32>(n.x * c - n.y * s, n.x * s + n.y * c);
+            return rotated * params.y + uv + vec2<f32>(time_seconds * params.z, time_seconds * params.w);
+        }
+        default: {
+            return uv;
+        }
+    }
+}
 
 @vertex
 fn vs_main(input: VertexInput) -> VertexOutput {
@@ -71,10 +152,15 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     let world_normal = normal_matrix * vec4<f32>(input.normal, 0.0);
     output.clip_position = camera.view_projection * world_position;
     output.normal = normalize(world_normal.xyz);
-    output.uv0 = input.uv0;
-    output.uv1 = input.uv1;
+    let normal = normalize(world_normal.xyz);
+    let time_seconds = material.mapper_time.x;
+    output.uv0 = map_uv(input.mapper_codes.x, input.uv0, normal, output.clip_position, time_seconds, input.mapper_params0);
+    output.uv1 = map_uv(input.mapper_codes.y, input.uv1, normal, output.clip_position, time_seconds, input.mapper_params1);
     output.uv2 = input.uv2;
     output.uv3 = input.uv3;
+    output.mapper_codes = input.mapper_codes;
+    output.mapper_params0 = input.mapper_params0;
+    output.mapper_params1 = input.mapper_params1;
     output.color = input.color;
     output.ambient = input.ambient;
     output.emissive = input.emissive;
