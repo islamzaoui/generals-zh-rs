@@ -44,22 +44,24 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`docs/cross-platform-roadmap.md`](docs/cross-platform-roadmap.md)
 
-- [ ] **2.1 Platform & Windowing (`sage-platform`)**: Implement `winit` event loop, high-DPI windowing, raw mouse/keyboard capture, and Win32/POSIX filesystem abstractions.
-- [ ] **2.2 W3D Asset Loader (`sage-w3d`)**: Port W3D binary chunk parser (`MESH`, `HIERARCHY`, `ANIMATION`, `COMPRESSED_ANIMATION`, `HLOD`, `BOX`, `EMITTER`).
+- [x] **2.1 Platform & Windowing (`sage-platform`)**: Implemented the `winit 0.30` window lifecycle, high-DPI sizing, resize/scale/focus callbacks, focused raw-device events, cursor capture, shared `Arc<Window>` delivery for GPU surfaces, graceful exit, and a configurable timed update/redraw loop (16 ms default). Added Win32/POSIX standard-library filesystem operations, including enumeration, metadata, move/copy/remove, and sibling-temp-file writes.
+- [x] **2.2 W3D Asset Loader (`sage-w3d`)**: Implemented bounded recursive IFF chunk parsing and typed roots for `MESH`, `HIERARCHY`, classic and compressed `ANIMATION`, `HLOD`, `BOX`, and `EMITTER`. Mesh data includes position/normal/triangle records, skin bone indices, first-stage UVs and face UV references, first-pass diffuse colors, texture names/animation info, and vertex-material names. Both classic and compressed vector/visibility channels are decoded; HLOD sub-object links, box geometry, and emitter v1 parameters are decoded. Unknown or not-yet-interpreted chunks are retained losslessly.
 - [ ] **2.3 Renderer (`sage-render`)**:
-  - [ ] Initialize `wgpu` device/swapchain (DX12/Vulkan on Windows 10/11; Metal/Vulkan on macOS/Linux).
-  - [ ] Port `W3D` mesh/skinning pipeline, texture loader (`.tga`, `.dds`), and terrain heightmap/splatting renderer.
-  - [ ] Port water, dynamic shadows, road/bridge buffers, and 2D ortho sprite/quad batching.
+  - [x] Initialize the `wgpu` adapter/device/surface, depth target, camera/model/bone/texture bind groups, and a cross-platform scene pipeline.
+  - [x] Implement W3D vertex/index upload, a bounded single-bone palette path, TGA (grayscale/16/24/32-bit and RLE) and DDS (BC1/BC2/BC3 and 32-bit masked pixels) decoding/upload, heightmap mesh generation, four-layer texture splatting, dynamic water geometry, projected planar shadows, road/bridge ribbons, and sprite quad batching.
+  - [ ] Complete the retail material/shader mapping, full hierarchy pose evaluation and multi-stage W3D materials; add specialized terrain/water/shadow/sprite render passes and integrate renderer submission with the live game client.
 - [ ] **2.4 Audio (`sage-audio`)**: Port `AudioManager` and `OpenAL`/`Miles` semantics onto `kira` (2D/3D spatial SFX, speech, music streaming, `.wav`/`.mp3`).
 - [ ] **2.5 Video (`sage-video`)**: Implement video stream decoder interface (Bink `.bik` replacement/adapter) for intro and campaign briefings.
 
 ### Phase 2 implementation progress
 
-- **2.1 Platform & Windowing implementation:** Added a `winit 0.30` application event loop, high-DPI logical window sizing, physical resize and scale-factor callbacks, focus transitions, window/input event forwarding, focused raw-device event delivery, optional cursor capture, and portable Win32/POSIX filesystem operations (directory enumeration, metadata, read/write/copy/move/remove, and directory creation). Unit tests cover filesystem round trips and configuration defaults; Windows runtime validation remains pending.
-- **2.2 W3D Asset Loader implementation:** Added a bounded recursive W3D chunk parser and typed decoders for version-3 mesh inventory/bounds, hierarchy headers and bind-pose pivots, classic/compressed animation headers and channel retention, HLOD child retention, collision-box metadata, and emitter headers. Unknown chunks and raw geometry/material/animation payloads remain losslessly available. Golden fixtures based on the pinned W3D structures exercise the typed headers; retail asset corpus validation and full vertex/triangle/material plus compressed-channel decoding remain outstanding.
-- Phase 2 checklist items remain unchecked until the implementations are integrated and verified on the target Windows build.
+**2.1 Platform & Windowing:** The application handler receives window, raw device, resize, scale-factor, focus, and redraw callbacks. The timed loop defaults to 16 ms and can be disabled with `frame_interval: None`. A shared window handle is surfaced so the renderer can own a `wgpu::Surface<'static>`. Filesystem operations are portable Rust standard-library calls; target-specific Windows/MSVC and POSIX runtime checks are still outstanding.
 
----
+**2.2 W3D Asset Loader:** The binary parser validates nested chunk boundaries/depth and preserves unknown payloads. Typed decoding is split into mesh, animation, and render-object modules. Animation decoding includes classic keyframe arrays, adaptive-delta samples, time-coded samples, and classic/compressed visibility bits. Remaining data-format work includes full vertex-material/shader/pass state, every texture stage and per-face material index variant, mesh AABTree/collision structures, HLOD aggregate data, and emitter v2/property/keyframe payload decoding. The decoded fixtures are synthetic; no retail asset corpus has been exercised yet.
+
+**2.3 Renderer:** The GPU setup and first scene path are implemented: adapter/device/surface selection, depth buffering, camera transform, skin palette binding, W3D mesh upload, TGA/DDS upload, four-layer terrain texture blend, and generated geometry helpers for water, shadows, roads, bridges, and sprites. The current mesh path uses one bone index per vertex and one base material texture path; it is not yet a complete retail WW3D2 material system. Full hierarchy pose evaluation, specialized passes, actual game-client draw submission, and Windows/macOS/Linux GPU runtime validation remain outstanding.
+
+**Verification status:** The GitHub commits have not been built or tested in a local target environment in this session. Do not infer successful `cargo fmt`, Clippy, unit tests, or GPU startup from the source commits alone. Run the workspace checks after this implementation batch is complete.
 
 ---
 

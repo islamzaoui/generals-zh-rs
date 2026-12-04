@@ -21,10 +21,9 @@ Mirror `GameEngine::init()` (`GeneralsMD/Code/GameEngine/Source/Common/GameEngin
 
 ## 3. Rendering (`sage-render` via `wgpu`)
 
-DirectX 8 fixed-function + vertex/pixel shaders in `WW3D2` map to `wgpu` pipelines:
-- **Terrain**: Heightmap mesh chunks with multi-pass texture blending (`WorldHeightMap` blend tiles) and dynamic cliff/water shaders.
-- **W3D Models**: Rigid meshes and skinned hierarchies (`HIERARCHY` + `ANIMATION` chunks) with house-color tinting (`HouseColor` mask).
-- **2D UI**: Batched textured quads in screen coordinates for `.wnd` windows, `MappedImage`s, and bitmap/TTF text.
+The initial render path now creates a surface/device/depth target and submits indexed scene meshes. The renderer exposes camera and model transforms, a 128-entry single-bone palette, a base texture and a four-layer splat texture set. CPU asset support includes TGA grayscale/true-color (including RLE), DDS BC1/BC2/BC3 and masked 32-bit images, heightmap terrain generation, wave-updated water grids, projected planar shadows, road/bridge ribbons, and screen-space sprite batches.
+
+Remaining WW3D2 work is substantial: decode all material/shader/pass state and texture stages, evaluate full hierarchy animation poses, apply house-color masks and retail lighting/material semantics, add specialized terrain/water/shadow/UI pipelines, and connect the render submission to the game client's drawable and UI layers. The current implementation is a renderer foundation, not a 1:1 DirectX 8 renderer replacement.
 
 
 ## 4. Phase 1 math and core runtime implementation
