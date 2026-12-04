@@ -172,3 +172,4 @@ fn box_and_emitter_headers_decode() {
         panic!("emitter expected")
     };
     assert_eq!(emitter.name, "Smoke");
+}
