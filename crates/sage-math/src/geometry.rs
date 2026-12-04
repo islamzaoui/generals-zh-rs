@@ -371,7 +371,7 @@ impl Plane {
         let denominator=direction.length_squared();
         if denominator<=f32::EPSILON { return None; }
         let point=(other.distance*self.normal-self.distance*other.normal).cross(direction)/denominator;
-        Some((direction.normalized(),point))
+        Some((direction / sqrt_f32(denominator),point))
     }
 }
 
@@ -391,7 +391,7 @@ impl Obb {
     #[must_use]
     pub fn new(center:Vec3,half_extents:Vec3,axes:[Vec3;3])->Option<Self> {
         if !is_finite_vec3(center)||!is_finite_vec3(half_extents)||!half_extents.cmpge(Vec3::ZERO).all() { return None; }
-        if axes.iter().any(|axis|!is_finite_vec3(*axis)||(*axis.length_squared()-1.0).abs()>1.0e-3) { return None; }
+        if axes.iter().any(|axis|!is_finite_vec3(*axis)||(axis.length_squared()-1.0).abs()>1.0e-3) { return None; }
         for i in 0..3 { for j in (i+1)..3 {
             if axes[i].dot(axes[j]).abs()>1.0e-3 { return None; }
         }}
