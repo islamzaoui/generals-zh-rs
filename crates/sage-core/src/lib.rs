@@ -16,6 +16,7 @@ pub mod strings;
 pub mod subsystem;
 
 pub use bit_flags::BitFlags;
+pub use crc32::{Crc32, crc32};
 pub use name_key::{NAMEKEY_INVALID, NAMEKEY_MAX, NameKey, NameKeyGenerator};
 /// Compatibility spelling used by the original NameKeyType typedef.
 pub type NameKeyType = NameKey;
