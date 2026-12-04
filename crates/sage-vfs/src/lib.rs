@@ -447,6 +447,41 @@ mod tests {
     }
 
     #[test]
+    fn asset_locations_validate_required_archives_recursively() {
+        let root = temp_dir("asset-validation");
+        let generals = root.join("generals");
+        let zero_hour = root.join("zero-hour");
+        fs::create_dir_all(generals.join("Data")).unwrap();
+        fs::create_dir_all(zero_hour.join("Data/INI")).unwrap();
+        for name in ["Textures.big", "Terrain.big", "W3D.big", "Audio.big"] {
+            fs::write(generals.join(name), b"").unwrap();
+        }
+        for name in ["TexturesZH.big", "W3DZH.big"] {
+            fs::write(zero_hour.join(name), b"").unwrap();
+        }
+        fs::write(zero_hour.join("Data/INI/INIZH.big"), b"").unwrap();
+
+        let locations = AssetLocations {
+            generals_dir: generals.clone(),
+            zero_hour_dir: zero_hour.clone(),
+            mods_dir: root.join("mods"),
+            user_maps_dir: None,
+        };
+        assert!(locations.validate().is_ok());
+
+        fs::remove_file(generals.join("W3D.big")).unwrap();
+        assert!(matches!(
+            locations.validate(),
+            Err(VfsError::MissingRequiredArchive {
+                game: "Generals",
+                archive: "W3D.big",
+                ..
+            })
+        ));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn normalization_rejects_parent_traversal() {
         assert_eq!(normalize_vfs_path("../outside.ini"), "");
         assert_eq!(normalize_vfs_path("Data/./INI/Test.INI"), "data/ini/test.ini");
