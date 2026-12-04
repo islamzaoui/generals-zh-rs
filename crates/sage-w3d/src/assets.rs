@@ -108,7 +108,7 @@ pub struct W3dSkinInfluence {
 }
 
 /// A W3D texture reference declared by a mesh.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct W3dTexture {
     /// Texture filename as stored in the W3D material table.
     pub name: String,
@@ -659,8 +659,6 @@ mod tests {
     }
 
     #[test]
-
-    #[test]
     fn mesh_decodes_vertices_triangles_and_skin_bones() {
         let mut header = vec![0; 116];
         header[40..44].copy_from_slice(&1_u32.to_le_bytes());
@@ -702,7 +700,9 @@ mod tests {
         assert_eq!(decoded.values[0],[2.0]);
         assert_eq!(decoded.values[1],[3.0]);
     }
-\n        fn mesh_header_decodes_inventory_and_bounds() {
+
+    #[test]
+    fn mesh_header_decodes_inventory_and_bounds() {
         let mut h = vec![0; 116];
         h[8..12].copy_from_slice(b"Tank");
         h[40..44].copy_from_slice(&12_u32.to_le_bytes());

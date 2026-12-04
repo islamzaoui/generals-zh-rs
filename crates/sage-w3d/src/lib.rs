@@ -112,10 +112,26 @@ pub enum W3dError {
     InvalidPivotData,
     /// A fixed-record W3D array has an invalid byte length.
     #[error("W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes")]
-    InvalidArraySize { parent: u32, child: u32, element_size: usize, actual: usize },
+    InvalidArraySize {
+        /// Parent object chunk identifier.
+        parent: u32,
+        /// Chunk identifier for the malformed array.
+        child: u32,
+        /// Expected size of each fixed-size array record.
+        element_size: usize,
+        /// Actual byte length of the array payload.
+        actual: usize,
+    },
     /// A triangle references a vertex beyond the mesh inventory.
     #[error("W3D triangle {triangle} references vertex {index}, but mesh has {vertex_count} vertices")]
-    InvalidVertexIndex { triangle: usize, index: u32, vertex_count: u32 },
+    InvalidVertexIndex {
+        /// Index of the malformed triangle.
+        triangle: usize,
+        /// Vertex index referenced by the triangle.
+        index: u32,
+        /// Number of vertices declared by the mesh header.
+        vertex_count: u32,
+    },
     /// The nested chunk hierarchy exceeds the parser safety limit.
     #[error("W3D chunk nesting exceeds the limit of {MAX_CHUNK_DEPTH}")]
     NestingTooDeep,
