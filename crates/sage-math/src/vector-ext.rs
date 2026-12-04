@@ -1,11 +1,11 @@
-//! WWMath-compatible helper methods for glam vector storage types.
+//! `WWMath`-compatible helper methods for glam vector storage types.
 //! Ported from: Core/Libraries/Source/WWVegas/WWMath/vector2.h,
 //! vector3.h, and vector4.h.
 
 use crate::{cos_f32, sin_f32, sqrt_f32};
 use glam::{Vec2, Vec3, Vec4};
 
-/// WWMath operations for two-dimensional vectors.
+/// `WWMath` operations for two-dimensional vectors.
 pub trait Vector2Ext: Sized {
     /// Squared Euclidean length.
     fn length_squared_ww(self) -> f32;
@@ -18,26 +18,34 @@ pub trait Vector2Ext: Sized {
     /// Perpendicular dot product.
     fn perp_dot(self, other: Self) -> f32;
     /// Counter-clockwise rotation.
+    #[must_use]
     fn rotate_ww(self, radians: f32) -> Self;
     /// Normalizes, leaving zero unchanged.
+    #[must_use]
     fn normalized_ww(self) -> Self;
     /// True when both components are finite.
-    fn is_valid_ww(self) -> bool;
+    fn is_valid_ww(&self) -> bool;
     /// Euclidean distance.
     fn distance_ww(self, other: Self) -> f32;
     /// Approximate distance.
     fn quick_distance_ww(self, other: Self) -> f32;
     /// Linear interpolation.
+    #[must_use]
     fn lerp_ww(self, other: Self, alpha: f32) -> Self;
     /// Caps absolute values to per-component limits.
+    #[must_use]
     fn cap_absolute_to(self, limit: Self) -> Self;
     /// Returns component-wise minimum.
+    #[must_use]
     fn update_min(self, other: Self) -> Self;
     /// Returns component-wise maximum.
+    #[must_use]
     fn update_max(self, other: Self) -> Self;
     /// Scales X and Y independently.
+    #[must_use]
     fn scale_components(self, x: f32, y: f32) -> Self;
     /// Rotate toward a normalized target; returns (vector, reached, positive_turn).
+    #[must_use]
     fn rotate_towards(self, target: Self, max_radians: f32) -> (Self, bool, bool);
 }
 
@@ -69,7 +77,7 @@ impl Vector2Ext for Vec2 {
             self * (1.0 / sqrt_f32(len2))
         }
     }
-    fn is_valid_ww(self) -> bool {
+    fn is_valid_ww(&self) -> bool {
         self.x.is_finite() && self.y.is_finite()
     }
     fn distance_ww(self, rhs: Self) -> f32 {
@@ -105,7 +113,7 @@ impl Vector2Ext for Vec2 {
     }
 }
 
-/// WWMath operations for three-dimensional vectors.
+/// `WWMath` operations for three-dimensional vectors.
 pub trait Vector3Ext: Sized {
     /// Squared Euclidean length.
     fn length_squared_ww(self) -> f32;
@@ -116,30 +124,40 @@ pub trait Vector3Ext: Sized {
     /// Dot product.
     fn dot_ww(self, other: Self) -> f32;
     /// Cross product.
+    #[must_use]
     fn cross_ww(self, other: Self) -> Self;
     /// Normalizes, leaving zero unchanged.
+    #[must_use]
     fn normalized_ww(self) -> Self;
     /// Rotation around X.
+    #[must_use]
     fn rotate_x_ww(self, radians: f32) -> Self;
     /// Rotation around Y.
+    #[must_use]
     fn rotate_y_ww(self, radians: f32) -> Self;
     /// Rotation around Z.
+    #[must_use]
     fn rotate_z_ww(self, radians: f32) -> Self;
     /// True when all components are finite.
-    fn is_valid_ww(self) -> bool;
+    fn is_valid_ww(&self) -> bool;
     /// Euclidean distance.
     fn distance_ww(self, other: Self) -> f32;
     /// Approximate distance.
     fn quick_distance_ww(self, other: Self) -> f32;
     /// Caps absolute components to per-component extents.
+    #[must_use]
     fn cap_absolute_to(self, limit: Self) -> Self;
     /// Component-wise scale.
+    #[must_use]
     fn scale_components(self, scale: Self) -> Self;
     /// Component-wise minimum.
+    #[must_use]
     fn update_min(self, other: Self) -> Self;
     /// Component-wise maximum.
+    #[must_use]
     fn update_max(self, other: Self) -> Self;
     /// Linear interpolation.
+    #[must_use]
     fn lerp_ww(self, other: Self, alpha: f32) -> Self;
     /// X coordinate at Y along a segment.
     fn find_x_at_y(y: f32, p0: Self, p1: Self) -> f32;
@@ -195,7 +213,7 @@ impl Vector3Ext for Vec3 {
         let (s, c) = (sin_f32(r), cos_f32(r));
         Self::new(c * self.x - s * self.y, s * self.x + c * self.y, self.z)
     }
-    fn is_valid_ww(self) -> bool {
+    fn is_valid_ww(&self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
     fn distance_ww(self, rhs: Self) -> f32 {
@@ -243,7 +261,7 @@ impl Vector3Ext for Vec3 {
     }
 }
 
-/// WWMath operations for four-dimensional vectors.
+/// `WWMath` operations for four-dimensional vectors.
 pub trait Vector4Ext: Sized {
     /// Squared Euclidean length.
     fn length_squared_ww(self) -> f32;
@@ -252,10 +270,12 @@ pub trait Vector4Ext: Sized {
     /// Dot product.
     fn dot_ww(self, other: Self) -> f32;
     /// Normalizes, leaving zero unchanged.
+    #[must_use]
     fn normalized_ww(self) -> Self;
     /// True when all components are finite.
-    fn is_valid_ww(self) -> bool;
+    fn is_valid_ww(&self) -> bool;
     /// Linear interpolation.
+    #[must_use]
     fn lerp_ww(self, other: Self, alpha: f32) -> Self;
 }
 
@@ -277,7 +297,7 @@ impl Vector4Ext for Vec4 {
             self * (1.0 / sqrt_f32(len2))
         }
     }
-    fn is_valid_ww(self) -> bool {
+    fn is_valid_ww(&self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite() && self.w.is_finite()
     }
     fn lerp_ww(self, rhs: Self, alpha: f32) -> Self {

@@ -11,8 +11,21 @@ use encoding_rs::WINDOWS_1252;
 
 fn encode_ansi(value: &str, limit: usize) -> Vec<u8> {
     let end = value.find('\0').unwrap_or(value.len());
-    let (encoded, _, _) = WINDOWS_1252.encode(&value[..end]);
-    encoded.iter().copied().take(limit).collect()
+    let mut output = Vec::with_capacity(limit.min(end));
+    for character in value[..end].chars() {
+        if output.len() == limit {
+            break;
+        }
+        let mut utf8 = [0_u8; 4];
+        let scalar = character.encode_utf8(&mut utf8);
+        let (encoded, _, had_errors) = WINDOWS_1252.encode(scalar);
+        if had_errors {
+            output.push(b'?');
+        } else {
+            output.extend_from_slice(&encoded);
+        }
+    }
+    output
 }
 
 /// Byte-oriented string adapter corresponding to the original `AsciiString`.
@@ -514,6 +527,7 @@ mod tests {
         round_trip.translate_from_ascii(&ascii);
         assert_eq!(round_trip.to_string(), "Café ??");
         assert_eq!(UnicodeString::from("😀").get_length(), 2);
+        assert_eq!(AsciiString::from("😀").as_bytes(), b"?");
     }
 
     #[test]

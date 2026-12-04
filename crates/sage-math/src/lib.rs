@@ -1,6 +1,6 @@
 //! Deterministic math primitives for the SAGE engine.
 //!
-//! Ported from WWMath and the pinned Generals/Zero Hour source tree.
+//! Ported from `WWMath` and the pinned Generals/Zero Hour source tree.
 //! glam supplies compact vector storage; the affine matrix and quaternion
 //! APIs below preserve the corresponding Westwood type shapes.
 
@@ -28,15 +28,15 @@ pub use glam::{Mat3, Mat4, Vec2, Vec3, Vec4};
 pub type Matrix3 = Matrix3x3;
 /// Westwood four-by-four matrix spelling.
 pub type Matrix4 = Mat4;
-/// Original WWMath Matrix4x4-compatible storage alias.
+/// Original `WWMath` Matrix4x4-compatible storage alias.
 pub type Matrix4x4 = Mat4;
-/// Original WWMath Quaternion spelling.
+/// Original `WWMath` Quaternion spelling.
 pub type Quat = Quaternion;
-/// Original WWMath Vector2 spelling.
+/// Original `WWMath` Vector2 spelling.
 pub type Vector2 = Vec2;
-/// Original WWMath Vector3 spelling.
+/// Original `WWMath` Vector3 spelling.
 pub type Vector3 = Vec3;
-/// Original WWMath Vector4 spelling.
+/// Original `WWMath` Vector4 spelling.
 pub type Vector4 = Vec4;
 
 #[cfg(test)]
