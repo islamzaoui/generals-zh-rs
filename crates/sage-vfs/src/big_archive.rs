@@ -143,7 +143,11 @@ impl BigArchive {
     /// Returns the archive format identifier.
     #[must_use]
     pub fn format(&self) -> BigFormat {
-        if &self.map[0..4] == b"BIG4" { BigFormat::Big4 } else { BigFormat::BigF }
+        if &self.map[0..4] == b"BIG4" {
+            BigFormat::Big4
+        } else {
+            BigFormat::BigF
+        }
     }
 
     /// Returns normalized virtual file names in deterministic order.
@@ -161,7 +165,8 @@ impl BigArchive {
     #[must_use]
     pub fn read(&self, name: &str) -> Option<&[u8]> {
         let entry = self.entries.get(&super::normalize_vfs_path(name))?;
-        self.map.get(entry.offset..entry.offset.checked_add(entry.size)?)
+        self.map
+            .get(entry.offset..entry.offset.checked_add(entry.size)?)
     }
 
     /// Returns the number of directory entries.
@@ -225,7 +230,10 @@ mod tests {
         assert_eq!(archive.len(), 1);
         assert!(archive.contains("data/test.INI"));
         assert_eq!(archive.read("DATA\\TEST.ini"), Some(payload.as_slice()));
-        assert_eq!(archive.file_names().collect::<Vec<_>>(), vec!["data/test.ini"]);
+        assert_eq!(
+            archive.file_names().collect::<Vec<_>>(),
+            vec!["data/test.ini"]
+        );
         drop(archive);
         std::fs::remove_file(path).unwrap();
     }
