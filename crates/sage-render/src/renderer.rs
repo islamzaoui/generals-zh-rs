@@ -595,6 +595,24 @@ impl WgpuRenderer {
         pass_kind: RenderPassKind,
         time_seconds: f32,
     ) -> Result<(), RenderError> {
+        self.render_material_batches_in_pass_with_lighting(
+            clear, batches, texture_cache, pass_kind, time_seconds, RenderLighting::default(),
+        )
+    }
+
+    /// Draws a W3D material pass with caller-supplied scene lighting and fog.
+    ///
+    /// # Errors
+    /// Returns an error for invalid lighting, frame time, shader state, or surface failure.
+    pub fn render_material_batches_in_pass_with_lighting(
+        &mut self,
+        clear: [f64; 4],
+        batches: &[GpuMaterialBatch],
+        texture_cache: &HashMap<String, GpuTexture>,
+        pass_kind: RenderPassKind,
+        time_seconds: f32,
+        lighting: RenderLighting,
+    ) -> Result<(), RenderError> {
         let texture_sets: Vec<GpuTextureSet> = batches.iter().map(|batch| {
             let layers: [&GpuTexture; 4] = std::array::from_fn(|stage_index| {
                 batch.texture_stage_names.get(stage_index)
@@ -615,7 +633,7 @@ impl WgpuRenderer {
         let scene = match pass_kind {
             RenderPassKind::Opaque => RenderScene {
                 opaque: &draws, terrain: &empty, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
-                lighting: RenderLighting::default(),
+                lighting,
             },
             RenderPassKind::Terrain => RenderScene {
                 opaque: &empty, terrain: &draws, shadows: &empty, water: &empty, sprites: &empty, time_seconds,

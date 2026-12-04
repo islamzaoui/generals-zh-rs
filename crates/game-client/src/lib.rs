@@ -115,6 +115,31 @@ impl GameClientRenderer {
         )
     }
 
+    /// Renders a prepared W3D mesh with caller-supplied lighting and fog.
+    ///
+    /// # Errors
+    /// Returns an error for invalid scene lighting, shader state, frame time, or surface failure.
+    pub fn render_prepared_mesh_with_lighting(
+        &mut self,
+        clear: [f64; 4],
+        mesh: &PreparedW3dMesh,
+        pass: RenderPassKind,
+        time_seconds: f32,
+        lighting: RenderLighting,
+    ) -> Result<(), RenderError> {
+        self.renderer.render_material_batches_in_pass_with_lighting(
+            clear, &mesh.batches, &mesh.textures, pass, time_seconds, lighting,
+        )
+    }
+
+    /// Updates camera matrices and camera position for environment texture mapping.
+    ///
+    /// # Errors
+    /// Returns an error if the camera position is non-finite.
+    pub fn set_camera(&self, view_projection: glam::Mat4, position: glam::Vec3) -> Result<(), RenderError> {
+        self.renderer.set_camera(view_projection, position)
+    }
+
     /// Uploads every stage of one W3D material pass.
     ///
     /// # Errors
