@@ -2,7 +2,7 @@
 
 use crate::{Vec3, sqrt_f32};
 
-/// Axis-aligned bounding box (AABox).
+/// Axis-aligned bounding box (`AABox`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Aabb {
     /// Inclusive minimum corner.
@@ -43,7 +43,7 @@ impl Aabb {
     }
 }
 
-/// Compatibility spelling used by WWMath.
+/// Compatibility spelling used by `WWMath`.
 pub type AABox = Aabb;
 
 /// A sphere represented by its center and radius.
