@@ -1,0 +1,16 @@
+[package]
+name = "sage-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sage-core.workspace = true
+sage-math.workspace = true
+sage-vfs.workspace = true
+encoding_rs.workspace = true
+thiserror.workspace = true

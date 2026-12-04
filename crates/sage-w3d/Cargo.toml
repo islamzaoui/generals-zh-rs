@@ -1,0 +1,14 @@
+[package]
+name = "sage-w3d"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sage-math.workspace = true
+byteorder.workspace = true
+thiserror.workspace = true

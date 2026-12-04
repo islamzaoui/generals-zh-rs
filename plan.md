@@ -1,0 +1,98 @@
+# Generals: Zero Hour — Rust Porting Plan
+
+**Reference Baseline**: [`TheSuperHackers/GeneralsGameCode`](https://github.com/TheSuperHackers/GeneralsGameCode/tree/weekly-2026-11-27) (`weekly-2026-11-27`, commit `a54a976724b7d794ce348160396f55fc38a861a5`).
+**Architecture & Design Docs**: See [`docs/architecture-overview.md`](docs/architecture-overview.md).
+
+---
+
+## Phase 0: Repository, Submodule & Workspace Setup
+
+- [x] Initialize Rust monorepo workspace with kebab-case crates (`Cargo.toml`, `.gitignore`, CI workflow).
+- [x] Add `AGENTS.md`, `plan.md`, and `/docs` technical specifications.
+- [ ] Clone `TheSuperHackers/GeneralsGameCode` into `external/generals-game-code` pinned to `a54a976724b7d794ce348160396f55fc38a861a5` ([`external/README.md`](external/README.md)).
+- [ ] Verify local Windows 10/11 toolchain (`x86_64-pc-windows-msvc`) and Steamworks SDK redistributable setup ([`docs/steamworks-multiplayer.md`](docs/steamworks-multiplayer.md)).
+
+---
+
+## Phase 1: Core SAGE Engine Foundations (`sage-core`, `sage-math`, `sage-vfs`, `sage-ini`)
+
+Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`docs/determinism-and-sync.md`](docs/determinism-and-sync.md) | [`docs/assets-and-modding.md`](docs/assets-and-modding.md)
+
+- [ ] **1.1 Deterministic Math (`sage-math`)**: Port `WWMath` (`Vector2/3/4`, `Matrix3/3D/4`, `Quaternion`, `Plane`, `AABox`, `OBBox`, `Sphere`) and `GameMath`/`fdlibm` deterministic trig/sqrt/fast-math routines.
+- [ ] **1.2 Core Runtime & Utilities (`sage-core`)**: Port `WWLib` primitives, `AsciiString`/`UnicodeString` adapters, `CRC32`, deterministic RNG (`GameRandom`), `BitFlags`, `NameKeyGenerator`, and subsystem lifecycle traits (`SubsystemInterface`).
+- [ ] **1.3 Virtual File System & `.big` Archives (`sage-vfs`)**:
+  - [ ] Implement `BIGF`/`BIG4` archive parser and memory-mapped reader.
+  - [ ] Implement standalone Windows/Steam/EA-App locator for **Generals** + **Zero Hour** asset directories.
+  - [ ] Implement layered mount order: `./mods/*.big` + `./mods/` loose files -> Zero Hour archives -> Generals base archives.
+- [ ] **1.4 INI Parser & Data Registry (`sage-ini`)**:
+  - [ ] Port `INI` tokenizer, `#include` / `#define` macro expansion, and `FieldParse` descriptor tables.
+  - [ ] Port `GameData.ini`, `Water.ini`, `Weather.ini`, `CommandMap.ini`, and `Rank.ini` schemas.
+
+---
+
+## Phase 2: SAGE Media, Platform & Rendering (`sage-platform`, `sage-w3d`, `sage-render`, `sage-audio`, `sage-video`)
+
+Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`docs/cross-platform-roadmap.md`](docs/cross-platform-roadmap.md)
+
+- [ ] **2.1 Platform & Windowing (`sage-platform`)**: Implement `winit` event loop, high-DPI windowing, raw mouse/keyboard capture, and Win32/POSIX filesystem abstractions.
+- [ ] **2.2 W3D Asset Loader (`sage-w3d`)**: Port W3D binary chunk parser (`MESH`, `HIERARCHY`, `ANIMATION`, `COMPRESSED_ANIMATION`, `HLOD`, `BOX`, `EMITTER`).
+- [ ] **2.3 Renderer (`sage-render`)**:
+  - [ ] Initialize `wgpu` device/swapchain (DX12/Vulkan on Windows 10/11; Metal/Vulkan on macOS/Linux).
+  - [ ] Port `W3D` mesh/skinning pipeline, texture loader (`.tga`, `.dds`), and terrain heightmap/splatting renderer.
+  - [ ] Port water, dynamic shadows, road/bridge buffers, and 2D ortho sprite/quad batching.
+- [ ] **2.4 Audio (`sage-audio`)**: Port `AudioManager` and `OpenAL`/`Miles` semantics onto `kira` (2D/3D spatial SFX, speech, music streaming, `.wav`/`.mp3`).
+- [ ] **2.5 Video (`sage-video`)**: Implement video stream decoder interface (Bink `.bik` replacement/adapter) for intro and campaign briefings.
+
+---
+
+## Phase 3: SAGE UI & Localization (`sage-ui`)
+
+Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md)
+
+- [ ] **3.1 Localization (`generals.csf`)**: Port CSF binary string table parser (UTF-16LE + label lookup) and `GameText` manager.
+- [ ] **3.2 `.wnd` Layout Parser**: Port `WindowLayout` / `GameWindow` `.wnd` script parser and hierarchical layout engine.
+- [ ] **3.3 UI Gadgets & Font Rendering**: Port `PushButton`, `ListBox`, `TextEntry`, `ComboBox`, `Slider`, `CheckBox`, `RadioButton`, `StaticText`, and `MappedImage` atlas rendering.
+- [ ] **3.4 Minimum Viable Boot**: Boot standalone `generals-zh` binary to the Zero Hour Main Menu with background 3D scene, audio, and cursor.
+
+---
+
+## Phase 4: `GeneralsMD` Game Logic (`game-logic`)
+
+Detailed spec: [`docs/game-logic-porting.md`](docs/game-logic-porting.md) | [`docs/determinism-and-sync.md`](docs/determinism-and-sync.md)
+
+- [ ] **4.1 Simulation Loop & World**: Port `GameLogic` fixed 30Hz step, `PartitionManager` spatial grid, `TerrainLogic`, `PolygonTrigger`, and `SidesList`/`Player`/`Team`.
+- [ ] **4.2 Map Loader (`.map`)**: Port `WorldHeightMap` / `DataChunkInput` `.map` parser (heightmap, blend tiles, cliffs, objects, teams, scripts, waypoints).
+- [ ] **4.3 Object & Module System**: Port `ThingTemplate`, `Object`, `ObjectCreationList`, `Weapon`, `Armor`, `Locomotor`, `Upgrade`, `Science`, and `SpecialPower`.
+- [ ] **4.4 Behaviors, Updates & AI**: Port `UpdateModule`s (AIUpdate, ProductionUpdate, PhysicsBehavior,ContainModule, BodyModule, DieModule, DamageModule, CollideModule).
+- [ ] **4.5 Pathfinding & Scripting**: Port `Pathfinder` (A* + flow/grid), `ScriptEngine` (map triggers/actions/conditions), `VictoryConditions`, and `SaveLoad` / `Recorder` (replay compatibility).
+
+---
+
+## Phase 5: `GeneralsMD` Game Client & In-Game UI (`game-client`)
+
+Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md)
+
+- [ ] **5.1 Drawables & Visual FX**: Port `Drawable`, `DrawModule` (`W3DModelDraw`, `W3DTankDraw`, `W3DOverlordTruckDraw`, etc.), `ParticleSystem`, `FXList`, and `Smudge`.
+- [ ] **5.2 Camera & Input Translation**: Port `TacticalView`, `LookAtTranslator`, `CommandXlat`, `SelectionXlat`, `PlaceEventTranslator`, and hotkey/command-bar mapping.
+- [ ] **5.3 Menus & HUD**: Port `ControlBar`, `Radar`, `InGameUI`, `SkirmishGameOptionsMenu`, `ReplayMenu`, `LoadScreen`, and `DiplomaticMenu`.
+
+---
+
+## Phase 6: Steamworks Multiplayer (`game-network`)
+
+Detailed spec: [`docs/steamworks-multiplayer.md`](docs/steamworks-multiplayer.md)
+
+- [ ] **6.1 Menu Rewiring**: Remove `GameSpy` / **Online** screen; route the Main Menu **Multiplayer** button directly to the **Network** screen.
+- [ ] **6.2 Steamworks SDK Integration**: Initialize `steamworks::Client`, handle `AppId`, Steam Overlay callbacks, and friend rich presence.
+- [ ] **6.3 Steam Lobbies & Matchmaking**: Implement lobby creation, public lobby browser (`Matchmaking::request_lobby_list`), Steam friend invites (`Overlay` / `NewUrlLaunchParameters`), lobby chat, map/slot/faction sync via `LobbyDataUpdate`.
+- [ ] **6.4 Lockstep Transport**: Port `Network` / `ConnectionManager` / `FrameDataManager` lockstep command & CRC verification over `steamworks::NetworkingSockets` (with fallback P2P relay).
+
+---
+
+## Phase 7: Integration, Replay Parity & Cross-Platform Hardening
+
+Detailed spec: [`docs/determinism-and-sync.md`](docs/determinism-and-sync.md) | [`docs/cross-platform-roadmap.md`](docs/cross-platform-roadmap.md)
+
+- [ ] **7.1 Replay Desync Testing**: Run retail Zero Hour 1.04 / `TheSuperHackers` test replays headlessly and verify zero CRC mismatch.
+- [ ] **7.2 Mod Compatibility**: Verify popular `.big` and loose-file mods loaded from `./mods/`.
+- [ ] **7.3 Cross-Platform Validation**: Verify Linux/macOS builds and document Android touch/input & GLES/Vulkan surface hooks.
