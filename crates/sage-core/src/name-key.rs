@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// Invalid name key; valid keys begin at one in the retail game.
 pub const NAMEKEY_INVALID: u32 = 0;
 /// Largest ID that safely fits in the retail 24-bit name-key field.
-pub const NAMEKEY_MAX: u32 = (1 << 23) - 1;
+pub const NAMEKEY_MAX: u32 = 1 << 23;
 
 /// Stable 32-bit wrapper for the game's 24-bit name key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
