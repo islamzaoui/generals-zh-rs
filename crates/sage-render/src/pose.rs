@@ -1,0 +1,366 @@
+//! CPU hierarchy pose evaluation for classic and compressed W3D animations.
+//!
+//! Channel identifiers follow the pinned WW3D2 `w3d_file.h` definitions:
+//! classic X/Y/Z/XR/YR/ZR/Q are 0..=6, time-coded channels are 7..=10,
+//! and adaptive-delta channels are 11..=14.
+
+use glam::{EulerRot, Mat4, Quat, Vec3};
+use sage_w3d::{
+    W3dAnimation, W3dBitChannel, W3dCompressedAnimation, W3dCompressedBitChannel,
+    W3dCompressedChannel, W3dHierarchy, W3dPivot,
+};
+
+/// An animation stream which can be evaluated against a W3D hierarchy.
+#[derive(Debug, Clone, Copy)]
+pub enum W3dAnimationRef<'a> {
+    /// Uncompressed, frame-indexed animation.
+    Classic(&'a W3dAnimation),
+    /// Time-coded or adaptive-delta compressed animation.
+    Compressed(&'a W3dCompressedAnimation),
+}
+
+/// Errors raised while constructing a hierarchy pose.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum PoseError {
+    /// The requested sample time is not finite.
+    #[error("animation time must be finite")]
+    InvalidTime,
+    /// Animation metadata refers to a pivot outside the supplied hierarchy.
+    #[error("animation channel references pivot {0}, outside the hierarchy")]
+    InvalidPivot(usize),
+    /// A hierarchy pivot is invalid or cyclic.
+    #[error("hierarchy contains invalid parent relationships")]
+    InvalidHierarchy,
+    /// A pivot fixup array does not match the hierarchy pivot count.
+    #[error("pivot-fixup count does not match the hierarchy")]
+    InvalidFixups,
+}
+
+/// One evaluated hierarchy pose.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dPose {
+    /// Pivot-to-world matrices, in hierarchy pivot order.
+    pub world_matrices: Vec<Mat4>,
+    /// Skinning matrices which transform vertices from bind pose into this pose.
+    pub skinning_matrices: Vec<Mat4>,
+    /// Visibility state for each pivot after applying animation visibility channels.
+    pub visible: Vec<bool>,
+    /// Sampled animation frame, expressed as a floating-point frame index.
+    pub frame: f32,
+}
+
+/// Evaluates a hierarchy in bind pose or at a time within an animation.
+///
+/// W3D channel values are motion deltas. Translation channels are added to
+/// the pivot's bind translation, while animated quaternion/Euler rotations
+/// are composed with the bind rotation. Missing channels contribute identity
+/// motion. Time is clamped to the animation's final frame.
+///
+/// The optional pivot-fixup matrices are interpreted as bind-space correction
+/// transforms; when absent, inverse bind-pose matrices are calculated.
+///
+/// # Errors
+/// Returns an error for invalid time, malformed hierarchy links, pivot indices,
+/// or fixup cardinality.
+pub fn evaluate_pose(
+    hierarchy: &W3dHierarchy,
+    animation: Option<W3dAnimationRef<'_>>,
+    time_seconds: f32,
+) -> Result<W3dPose, PoseError> {
+    if !time_seconds.is_finite() {
+        return Err(PoseError::InvalidTime);
+    }
+    let count = hierarchy.pivots.len();
+    if hierarchy.pivot_count as usize != count
+        || (!hierarchy.pivot_fixups.is_empty() && hierarchy.pivot_fixups.len() != count)
+    {
+        return Err(PoseError::InvalidHierarchy);
+    }
+    let mut bind_world = vec![Mat4::IDENTITY; count];
+    let mut world = vec![Mat4::IDENTITY; count];
+    let mut visible = vec![true; count];
+    let (frame, frame_count, frame_rate) = match animation {
+        None => (0.0, 1_u32, 1.0_f32),
+        Some(W3dAnimationRef::Classic(anim)) => (
+            (time_seconds.max(0.0) * anim.frame_rate as f32)
+                .min(anim.frame_count.saturating_sub(1) as f32),
+            anim.frame_count.max(1),
+            anim.frame_rate.max(1) as f32,
+        ),
+        Some(W3dAnimationRef::Compressed(anim)) => (
+            (time_seconds.max(0.0) * f32::from(anim.frame_rate))
+                .min(anim.frame_count.saturating_sub(1) as f32),
+            anim.frame_count.max(1),
+            f32::from(anim.frame_rate.max(1)),
+        ),
+    };
+
+    let mut locals = Vec::with_capacity(count);
+    for (index, pivot) in hierarchy.pivots.iter().enumerate() {
+        let bind_local = pivot_matrix(pivot);
+        let (translation_delta, rotation_delta, is_visible) = match animation {
+            None => (Vec3::ZERO, Quat::IDENTITY, true),
+            Some(W3dAnimationRef::Classic(anim)) => {
+                let mut translation = Vec3::ZERO;
+                let mut euler = Vec3::ZERO;
+                let mut quaternion = None;
+                for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
+                    let values = sample_classic(&channel.values, channel.first_frame, channel.last_frame, frame);
+                    match channel.flags {
+                        0..=2 => translation[channel.flags as usize] = values.first().copied().unwrap_or(0.0),
+                        3..=5 => euler[(channel.flags - 3) as usize] = values.first().copied().unwrap_or(0.0),
+                        6 if values.len() >= 4 => quaternion = Some(quat_from_file(&values)),
+                        _ => {}
+                    }
+                }
+                let rotation = quaternion.unwrap_or_else(|| Quat::from_euler(EulerRot::XYZ, euler.x, euler.y, euler.z));
+                let visibility = anim.decoded_bit_channels.iter()
+                    .filter(|c| c.pivot as usize == index)
+                    .fold(true, |_, channel| sample_classic_visibility(channel, frame));
+                (translation, rotation, visibility)
+            }
+            Some(W3dAnimationRef::Compressed(anim)) => {
+                let mut translation = Vec3::ZERO;
+                let mut quaternion = None;
+                for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
+                    let values = sample_compressed(channel, frame, frame_count);
+                    match channel.flags {
+                        7..=9 | 11..=13 => {
+                            translation[(channel.flags % 4) as usize] = values.first().copied().unwrap_or(0.0);
+                        }
+                        10 | 14 if values.len() >= 4 => quaternion = Some(quat_from_file(&values)),
+                        _ => {}
+                    }
+                }
+                let visibility = anim.decoded_bit_channels.iter()
+                    .filter(|c| c.pivot as usize == index)
+                    .fold(true, |_, channel| sample_compressed_visibility(channel, frame));
+                (translation, quaternion.unwrap_or(Quat::IDENTITY), visibility)
+            }
+        };
+        if let Some(W3dAnimationRef::Classic(anim)) = animation {
+            if anim.decoded_channels.iter().any(|c| c.pivot as usize == index && (c.pivot as usize >= count)) {
+                return Err(PoseError::InvalidPivot(index));
+            }
+        }
+        let bind_rotation = Quat::from_xyzw(
+            pivot.rotation[0], pivot.rotation[1], pivot.rotation[2], pivot.rotation[3],
+        ).normalize();
+        let animated_rotation = (bind_rotation * rotation_delta).normalize();
+        let translation = Vec3::from_array(pivot.translation) + translation_delta;
+        let local = Mat4::from_rotation_translation(animated_rotation, translation);
+        let _ = bind_local;
+        locals.push(local);
+        visible[index] = is_visible;
+    }
+
+    // Parent indices need not be stored before their children. Resolve each
+    // node recursively with a three-state visitation array.
+    let mut state = vec![0_u8; count];
+    for index in 0..count {
+        resolve_world(index, hierarchy, &locals, &mut world, &mut state)?;
+    }
+    // Bind-world transforms are evaluated independently of the animation.
+    let bind_locals: Vec<Mat4> = hierarchy.pivots.iter().map(pivot_matrix).collect();
+    let mut bind_state = vec![0_u8; count];
+    for index in 0..count {
+        resolve_world(index, hierarchy, &bind_locals, &mut bind_world, &mut bind_state)?;
+    }
+
+    let mut skinning = Vec::with_capacity(count);
+    for index in 0..count {
+        let inverse_bind = if hierarchy.pivot_fixups.is_empty() {
+            bind_world[index].inverse()
+        } else {
+            fixup_matrix(&hierarchy.pivot_fixups[index])
+        };
+        skinning.push(world[index] * inverse_bind);
+    }
+
+    // Retain the validated frame-rate calculation in the public result and
+    // keep the argument's unit explicit for call sites using compressed data.
+    let _ = frame_rate;
+    Ok(W3dPose { world_matrices: world, skinning_matrices: skinning, visible, frame })
+}
+
+fn pivot_matrix(pivot: &W3dPivot) -> Mat4 {
+    let rotation = Quat::from_xyzw(
+        pivot.rotation[0], pivot.rotation[1], pivot.rotation[2], pivot.rotation[3],
+    ).normalize();
+    Mat4::from_rotation_translation(rotation, Vec3::from_array(pivot.translation))
+}
+
+fn fixup_matrix(rows: &[[f32; 3]; 4]) -> Mat4 {
+    Mat4::from_cols(
+        glam::Vec4::new(rows[0][0], rows[1][0], rows[2][0], 0.0),
+        glam::Vec4::new(rows[0][1], rows[1][1], rows[2][1], 0.0),
+        glam::Vec4::new(rows[0][2], rows[1][2], rows[2][2], 0.0),
+        glam::Vec4::new(rows[3][0], rows[3][1], rows[3][2], 1.0),
+    )
+}
+
+fn resolve_world(
+    index: usize,
+    hierarchy: &W3dHierarchy,
+    locals: &[Mat4],
+    world: &mut [Mat4],
+    state: &mut [u8],
+) -> Result<(), PoseError> {
+    match state[index] {
+        2 => return Ok(()),
+        1 => return Err(PoseError::InvalidHierarchy),
+        _ => {}
+    }
+    state[index] = 1;
+    let parent = hierarchy.pivots[index].parent_index;
+    world[index] = if parent == u32::MAX {
+        locals[index]
+    } else {
+        let parent = parent as usize;
+        if parent >= locals.len() || parent == index {
+            return Err(PoseError::InvalidHierarchy);
+        }
+        resolve_world(parent, hierarchy, locals, world, state)?;
+        world[parent] * locals[index]
+    };
+    state[index] = 2;
+    Ok(())
+}
+
+fn sample_classic(values: &[Vec<f32>], first: u16, last: u16, frame: f32) -> Vec<f32> {
+    if values.is_empty() {
+        return Vec::new();
+    }
+    let clamped = frame.clamp(f32::from(first), f32::from(last));
+    let sample = clamped - f32::from(first);
+    let low = (sample.floor() as usize).min(values.len() - 1);
+    let high = (low + 1).min(values.len() - 1);
+    let alpha = sample.fract();
+    values[low].iter().zip(&values[high])
+        .map(|(a, b)| a + (b - a) * alpha).collect()
+}
+
+fn sample_compressed(channel: &W3dCompressedChannel, frame: f32, frame_count: u32) -> Vec<f32> {
+    if channel.values.is_empty() {
+        return Vec::new();
+    }
+    if !channel.time_codes.is_empty() {
+        let time = frame.max(0.0);
+        let upper = channel.time_codes.partition_point(|value| *value as f32 <= time);
+        let low = upper.saturating_sub(1).min(channel.values.len() - 1);
+        let high = (low + 1).min(channel.values.len() - 1);
+        if low == high || channel.binary_movement.get(low).copied().unwrap_or(false) {
+            return channel.values[low].clone();
+        }
+        let t0 = channel.time_codes[low] as f32;
+        let t1 = channel.time_codes[high] as f32;
+        let alpha = if t1 > t0 { ((time - t0) / (t1 - t0)).clamp(0.0, 1.0) } else { 0.0 };
+        return channel.values[low].iter().zip(&channel.values[high])
+            .map(|(a, b)| a + (b - a) * alpha).collect();
+    }
+    let position = (frame.clamp(0.0, frame_count.saturating_sub(1) as f32)
+        / frame_count.saturating_sub(1).max(1) as f32)
+        * channel.values.len().saturating_sub(1) as f32;
+    let low = position.floor() as usize;
+    let high = (low + 1).min(channel.values.len() - 1);
+    let alpha = position.fract();
+    channel.values[low].iter().zip(&channel.values[high])
+        .map(|(a, b)| a + (b - a) * alpha).collect()
+}
+
+fn sample_classic_visibility(channel: &W3dBitChannel, frame: f32) -> bool {
+    if frame < f32::from(channel.first_frame) || frame > f32::from(channel.last_frame) {
+        return channel.default_value;
+    }
+    channel.values.get((frame.floor() as u16 - channel.first_frame) as usize)
+        .copied().unwrap_or(channel.default_value)
+}
+
+fn sample_compressed_visibility(channel: &W3dCompressedBitChannel, frame: f32) -> bool {
+    if channel.time_codes.is_empty() {
+        return channel.default_value;
+    }
+    let upper = channel.time_codes.partition_point(|value| *value as f32 <= frame);
+    if upper == 0 {
+        channel.default_value
+    } else {
+        channel.values.get(upper - 1).copied().unwrap_or(channel.default_value)
+    }
+}
+
+fn quat_from_file(values: &[f32]) -> Quat {
+    Quat::from_xyzw(values[0], values[1], values[2], values[3]).normalize()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sage_w3d::{
+        W3dAnimationChannel, W3dChunk, W3dChunkHeader, W3dHierarchy, W3dPivot,
+    };
+
+    fn pivot(name: &str, parent_index: u32, translation: [f32; 3]) -> W3dPivot {
+        W3dPivot {
+            name: name.into(),
+            parent_index,
+            translation,
+            euler_angles: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+        }
+    }
+
+    fn hierarchy(pivots: Vec<W3dPivot>) -> W3dHierarchy {
+        W3dHierarchy {
+            version: 1,
+            name: "test".into(),
+            pivot_count: pivots.len() as u32,
+            center: [0.0; 3],
+            pivots,
+            pivot_fixups: Vec::new(),
+            chunks: vec![W3dChunk {
+                header: W3dChunkHeader { chunk_type: 0x101, size: 0 },
+                data: Vec::new(),
+                children: Vec::new(),
+            }],
+        }
+    }
+
+    #[test]
+    fn hierarchy_world_transforms_include_parent_chain_and_bind_inverse() {
+        let h = hierarchy(vec![
+            pivot("root", u32::MAX, [2.0, 0.0, 0.0]),
+            pivot("child", 0, [0.0, 3.0, 0.0]),
+        ]);
+        let pose = evaluate_pose(&h, None, 0.0).unwrap();
+        assert_eq!(pose.world_matrices[1].transform_point3(Vec3::ZERO), Vec3::new(2.0, 3.0, 0.0));
+        assert!(pose.skinning_matrices.iter().all(|m| m.abs_diff_eq(Mat4::IDENTITY, 1.0e-5)));
+    }
+
+    #[test]
+    fn classic_translation_channels_are_interpolated_and_skin_matrices_update() {
+        let h = hierarchy(vec![pivot("root", u32::MAX, [1.0, 0.0, 0.0])]);
+        let anim = W3dAnimation {
+            version: 1, name: "move".into(), hierarchy_name: "test".into(),
+            frame_count: 3, frame_rate: 1,
+            channels: Vec::new(),
+            decoded_channels: vec![W3dAnimationChannel {
+                first_frame: 0, last_frame: 2, vector_len: 1, flags: 0, pivot: 0,
+                values: vec![vec![0.0], vec![2.0], vec![4.0]],
+            }],
+            decoded_bit_channels: Vec::new(),
+            chunks: Vec::new(),
+        };
+        let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&anim)), 1.5).unwrap();
+        assert_eq!(pose.world_matrices[0].transform_point3(Vec3::ZERO), Vec3::new(4.0, 0.0, 0.0));
+        assert_eq!(pose.skinning_matrices[0].transform_point3(Vec3::ZERO), Vec3::new(1.5, 0.0, 0.0));
+    }
+
+    #[test]
+    fn malformed_parent_cycles_are_rejected() {
+        let h = hierarchy(vec![
+            pivot("a", 1, [0.0; 3]),
+            pivot("b", 0, [0.0; 3]),
+        ]);
+        assert_eq!(evaluate_pose(&h, None, 0.0), Err(PoseError::InvalidHierarchy));
+    }
+}

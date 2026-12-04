@@ -4,14 +4,14 @@
 
 mod batch;
 mod mesh;
-mod pipeline;
+mod pipeline;\nmod pose;
 mod renderer;
 mod terrain;
 mod texture;
 
 pub use batch::{BridgeMesh, RoadMesh, ShadowMesh, SpriteBatch, SpriteQuad, WaterMesh};
 pub use mesh::{GpuMaterialBatch, GpuMesh, MAX_SKIN_BONES, RenderVertex};
-pub use renderer::{MeshDraw, RendererConfig, WgpuRenderer};
+pub use renderer::{MeshDraw, RendererConfig, WgpuRenderer};\npub use pose::{evaluate_pose, PoseError, W3dAnimationRef, W3dPose};
 pub use terrain::TerrainMesh;
 pub use texture::{GpuTexture, GpuTextureSet, TextureError, TextureFormat, TextureImage, TextureMip, decode_dds, decode_tga};
 
