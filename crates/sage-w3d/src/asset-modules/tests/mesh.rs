@@ -130,10 +130,7 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
     }
     let second_stage = container(
         0x048,
-        vec![
-            leaf(0x04a, stage_uvs),
-            leaf(0x04b, face_uv_ids),
-        ],
+        vec![leaf(0x04a, stage_uvs), leaf(0x04b, face_uv_ids)],
     );
     let pass = container(
         0x038,
@@ -175,7 +172,10 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
     assert_eq!(mesh.material_passes[0].shader_ids, [0]);
     assert_eq!(mesh.material_passes[0].texture_stages[0].texture_ids, [0]);
     assert_eq!(mesh.material_passes[0].texture_stages.len(), 2);
-    assert_eq!(mesh.material_passes[0].texture_stages[1].texcoords[1], [0.5, 0.5]);
+    assert_eq!(
+        mesh.material_passes[0].texture_stages[1].texcoords[1],
+        [0.5, 0.5]
+    );
     assert_eq!(
         mesh.material_passes[0].texture_stages[1].triangle_texcoord_indices,
         [[0, 1, 2]]
