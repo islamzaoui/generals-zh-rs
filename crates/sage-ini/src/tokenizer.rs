@@ -24,8 +24,8 @@ pub enum TokenizeError {
     },
 }
 
-/// Splits INI source into tokens, treating braces, commas and equals as
-/// standalone tokens and preserving quoted strings containing whitespace.
+/// Splits INI source using the original reader's whitespace and equals separators,
+/// preserving commas, braces, and quoted strings containing whitespace.
 ///
 /// # Errors
 ///
@@ -106,7 +106,7 @@ pub fn tokenize(source: &str) -> Result<Vec<IniToken>, TokenizeError> {
             continue;
         }
 
-        if matches!(ch, '{' | '}' | ',' | '=') {
+        if ch == '=' {
             if !current.is_empty() {
                 tokens.push(IniToken {
                     value: std::mem::take(&mut current),
@@ -150,10 +150,10 @@ mod tests {
     }
 
     #[test]
-    fn braces_and_commas_are_separate_tokens() {
+    fn commas_and_braces_are_preserved_inside_tokens() {
         let tokens = tokenize("Object { Values = 1, 2 }").unwrap();
         let values: Vec<_> = tokens.into_iter().map(|token| token.value).collect();
-        assert_eq!(values, ["Object", "{", "Values", "=", "1", ",", "2", "}"]);
+        assert_eq!(values, ["Object", "{", "Values", "=", "1,", "2", "}"]);
     }
 
     #[test]

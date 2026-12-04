@@ -24,9 +24,10 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
   - [x] Implement `BIGF`/`BIG4` archive parser and memory-mapped reader.
   - [x] Implement standalone Windows/Steam/EA-App locator for **Generals** + **Zero Hour** asset directories.
   - [x] Implement layered mount order: `./mods/*.big` + `./mods/` loose files -> user Maps loose files -> Zero Hour archives -> Generals base archives.
-- [ ] **1.4 INI Parser & Data Registry (`sage-ini`)**:
-  - [ ] Port `INI` tokenizer, `#include` / `#define` macro expansion, and `FieldParse` descriptor tables.
-  - [ ] Port `GameData.ini`, `Water.ini`, `Weather.ini`, `CommandMap.ini`, and `Rank.ini` schemas.
+- [x] **1.4 INI Parser & Data Registry (`sage-ini`)**:
+  - [x] Port quoted-token handling, comments, line-aware block parsing, VFS-relative `#include`, object-like `#define` / `#undef`, include-cycle/depth checks, and `#pragma once`.
+  - [x] Port all 61 upstream block type names and safe typed `FieldParse` descriptors, including all 382 `GameData.ini` fields plus `WaterSet`, `WaterTransparency`, and `Rank`.
+  - [x] Register `Weather.ini` and `CommandMap.ini` block schemas with lossless raw-token field retention. Their object-specific typed callbacks and symbolic lookup tables remain a follow-on integration boundary.
 
 ### Phase 1 implementation progress
 
@@ -34,7 +35,8 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 - **Phase 1.2 implementation completed:** `sage-core` now includes incremental IEEE CRC32, explicitly Windows-1252/UTF-16 copy-on-write strings, separate Audio/Client/Logic six-word RNG streams seeded and advanced like the pinned source, snapshot/restore and logic-state CRC, fixed-width flags, exact-case and lowercase name-key allocation starting at ID 1, retail Zero Hour startup key seeding, and ordered subsystem initialization/reset/shutdown with rollback.
 - Added a read-only memory-mapped BIGF/BIG4 reader. BIGF header parsing follows the pinned upstream mixed-endian layout (archive size little-endian; file count, data offset, entry offsets and sizes big-endian). BIG4 uses the documented compatible directory layout; its fixture is synthetic because the pinned Generals/Zero Hour C++ source itself only accepts BIGF.
 - **Phase 1.3 completed:** recursive loose-file and BIG archive indexing/reads; case-insensitive virtual paths; traversal rejection; Windows registry discovery for Generals/Zero Hour and Steam; Steam multi-library discovery via both legacy and current `libraryfolders.vdf` formats; EA App directory scans; CLI and `generals-zh.toml` overrides; mandatory asset-archive validation; Documents user Maps discovery; duplicate `Data/INI/INIZH.big` suppression matching the pinned CRC workaround; and startup integration in `generals-zh`. Mount precedence is mod loose files, reverse-lexically mounted mod archives, user Maps loose files, Zero Hour archives in lexical order (so PatchZH.big precedes TexturesZH.big), then Generals base archives.
-- **Remaining verification caveat:** the Rust math layer uses `libm` software routines and generates fast lookup tables from those functions. It avoids platform `std` transcendental calls, but has not yet been proven bit-identical to the pinned `GameMath` C implementation on MSVC/Windows. Phase 7.1 must compare shared golden vectors, including edge cases and operation ordering, before claiming retail replay parity. Phase 1.4 remains open: INI directive expansion, FieldParse descriptor tables, and INI schema registry are not yet implemented.
+- **Phase 1.4 implementation completed:** `sage-ini` now provides a VFS-backed load pipeline, source-aware tokenizer and block parser, recursive include/macro preprocessing, the pinned 61-token block registry, safe typed field descriptors, the complete 382-entry `GameData` descriptor table, and typed `WaterSet`, `WaterTransparency`, and `Rank` tables. `Weather` and `CommandMap` are recognized and preserved losslessly as raw tokens pending their game-object-specific callback tables and symbolic lookup registries.
+- **Remaining verification caveat:** the Rust math layer uses `libm` software routines and generates fast lookup tables from those functions. It avoids platform `std` transcendental calls, but has not yet been proven bit-identical to the pinned `GameMath` C implementation on MSVC/Windows. Phase 7.1 must compare shared golden vectors, including edge cases and operation ordering, before claiming retail replay parity.
 
 ---
 
