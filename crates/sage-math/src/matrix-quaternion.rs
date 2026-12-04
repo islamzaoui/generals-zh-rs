@@ -133,6 +133,57 @@ impl Matrix3x3 {
     #[must_use]
     pub fn rotation_z(r:f32)->Self { let (s,c)=(sin_f32(r),cos_f32(r)); Self::new(c,-s,0.0,s,c,0.0,0.0,0.0,1.0) }
 
+    /// Returns the X basis row.
+    #[must_use]
+    pub fn get_x_vector(self)->Vec3 { self.row(0).unwrap_or(Vec3::ZERO) }
+
+    /// Returns the Y basis row.
+    #[must_use]
+    pub fn get_y_vector(self)->Vec3 { self.row(1).unwrap_or(Vec3::ZERO) }
+
+    /// Returns the Z basis row.
+    #[must_use]
+    pub fn get_z_vector(self)->Vec3 { self.row(2).unwrap_or(Vec3::ZERO) }
+
+    /// Returns whether all matrix elements are finite.
+    #[must_use]
+    pub fn is_valid(self)->bool { self.rows.iter().flatten().all(|value|value.is_finite()) }
+
+    /// Returns whether rows form an orthonormal basis within the supplied tolerance.
+    #[must_use]
+    pub fn is_orthogonal(self,epsilon:f32)->bool {
+        for i in 0..3 {
+            let Some(row_i)=self.row(i) else { return false; };
+            if (row_i.length_squared()-1.0).abs()>epsilon { return false; }
+            for j in (i+1)..3 {
+                let Some(row_j)=self.row(j) else { return false; };
+                if row_i.dot(row_j).abs()>epsilon { return false; }
+            }
+        }
+        true
+    }
+
+    /// Replaces this matrix with identity.
+    pub fn make_identity(&mut self) { *self=Self::identity(); }
+
+    /// Applies a local X rotation.
+    pub fn rotate_x(&mut self,radians:f32) { *self=*self*Self::rotation_x(radians); }
+
+    /// Applies a local Y rotation.
+    pub fn rotate_y(&mut self,radians:f32) { *self=*self*Self::rotation_y(radians); }
+
+    /// Applies a local Z rotation.
+    pub fn rotate_z(&mut self,radians:f32) { *self=*self*Self::rotation_z(radians); }
+
+    /// Applies a world-space X rotation.
+    pub fn pre_rotate_x(&mut self,radians:f32) { *self=Self::rotation_x(radians)**self; }
+
+    /// Applies a world-space Y rotation.
+    pub fn pre_rotate_y(&mut self,radians:f32) { *self=Self::rotation_y(radians)**self; }
+
+    /// Applies a world-space Z rotation.
+    pub fn pre_rotate_z(&mut self,radians:f32) { *self=Self::rotation_z(radians)**self; }
+
     /// Multiplies two matrices.
     #[must_use]
     pub fn multiply(self, rhs: Self) -> Self { self * rhs }
@@ -192,6 +243,18 @@ impl Matrix3D {
     #[must_use]
     pub fn from_translation(translation:Vec3)->Self { Self::from_rotation_translation(Matrix3x3::identity(),translation) }
 
+    /// Creates a transform from an axis-angle rotation and translation.
+    #[must_use]
+    pub fn from_axis_angle(axis:Vec3,radians:f32,translation:Vec3)->Option<Self> {
+        Some(Self::from_rotation_translation(Matrix3x3::from_axis_angle(axis,radians)?,translation))
+    }
+
+    /// Creates a transform from a quaternion and translation.
+    #[must_use]
+    pub fn from_quaternion(rotation:Quaternion,translation:Vec3)->Self {
+        Self::from_rotation_translation(rotation.to_matrix3(),translation)
+    }
+
     /// Returns an indexed row.
     #[must_use]
     pub fn row(self,index:usize)->Option<[f32;4]> { self.rows.get(index).copied() }
@@ -225,6 +288,61 @@ impl Matrix3D {
 
     /// Appends a world-space translation.
     pub fn translate(&mut self,delta:Vec3) { self.set_translation(self.translation()+delta); }
+
+    /// Replaces this transform with identity.
+    pub fn make_identity(&mut self) { *self=Self::identity(); }
+
+    /// Scales the local X, Y and Z basis columns independently.
+    pub fn scale(&mut self,x:f32,y:f32,z:f32) {
+        for row in 0..3 {
+            self.rows[row][0]*=x;
+            self.rows[row][1]*=y;
+            self.rows[row][2]*=z;
+        }
+    }
+
+    /// Uniformly scales the linear part.
+    pub fn scale_uniform(&mut self,value:f32) { self.scale(value,value,value); }
+
+    /// Applies a local X rotation.
+    pub fn rotate_x(&mut self,radians:f32) {
+        *self=self.multiply(Self::from_rotation_translation(Matrix3x3::rotation_x(radians),Vec3::ZERO));
+    }
+
+    /// Applies a local Y rotation.
+    pub fn rotate_y(&mut self,radians:f32) {
+        *self=self.multiply(Self::from_rotation_translation(Matrix3x3::rotation_y(radians),Vec3::ZERO));
+    }
+
+    /// Applies a local Z rotation.
+    pub fn rotate_z(&mut self,radians:f32) {
+        *self=self.multiply(Self::from_rotation_translation(Matrix3x3::rotation_z(radians),Vec3::ZERO));
+    }
+
+    /// Applies a world-space X rotation.
+    pub fn pre_rotate_x(&mut self,radians:f32) {
+        *self=Self::from_rotation_translation(Matrix3x3::rotation_x(radians),Vec3::ZERO).multiply(*self);
+    }
+
+    /// Applies a world-space Y rotation.
+    pub fn pre_rotate_y(&mut self,radians:f32) {
+        *self=Self::from_rotation_translation(Matrix3x3::rotation_y(radians),Vec3::ZERO).multiply(*self);
+    }
+
+    /// Applies a world-space Z rotation.
+    pub fn pre_rotate_z(&mut self,radians:f32) {
+        *self=Self::from_rotation_translation(Matrix3x3::rotation_z(radians),Vec3::ZERO).multiply(*self);
+    }
+
+    /// Multiplies this transform by another on the left (A * self).
+    pub fn pre_mul(&mut self,left:Self) { *self=left.multiply(*self); }
+
+    /// Multiplies this transform by another on the right (self * B).
+    pub fn post_mul(&mut self,right:Self) { *self=self.multiply(right); }
+
+    /// Returns whether every matrix component is finite.
+    #[must_use]
+    pub fn is_valid(self)->bool { self.rows.iter().flatten().all(|value|value.is_finite()) }
 
     /// Returns the inverse affine transform, or None for a singular linear part.
     #[must_use]
