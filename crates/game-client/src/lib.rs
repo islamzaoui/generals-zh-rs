@@ -93,7 +93,7 @@ impl GameClientRenderer {
                 } else {
                     decode_tga(&bytes)
                 }.map_err(|error| RenderError::Texture(format!("could not decode W3D texture {name}: {error}")))?;
-                textures.insert(name.clone(), self.renderer.upload_texture(&decoded)?);
+                textures.insert(name.to_owned(), self.renderer.upload_texture(&decoded)?);
             }
         }
         Ok(PreparedW3dMesh { batches, textures })

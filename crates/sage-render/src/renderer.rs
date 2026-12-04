@@ -545,6 +545,21 @@ impl WgpuRenderer {
     ///
     /// # Errors
     /// Returns an error if the surface or material shader state cannot be rendered.
+    /// Uploads all W3D geometry and material bindings for the selected pass.
+    ///
+    /// # Errors
+    /// Returns an error when the requested pass is missing or references invalid
+    /// geometry, texture coordinates, shader state, or skinning data.
+    pub fn upload_mesh_material_pass_batches(
+        &self,
+        mesh: &sage_w3d::W3dMesh,
+        pass_index: usize,
+    ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
+        GpuMesh::from_w3d_full_material_pass_batches(
+            &self.device, mesh, pass_index, &self.transform_layout, &self.bone_layout,
+        )
+    }
+
     /// Draws W3D material batches in the opaque world pass.
     ///
     /// # Errors

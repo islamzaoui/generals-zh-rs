@@ -13,6 +13,7 @@ sage-core.workspace = true
 sage-math.workspace = true
 sage-render.workspace = true
 sage-w3d.workspace = true
+glam.workspace = true
 sage-vfs.workspace = true
 winit.workspace = true
 sage-audio.workspace = true
