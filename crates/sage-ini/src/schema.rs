@@ -230,9 +230,14 @@ impl SchemaRegistry {
         })
     }
 }
-
-
-
+macro_rules! fields {
+    ($kind:ident: $($token:literal),* $(,)?) => {
+        $(FieldParse {
+            token: $token,
+            kind: FieldKind::$kind,
+        },)*
+    };
+}
 
 const WATER_SET_FIELDS: &[FieldParse] = &[
     fields!(Text: "SkyTexture", "WaterTexture"),
@@ -395,7 +400,7 @@ mod tests {
     #[test]
     fn water_and_rank_tables_dispatch_typed_values() {
         let document = parse_ini(
-            r#"WaterSet Morning
+            r"WaterSet Morning
 SkyTexture = sky.tga
 WaterRepeatCount = 4
 Vertex00Color = R:1 G:2 B:3 A:255
@@ -406,7 +411,7 @@ SkillPointsNeeded = 100
 SciencesGranted = SCIENCE_A SCIENCE_B
 SciencePurchasePointsGranted = 2
 End
-"#,
+",
             "Water.ini",
         ).unwrap();
         let parsed = SchemaRegistry::default()

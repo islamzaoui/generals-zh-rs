@@ -152,14 +152,14 @@ mod tests {
 
     #[test]
     fn parses_ordered_blocks_and_fields() {
-        let source = r#"GameData
+        let source = r"GameData
   Windowed = Yes
   XResolution = 1920
 End
 Rank 1
   SkillPointsNeeded = 10
 End
-"#;
+";
         let document = parse_ini(source, "GameData.ini").unwrap();
         assert_eq!(document.blocks.len(), 2);
         assert_eq!(document.blocks[0].kind, "GameData");
