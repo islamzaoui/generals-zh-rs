@@ -29,9 +29,9 @@ impl<const N: usize> BitFlags<N> {
 
     /// Creates a set from the low 64 bits of an integer mask.
     #[must_use]
-    pub fn from_mask(mask: u64) -> Self {
+    pub fn from_mask(mask: u32) -> Self {
         let mut value = Self::new();
-        if let Some(first) = value.words.first_mut() { *first = mask; }
+        if let Some(first) = value.words.first_mut() { *first = u64::from(mask); }
         value.clear_unused_bits();
         value
     }
