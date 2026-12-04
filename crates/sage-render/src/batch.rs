@@ -170,15 +170,8 @@ impl WaterMesh {
         {
             return Err(RenderError::InvalidBatch("water grid dimensions and level must be valid".into()));
         }
-        let vertex_count = (columns as usize).checked_mul(rows as usize)
-            .filter(|count| *count <= u32::MAX as usize)
-            .ok_or_else(|| RenderError::InvalidBatch("water grid dimensions overflow index space".into()))?;
-        let index_count = ((columns - 1) as usize).checked_mul((rows - 1) as usize)
-            .and_then(|cells| cells.checked_mul(6))
-            .filter(|count| *count <= u32::MAX as usize)
-            .ok_or_else(|| RenderError::InvalidBatch("water index count overflows".into()))?;
-        let mut vertices = Vec::with_capacity(vertex_count);
-        let mut base_heights = Vec::with_capacity(vertex_count);
+        let mut vertices = Vec::with_capacity((columns * rows) as usize);
+        let mut base_heights = Vec::with_capacity((columns * rows) as usize);
         for z in 0..rows {
             for x in 0..columns {
                 let px = x as f32 / (columns - 1) as f32 * width;
@@ -189,7 +182,7 @@ impl WaterMesh {
                 base_heights.push(level);
             }
         }
-        let mut indices = Vec::with_capacity(index_count);
+        let mut indices = Vec::with_capacity(((columns - 1) * (rows - 1) * 6) as usize);
         for z in 0..rows - 1 {
             for x in 0..columns - 1 {
                 let a = z * columns + x;

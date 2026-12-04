@@ -90,12 +90,7 @@ impl TerrainMesh {
                 });
             }
         }
-        let index_count = (w - 1).checked_mul(d - 1).and_then(|cells| cells.checked_mul(6))
-            .ok_or_else(|| RenderError::InvalidTerrain("terrain index count overflows".into()))?;
-        if index_count > u32::MAX as usize {
-            return Err(RenderError::InvalidTerrain("terrain exceeds 32-bit index space".into()));
-        }
-        let mut indices = Vec::with_capacity(index_count);
+        let mut indices = Vec::with_capacity((w - 1) * (d - 1) * 6);
         for z in 0..(d - 1) {
             for x in 0..(w - 1) {
                 let a = (z * w + x) as u32;

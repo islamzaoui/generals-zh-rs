@@ -154,9 +154,6 @@ pub enum W3dError {
     /// A hierarchy pivot array disagrees with the declared pivot count.
     #[error("W3D hierarchy pivot array does not match its declared count")]
     InvalidPivotData,
-    /// A model array disagrees with the count in its HLOD array header.
-    #[error("W3D HLOD sub-object array does not match its declared count")]
-    InvalidHlodArray,
     /// A fixed-record W3D array has an invalid byte length.
     #[error("W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes")]
     InvalidArraySize {
