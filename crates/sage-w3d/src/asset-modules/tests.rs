@@ -113,6 +113,78 @@ fn mesh_header_decodes_inventory_and_bounds() {
 }
 
 #[test]
+fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
+    let mut header = vec![0; 116];
+    header[40..44].copy_from_slice(&1_u32.to_le_bytes());
+    header[44..48].copy_from_slice(&3_u32.to_le_bytes());
+
+    let mut material_info = Vec::new();
+    for count in [1_u32, 1, 1, 1] {
+        material_info.extend_from_slice(&count.to_le_bytes());
+    }
+    let shader = vec![3, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0];
+
+    let mut material_values = vec![0; 32];
+    material_values[4..7].copy_from_slice(&[10, 20, 30]);
+    material_values[8..11].copy_from_slice(&[40, 50, 60]);
+    material_values[12..15].copy_from_slice(&[70, 80, 90]);
+    material_values[16..19].copy_from_slice(&[1, 2, 3]);
+    material_values[20..24].copy_from_slice(&2.0_f32.to_le_bytes());
+    material_values[24..28].copy_from_slice(&0.75_f32.to_le_bytes());
+    material_values[28..32].copy_from_slice(&0.25_f32.to_le_bytes());
+
+    let vertex_material = container(0x02b, vec![
+        leaf(0x02c, b"Paint".to_vec()),
+        leaf(0x02d, material_values),
+        leaf(0x02e, b"UV".to_vec()),
+    ]);
+    let vertex_materials = container(0x02a, vec![vertex_material]);
+    let textures = container(0x030, vec![
+        container(0x031, vec![leaf(0x032, b"base.tga".to_vec())]),
+    ]);
+
+    let mut vertex_ids = Vec::new();
+    for id in [0_u32, 0, 0] {
+        vertex_ids.extend_from_slice(&id.to_le_bytes());
+    }
+    let stage = container(0x048, vec![
+        leaf(0x049, 0_u32.to_le_bytes().to_vec()),
+    ]);
+    let pass = container(0x038, vec![
+        leaf(0x039, vertex_ids),
+        leaf(0x03a, 0_u32.to_le_bytes().to_vec()),
+        stage,
+    ]);
+
+    let mut triangle = vec![0; 32];
+    triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
+    triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
+    let root = container(0, vec![
+        leaf(0x1f, header),
+        leaf(0x002, vec![0; 36]),
+        leaf(0x020, triangle),
+        leaf(0x028, material_info),
+        leaf(0x029, shader),
+        vertex_materials,
+        textures,
+        pass,
+    ]);
+
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected");
+    };
+    assert_eq!(mesh.material_info.unwrap().pass_count, 1);
+    assert_eq!(mesh.shaders[0].primary_gradient, 1);
+    assert_eq!(mesh.vertex_materials[0].name, "Paint");
+    let material = mesh.vertex_materials[0].info.unwrap();
+    assert_eq!(material.diffuse, [40, 50, 60]);
+    assert_eq!(material.opacity, 0.75);
+    assert_eq!(mesh.material_passes[0].vertex_material_ids, [0, 0, 0]);
+    assert_eq!(mesh.material_passes[0].shader_ids, [0]);
+    assert_eq!(mesh.material_passes[0].texture_stages[0].texture_ids, [0]);
+}
+
+#[test]
 fn mesh_decodes_first_pass_uvs_and_diffuse_vertex_colors() {
     let mut header = vec![0; 116];
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());
