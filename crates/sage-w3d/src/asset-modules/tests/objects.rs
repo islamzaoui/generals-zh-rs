@@ -17,7 +17,10 @@ fn hlod_decodes_lod_thresholds_bone_links_and_proxy_names() {
     subobject[4..8].copy_from_slice(b"Body");
     let lod = container(
         0x702,
-        vec![leaf(0x703, lod_header.clone()), leaf(0x704, subobject.clone())],
+        vec![
+            leaf(0x703, lod_header.clone()),
+            leaf(0x704, subobject.clone()),
+        ],
     );
     let aggregate_header = leaf(0x703, lod_header.clone());
     let aggregate = container(
