@@ -121,6 +121,8 @@ pub enum W3dChunkType {
     HierarchyHeader = 0x101,
     /// Hierarchy pivots.
     Pivots = 0x102,
+    /// Optional per-pivot exporter fixup matrices.
+    PivotFixups = 0x103,
     /// Animation root chunk.
     Animation = 0x200,
     /// Animation header.
@@ -231,6 +233,9 @@ pub enum W3dError {
     /// An HLOD array disagrees with its declared sub-object count.
     #[error("W3D HLOD array disagrees with its declared count")]
     InvalidHlodArray,
+    /// Animation samples contain invalid channel dimensions or frame references.
+    #[error("W3D animation channel dimensions or frame references are invalid")]
+    InvalidAnimationChannel,
     /// A mesh collision tree contains inconsistent polygon or node references.
     #[error("W3D mesh AAB tree data is inconsistent")]
     InvalidAabTree,
@@ -326,6 +331,17 @@ pub struct W3dChunk {
     pub children: Vec<Self>,
     /// Raw payload bytes, empty for container chunks.
     pub data: Vec<u8>,
+}
+
+/// Parses a W3D file and decodes each top-level render asset.
+///
+/// # Errors
+///
+/// Returns a parsing error for malformed chunks or a typed-decoding error
+/// when a recognized render-object chunk is structurally invalid.
+pub fn parse_assets(bytes: &[u8]) -> Result<Vec<W3dAsset>, W3dError> {
+    let chunks = parse_chunks(bytes)?;
+    decode_assets(&chunks)
 }
 
 /// Parses all chunks in a W3D file or nested chunk payload.

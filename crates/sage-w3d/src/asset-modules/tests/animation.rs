@@ -31,6 +31,21 @@ fn compressed_bit_channel_extracts_time_code_state_bit() {
 }
 
 #[test]
+fn time_coded_vector_channel_separates_binary_motion_flag_from_frame_time() {
+    let mut channel = vec![0; 16];
+    channel[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    channel[4..6].copy_from_slice(&2_u16.to_le_bytes());
+    channel[6] = 1;
+    channel[7] = 3;
+    channel[8..12].copy_from_slice(&(0x8000_0000_u32 | 7).to_le_bytes());
+    channel[12..16].copy_from_slice(&2.5_f32.to_le_bytes());
+    let decoded = super::super::animation::decode_time_coded_channel(&channel, 0x280).unwrap();
+    assert_eq!(decoded.time_codes, [7]);
+    assert_eq!(decoded.binary_movement, [true]);
+    assert_eq!(decoded.values, [vec![2.5]]);
+}
+
+#[test]
 fn adaptive_delta_channel_decodes_signed_nibbles() {
     let mut channel = vec![0; 12 + 4 + 9];
     channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
@@ -61,6 +76,41 @@ fn hierarchy_decodes_pivots_and_root_marker() {
     };
     assert_eq!(rig.pivots[0].name, "Root");
     assert_eq!(rig.pivots[0].parent_index, u32::MAX);
+}
+
+#[test]
+fn hierarchy_decodes_pivot_fixup_matrices_and_retains_unknown_chunks() {
+    let mut h = vec![0; 36];
+    h[20..24].copy_from_slice(&1_u32.to_le_bytes());
+    let mut pivot = vec![0; 60];
+    pivot[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
+    let mut fixup = vec![0; 48];
+    fixup[0..4].copy_from_slice(&1.0_f32.to_le_bytes());
+    fixup[16..20].copy_from_slice(&2.0_f32.to_le_bytes());
+    let root = container(0x100, vec![
+        leaf(0x101, h),
+        leaf(0x102, pivot),
+        leaf(0x103, fixup),
+        leaf(0xdead, vec![1, 2, 3]),
+    ]);
+    let W3dAsset::Hierarchy(rig) = decode_asset(&root).unwrap() else {
+        panic!("hierarchy expected")
+    };
+    assert_eq!(rig.pivot_fixups.len(), 1);
+    assert_eq!(rig.pivot_fixups[0][0][0], 1.0);
+    assert_eq!(rig.pivot_fixups[0][1][1], 2.0);
+    assert_eq!(rig.chunks.len(), 4);
+}
+
+#[test]
+fn rejects_hierarchy_parent_cycles() {
+    let mut h = vec![0; 36];
+    h[20..24].copy_from_slice(&2_u32.to_le_bytes());
+    let mut pivots = vec![0; 120];
+    pivots[16..20].copy_from_slice(&1_u32.to_le_bytes());
+    pivots[60 + 16..60 + 20].copy_from_slice(&0_u32.to_le_bytes());
+    let root = container(0x100, vec![leaf(0x101, h), leaf(0x102, pivots)]);
+    assert_eq!(decode_asset(&root), Err(W3dError::InvalidPivotData));
 }
 
 #[test]

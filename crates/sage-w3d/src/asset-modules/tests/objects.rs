@@ -88,6 +88,8 @@ fn emitter_decodes_v2_properties_user_data_and_extra_info() {
     assert_eq!(props.size_keys[0].value, 0.8);
     assert_eq!(emitter.extra_info.unwrap().future_start_time, 1.25);
     assert_eq!(emitter.user_data[0].string_parameter, "test");
+    assert_eq!(emitter.user_data[0].string_parameter_bytes, b"test");
+    assert_eq!(props.reserved, [0; 4]);
 }
 
 #[test]
@@ -103,6 +105,7 @@ fn emitter_decodes_line_rotation_frame_and_blur_channels() {
     rotation[0..4].copy_from_slice(&1_u32.to_le_bytes());
     rotation[4..8].copy_from_slice(&0.25_f32.to_le_bytes());
     rotation[8..12].copy_from_slice(&0.75_f32.to_le_bytes());
+    rotation[12..16].copy_from_slice(&0x1234_u32.to_le_bytes());
     rotation[16..20].copy_from_slice(&0.5_f32.to_le_bytes());
     rotation[20..24].copy_from_slice(&1.25_f32.to_le_bytes());
 
@@ -127,7 +130,9 @@ fn emitter_decodes_line_rotation_frame_and_blur_channels() {
     ]);
     let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
     assert_eq!(emitter.line_properties.unwrap().subdivision_level, 2);
-    assert_eq!(emitter.rotation.unwrap().keys[0].value, 1.25);
+    let rotation = emitter.rotation.unwrap();
+    assert_eq!(rotation.keys[0].value, 1.25);
+    assert_eq!(rotation.reserved, 0x1234);
     assert_eq!(emitter.frame_animation.unwrap().keys[0].value, 3.0);
     assert_eq!(emitter.blur_animation.unwrap().keys[0].value, 0.8);
 }

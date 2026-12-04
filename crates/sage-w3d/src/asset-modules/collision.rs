@@ -44,16 +44,80 @@ pub(super) fn decode_aab_tree(root: &W3dChunk, triangle_count: usize)
         back_or_poly_count: u32_at(entry, 28),
     }).collect();
 
+    if polygon_count != 0 && nodes.is_empty() {
+        return Err(W3dError::InvalidAabTree);
+    }
+    let mut seen_polygons = vec![false; triangle_count];
+    for index in &polygon_indices {
+        let slot = &mut seen_polygons[*index as usize];
+        if *slot {
+            return Err(W3dError::InvalidAabTree);
+        }
+        *slot = true;
+    }
+    if seen_polygons.iter().any(|seen| !seen) {
+        return Err(W3dError::InvalidAabTree);
+    }
+
+    let mut leaf_coverage = vec![false; polygon_indices.len()];
+    let mut parent_counts = vec![0_u8; nodes.len()];
     for node in &nodes {
+        if node.min.iter().zip(node.max).any(|(min, max)| {
+            !min.is_finite() || !max.is_finite() || *min > max
+        }) {
+            return Err(W3dError::InvalidAabTree);
+        }
         if node.is_leaf() {
             let first = (node.front_or_poly0 & 0x7fff_ffff) as usize;
             let count = node.back_or_poly_count as usize;
-            if first.checked_add(count).is_none_or(|end| end > polygon_indices.len()) {
+            let end = first.checked_add(count).filter(|end| *end <= polygon_indices.len())
+                .ok_or(W3dError::InvalidAabTree)?;
+            for covered in &mut leaf_coverage[first..end] {
+                if *covered {
+                    return Err(W3dError::InvalidAabTree);
+                }
+                *covered = true;
+            }
+        } else {
+            let front = node.front_or_poly0 as usize;
+            let back = node.back_or_poly_count as usize;
+            if front >= nodes.len() || back >= nodes.len() || front == back {
                 return Err(W3dError::InvalidAabTree);
             }
-        } else if node.front_or_poly0 as usize >= nodes.len()
-            || node.back_or_poly_count as usize >= nodes.len()
-        {
+            parent_counts[front] = parent_counts[front].saturating_add(1);
+            parent_counts[back] = parent_counts[back].saturating_add(1);
+        }
+    }
+    if leaf_coverage.iter().any(|covered| !covered)
+        || (!nodes.is_empty() && parent_counts[0] != 0)
+        || parent_counts.iter().skip(1).any(|count| *count != 1)
+    {
+        return Err(W3dError::InvalidAabTree);
+    }
+
+    if !nodes.is_empty() {
+        let mut state = vec![0_u8; nodes.len()];
+        let mut stack = vec![(0_usize, false)];
+        while let Some((index, leaving)) = stack.pop() {
+            if leaving {
+                state[index] = 2;
+                continue;
+            }
+            if state[index] == 1 {
+                return Err(W3dError::InvalidAabTree);
+            }
+            if state[index] == 2 {
+                continue;
+            }
+            state[index] = 1;
+            stack.push((index, true));
+            let node = nodes[index];
+            if !node.is_leaf() {
+                stack.push((node.back_or_poly_count as usize, false));
+                stack.push((node.front_or_poly0 as usize, false));
+            }
+        }
+        if state.iter().any(|value| *value != 2) {
             return Err(W3dError::InvalidAabTree);
         }
     }

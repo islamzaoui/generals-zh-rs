@@ -49,9 +49,9 @@ fn mesh_header_decodes_inventory_and_bounds() {
 #[test]
 fn mesh_decodes_fx_shader_technique_and_retains_constant_bytes() {
     let mut header = vec![0; 116];
-    let mut info = vec![0; 68];
+    let mut info = vec![0; 36];
     info[..8].copy_from_slice(b"Lighting");
-    info[64] = 2;
+    info[32] = 2;
     let fx_shader = container(0x051, vec![
         leaf(0x052, info),
         leaf(0x053, vec![1, 2, 3, 4, 5]),
@@ -195,6 +195,20 @@ fn mesh_decodes_aab_tree_leaf_polygon_ranges() {
     assert_eq!(tree.node_count, 1);
     assert!(tree.nodes[0].is_leaf());
     assert_eq!(tree.polygon_indices, [0]);
+}
+
+#[test]
+fn rejects_material_ids_when_the_referenced_table_is_missing() {
+    let mut header = vec![0; 116];
+    header[44..48].copy_from_slice(&1_u32.to_le_bytes());
+    let pass = container(0x038, vec![
+        leaf(0x039, 0_u32.to_le_bytes().to_vec()),
+    ]);
+    let root = container(0, vec![leaf(0x01f, header), pass]);
+    assert!(matches!(
+        decode_asset(&root),
+        Err(W3dError::InvalidMaterialReference { count: 0, .. })
+    ));
 }
 
 #[test]
