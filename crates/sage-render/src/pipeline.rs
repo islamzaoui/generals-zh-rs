@@ -16,6 +16,7 @@ pub(crate) const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 12] = wgpu::vertex_a
 ];
 
 /// Specialized GPU pass types used by the scene submission path.
+#[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RenderPassKind {
     /// Depth-writing world geometry.
@@ -43,7 +44,7 @@ pub(crate) struct MaterialUniform {
 }
 
 impl MaterialUniform {
-    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32) -> Self {
+    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32, pass_kind: RenderPassKind) -> Self {
         Self {
             flags0: [
                 u32::from(shader.primary_gradient),
@@ -57,7 +58,7 @@ impl MaterialUniform {
                 u32::from(shader.detail_alpha_function),
                 u32::from(shader.post_detail_color_function),
             ],
-            flags2: [u32::from(shader.post_detail_alpha_function), 0, 0, 0],
+            flags2: [u32::from(shader.post_detail_alpha_function), pass_kind as u32, 0, 0],
         }
     }
 }

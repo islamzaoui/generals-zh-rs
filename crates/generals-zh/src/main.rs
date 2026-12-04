@@ -51,13 +51,10 @@ impl PlatformEventHandler for ClientApplication {
             water: &empty,
             sprites: &empty,
         };
-        if let Err(failure) = renderer.render([0.025, 0.035, 0.055, 1.0], &empty) {
+        if let Err(failure) = renderer.render([0.025, 0.035, 0.055, 1.0], &scene) {
             error!(%failure, "Game-client frame submission failed");
             self.failed.store(true, Ordering::Release);
         }
-        // The scene queue is ready for the drawable and UI submissions added
-        // by the subsequent game-client phases.
-        let _ = scene;
     }
 
     fn suspended(&mut self) {

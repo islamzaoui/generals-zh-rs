@@ -77,7 +77,7 @@ pub struct WgpuRenderer {
     config: wgpu::SurfaceConfiguration,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
-    sprite_camera_buffer: wgpu::Buffer,
+    _sprite_camera_buffer: wgpu::Buffer,
     sprite_camera_bind_group: wgpu::BindGroup,
     _depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
@@ -310,6 +310,7 @@ impl WgpuRenderer {
 
         Ok(Self {
             window, surface, adapter, device, queue, config, camera_buffer, camera_bind_group,
+            _sprite_camera_buffer: sprite_camera_buffer, sprite_camera_bind_group,
             _depth_texture: depth_texture, depth_view, transform_layout, bone_layout,
             texture_layout, material_layout, pipeline_layout, shader_module: shader,
             mesh_pipeline, material_pipelines: HashMap::new(), white_texture,
@@ -391,12 +392,12 @@ impl WgpuRenderer {
             }
         }
 
-        let material_bindings: Vec<MaterialBinding> = ordered_draws.iter().map(|(_, draw)| {
+        let material_bindings: Vec<MaterialBinding> = ordered_draws.iter().map(|(kind, draw)| {
             let shader = draw.shader.unwrap_or_else(default_w3d_shader);
             let stage_count = if draw.stage_count == 0 && draw.texture.is_some() {
                 1
             } else { draw.stage_count };
-            let uniform = MaterialUniform::from_shader(shader, stage_count);
+            let uniform = MaterialUniform::from_shader(shader, stage_count, *kind);
             let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("sage-render-material-uniform"),
                 contents: bytemuck::bytes_of(&uniform),

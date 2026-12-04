@@ -169,6 +169,14 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         color = albedo;
     }
 
+    // UI sprites and projected shadows retain their authored flat color;
+    // they are not world-lit surfaces.
+    if material.flags2.y == 3u || material.flags2.y == 4u {
+        if material.flags0.z != 0u && color.a < 0.5 {
+            discard;
+        }
+        return color;
+    }
     let light_direction = normalize(vec3<f32>(0.35, 0.8, 0.45));
     let diffuse = max(dot(normalize(input.normal), light_direction), 0.18);
     var lit = color.rgb * diffuse + input.ambient * 0.18 + input.emissive;

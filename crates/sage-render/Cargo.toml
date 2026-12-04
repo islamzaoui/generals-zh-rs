@@ -17,3 +17,6 @@ wgpu.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+naga.workspace = true
