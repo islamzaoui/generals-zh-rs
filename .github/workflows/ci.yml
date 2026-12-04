@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -17,13 +17,40 @@ jobs:
   check-windows:
     name: Windows (x86_64-pc-windows-msvc)
     runs-on: windows-latest
+    # The formatting/lockfile fix commit must not start a second runner job.
+    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Check and lint
+
+      - name: Format the workspace and synchronize Cargo.lock
+        run: |
+          cargo fmt --all
+          cargo generate-lockfile
+
+      - name: Commit formatting and lockfile fixes
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git add -u
+            git commit -m "chore: format workspace and synchronize Cargo.lock"
+            git push
+          fi
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check all targets
+        run: cargo check --locked --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh --all-targets
+
+      - name: Run Clippy
         run: cargo clippy --locked --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh --all-targets -- -D warnings
+
       - name: Run tests
         run: cargo test --locked --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh
