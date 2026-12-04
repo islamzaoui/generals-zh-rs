@@ -481,9 +481,10 @@ mod tests {
         for name in ["Textures.big", "Terrain.big", "W3D.big", "Audio.big"] {
             fs::write(generals.join(name), b"").unwrap();
         }
-        for name in ["TexturesZH.big", "W3DZH.big"] {
+        for name in ["TexturesZH.big", "W3DZH.big", "INIZH.big"] {
             fs::write(zero_hour.join(name), b"").unwrap();
         }
+        // Retail installs may also contain this duplicate; upstream deliberately skips it.
         fs::write(zero_hour.join("Data/INI/INIZH.big"), b"").unwrap();
 
         let locations = AssetLocations {
