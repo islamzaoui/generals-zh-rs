@@ -34,7 +34,7 @@ Before returning an AssetLocations, discovery verifies that both game directorie
 - Generals: Textures.big, Terrain.big, W3D.big, Audio.big.
 - Zero Hour: TexturesZH.big, W3DZH.big, INIZH.big.
 
-PatchZH.big is optional because clean and patched distributions differ. Other archives are mounted automatically when found. Missing core archives return a descriptive VfsError; there are no game-asset fallbacks bundled in the executable.
+PatchZH.big is optional because clean and patched distributions differ. Other archives are mounted automatically when found. The duplicate Zero Hour archive at Data/INI/INIZH.big is deliberately skipped, matching the pinned BIGFileSystem.cpp CRC workaround; the root INIZH.big remains the required archive. Missing core archives return a descriptive VfsError; there are no game-asset fallbacks bundled in the executable.
 
 The default user-map override directory is Documents/Command and Conquer Generals Zero Hour Data/Maps. It is mounted only when it exists. --user-maps-dir and paths.user_maps_dir can override it.
 
