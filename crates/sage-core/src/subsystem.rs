@@ -35,7 +35,6 @@ enum ManagerState {
     Stopped,
 }
 
-
 /// Owns subsystems and enforces deterministic initialization/update/shutdown order.
 ///
 /// Initialization, post-processing, update, and draw run in registration order.

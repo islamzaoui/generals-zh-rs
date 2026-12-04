@@ -227,7 +227,8 @@ impl GameRandom {
         if delta <= 0.0 {
             return high;
         }
-        ((random_value_as_f32(self.next_u32(RandomStream::Logic)) * RANDOM_REAL_SCALE) * delta) + low
+        ((random_value_as_f32(self.next_u32(RandomStream::Logic)) * RANDOM_REAL_SCALE) * delta)
+            + low
     }
 
     /// Returns a client float; no RNG state is consumed when low >= high.
@@ -235,7 +236,9 @@ impl GameRandom {
         if low >= high {
             return high;
         }
-        ((random_value_as_f32(self.next_u32(RandomStream::Client)) * RANDOM_REAL_SCALE) * (high - low)) + low
+        ((random_value_as_f32(self.next_u32(RandomStream::Client)) * RANDOM_REAL_SCALE)
+            * (high - low))
+            + low
     }
 
     /// Returns an audio float; no RNG state is consumed when low >= high.
@@ -243,7 +246,9 @@ impl GameRandom {
         if low >= high {
             return high;
         }
-        ((random_value_as_f32(self.next_u32(RandomStream::Audio)) * RANDOM_REAL_SCALE) * (high - low)) + low
+        ((random_value_as_f32(self.next_u32(RandomStream::Audio)) * RANDOM_REAL_SCALE)
+            * (high - low))
+            + low
     }
 
     /// Peeks at the next logic integer without advancing the live logic stream.
