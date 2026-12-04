@@ -17,6 +17,9 @@ pub enum PlatformError {
     /// A zero-duration frame interval is not valid for event-loop pacing.
     #[error("window frame interval must be greater than zero")]
     InvalidFrameInterval,
+    /// Initial logical dimensions must be finite and greater than zero.
+    #[error("window width and height must be finite positive values")]
+    InvalidWindowSize,
     /// Event-loop initialization or execution failed.
     #[error("window event loop failed: {0}")]
     EventLoop(#[from] winit::error::EventLoopError),

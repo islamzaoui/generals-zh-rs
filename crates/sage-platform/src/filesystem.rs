@@ -106,6 +106,8 @@ impl PlatformFileSystem {
     /// Returns the entries immediately inside a directory.
     ///
     /// Entries are returned as native paths and are not recursively traversed.
+    /// The platform's native enumeration order is preserved; callers that need
+    /// deterministic virtual-path order should sort after normalization.
     ///
     /// # Errors
     /// Returns an error if the directory cannot be read or an entry cannot be inspected.
@@ -113,6 +115,27 @@ impl PlatformFileSystem {
         std::fs::read_dir(path)?
             .map(|entry| entry.map(|item| item.path()).map_err(PlatformError::from))
             .collect()
+    }
+
+    /// Opens a file for streaming reads.
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be opened.
+    pub fn open_read(path: impl AsRef<Path>) -> Result<std::fs::File, PlatformError> {
+        Ok(OpenOptions::new().read(true).open(path)?)
+    }
+
+    /// Opens a file for streaming writes, optionally truncating existing contents.
+    ///
+    /// The file is created when it does not already exist.
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be created or opened.
+    pub fn open_write(
+        path: impl AsRef<Path>,
+        truncate: bool,
+    ) -> Result<std::fs::File, PlatformError> {
+        Ok(OpenOptions::new().write(true).create(true).truncate(truncate).open(path)?)
     }
 
     /// Removes a file.
@@ -188,6 +211,14 @@ impl PlatformFileSystem {
     pub fn metadata(path: impl AsRef<Path>) -> Result<std::fs::Metadata, PlatformError> {
         Ok(std::fs::metadata(path)?)
     }
+
+    /// Returns whether the path itself is a symbolic link.
+    ///
+    /// # Errors
+    /// Returns an error if the path cannot be inspected.
+    pub fn is_symlink(path: impl AsRef<Path>) -> Result<bool, PlatformError> {
+        Ok(std::fs::symlink_metadata(path)?.file_type().is_symlink())
+    }
 }
 
 #[cfg(test)]
@@ -220,8 +251,18 @@ mod tests {
             b"portable filesystem"
         );
         let atomic = nested.join("atomic.txt");
+        PlatformFileSystem::write_atomic(&atomic, b"initial contents").unwrap();
         PlatformFileSystem::write_atomic(&atomic, b"complete replacement").unwrap();
         assert_eq!(PlatformFileSystem::read_to_string(&atomic).unwrap(), "complete replacement");
+        let mut streamed = PlatformFileSystem::open_write(&atomic, true).unwrap();
+        use std::io::Write as _;
+        streamed.write_all(b"streamed").unwrap();
+        drop(streamed);
+        let mut streamed = PlatformFileSystem::open_read(&atomic).unwrap();
+        use std::io::Read as _;
+        let mut read_back = Vec::new();
+        streamed.read_to_end(&mut read_back).unwrap();
+        assert_eq!(read_back, b"streamed");
         assert!(PlatformFileSystem::is_file(&source));
         assert_eq!(PlatformFileSystem::copy(&source, &copy).unwrap(), 19);
         assert_eq!(PlatformFileSystem::read_dir(&nested).unwrap().len(), 2);

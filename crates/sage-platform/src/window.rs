@@ -45,6 +45,20 @@ impl Default for WindowConfig {
     }
 }
 
+impl WindowConfig {
+    fn validate(&self) -> Result<(), PlatformError> {
+        if !self.width.is_finite() || !self.height.is_finite()
+            || self.width <= 0.0 || self.height <= 0.0
+        {
+            return Err(PlatformError::InvalidWindowSize);
+        }
+        if self.frame_interval.is_some_and(|interval| interval.is_zero()) {
+            return Err(PlatformError::InvalidFrameInterval);
+        }
+        Ok(())
+    }
+}
+
 /// Receives window and raw device events from the platform event loop.
 ///
 /// Implementations should enqueue input for the game client; they should not
@@ -101,9 +115,7 @@ impl WindowRuntime {
         config: WindowConfig,
         handler: H,
     ) -> Result<(), PlatformError> {
-        if config.frame_interval.map_or(false, |interval| interval.is_zero()) {
-            return Err(PlatformError::InvalidFrameInterval);
-        }
+        config.validate()?;
         let event_loop = EventLoop::new()?;
         let initial_control_flow = match config.frame_interval {
             Some(interval) => ControlFlow::WaitUntil(Instant::now() + interval),
@@ -203,7 +215,23 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.handler.scale_factor_changed(window, *scale_factor);
             }
-            WindowEvent::Focused(focused) => self.handler.focused(*focused),
+            WindowEvent::Focused(focused) => {
+                self.handler.focused(*focused);
+                if *focused {
+                    window.set_cursor_visible(self.config.cursor_visible);
+                    if let Some(mode) = self.config.cursor_grab {
+                        if let Err(error) = window.set_cursor_grab(mode) {
+                            self.failure = Some(PlatformError::CursorCapture(error.to_string()));
+                            event_loop.exit();
+                        }
+                    }
+                } else {
+                    // Never leave a hidden or captured cursor active while the
+                    // game is not the foreground application.
+                    let _ = window.set_cursor_grab(CursorGrabMode::None);
+                    window.set_cursor_visible(true);
+                }
+            }
             WindowEvent::RedrawRequested => self.handler.redraw_requested(window),
             _ => {}
         }
@@ -253,5 +281,27 @@ mod tests {
         assert!(config.cursor_visible);
         assert!(config.cursor_grab.is_none());
         assert_eq!(config.frame_interval, Some(Duration::from_millis(16)));
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn rejects_non_finite_or_non_positive_window_dimensions() {
+        let mut config = WindowConfig::default();
+        config.width = 0.0;
+        assert!(matches!(config.validate(), Err(PlatformError::InvalidWindowSize)));
+        config.width = f64::NAN;
+        assert!(matches!(config.validate(), Err(PlatformError::InvalidWindowSize)));
+        config.width = 800.0;
+        config.height = f64::INFINITY;
+        assert!(matches!(config.validate(), Err(PlatformError::InvalidWindowSize)));
+    }
+
+    #[test]
+    fn rejects_zero_frame_interval_before_event_loop_creation() {
+        let mut config = WindowConfig::default();
+        config.frame_interval = Some(Duration::ZERO);
+        assert!(matches!(config.validate(), Err(PlatformError::InvalidFrameInterval)));
+        config.frame_interval = None;
+        assert!(config.validate().is_ok());
     }
 }
