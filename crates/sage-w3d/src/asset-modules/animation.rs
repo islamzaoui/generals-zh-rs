@@ -383,6 +383,9 @@ pub(super) fn decode_compressed_bit_channels(
             time_codes.push(encoded & 0x7fff_ffff);
             values.push(encoded & 0x8000_0000 != 0);
         }
+        if time_codes.windows(2).any(|pair| pair[0] > pair[1]) {
+            return Err(invalid_array(root.header.chunk_type, 0x283, 4, data.len()));
+        }
         result.push(W3dCompressedBitChannel {
             pivot: u16_at(data, 4),
             flags: data[6],

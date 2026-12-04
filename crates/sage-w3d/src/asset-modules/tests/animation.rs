@@ -17,6 +17,37 @@ fn classic_bit_channel_decodes_frame_visibility() {
 }
 
 #[test]
+fn classic_vector_channel_decodes_frame_range_and_values() {
+    let mut channel = vec![0; 20];
+    channel[0..2].copy_from_slice(&1_u16.to_le_bytes());
+    channel[2..4].copy_from_slice(&2_u16.to_le_bytes());
+    channel[4..6].copy_from_slice(&1_u16.to_le_bytes());
+    channel[6..8].copy_from_slice(&0_u16.to_le_bytes());
+    channel[8..10].copy_from_slice(&4_u16.to_le_bytes());
+    channel[12..16].copy_from_slice(&2.0_f32.to_le_bytes());
+    channel[16..20].copy_from_slice(&4.0_f32.to_le_bytes());
+    let root = container(0x200, vec![leaf(0x202, channel)]);
+    let decoded = super::super::animation::decode_classic_channels(&root).unwrap();
+    assert_eq!(decoded[0].first_frame, 1);
+    assert_eq!(decoded[0].last_frame, 2);
+    assert_eq!(decoded[0].pivot, 4);
+    assert_eq!(decoded[0].values, [vec![2.0], vec![4.0]]);
+}
+
+#[test]
+fn compressed_bit_channel_rejects_unsorted_time_codes() {
+    let mut channel = vec![0; 16];
+    channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
+    channel[8..12].copy_from_slice(&9_u32.to_le_bytes());
+    channel[12..16].copy_from_slice(&5_u32.to_le_bytes());
+    let root = container(0x280, vec![leaf(0x283, channel)]);
+    assert!(matches!(
+        decode_compressed_bit_channels(&root),
+        Err(W3dError::InvalidArraySize { child: 0x283, .. })
+    ));
+}
+
+#[test]
 fn compressed_bit_channel_extracts_time_code_state_bit() {
     let mut channel = vec![0; 16];
     channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
@@ -43,6 +74,41 @@ fn time_coded_vector_channel_separates_binary_motion_flag_from_frame_time() {
     assert_eq!(decoded.time_codes, [7]);
     assert_eq!(decoded.binary_movement, [true]);
     assert_eq!(decoded.values, [vec![2.5]]);
+}
+
+#[test]
+fn time_coded_vector_channel_retains_step_flag_on_second_sample() {
+    let mut channel = vec![0; 24];
+    channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
+    channel[4..6].copy_from_slice(&1_u16.to_le_bytes());
+    channel[6] = 1;
+    channel[7] = 7;
+    channel[8..12].copy_from_slice(&0_u32.to_le_bytes());
+    channel[12..16].copy_from_slice(&2.0_f32.to_le_bytes());
+    channel[16..20].copy_from_slice(&(0x8000_0000_u32 | 10).to_le_bytes());
+    channel[20..24].copy_from_slice(&3.5_f32.to_le_bytes());
+    let decoded = super::super::animation::decode_time_coded_channel(&channel, 0x280).unwrap();
+    assert_eq!(decoded.time_codes, [0, 10]);
+    assert_eq!(decoded.binary_movement, [false, true]);
+    assert_eq!(decoded.values, [vec![2.0], vec![3.5]]);
+}
+
+#[test]
+fn adaptive_delta_channel_spans_multiple_sixteen_sample_packets() {
+    let mut channel = vec![0; 12 + 4 + 2 * 9];
+    channel[0..4].copy_from_slice(&18_u32.to_le_bytes());
+    channel[6] = 1;
+    channel[7] = 11;
+    channel[8..12].copy_from_slice(&1.0_f32.to_le_bytes());
+    channel[12..16].copy_from_slice(&0.0_f32.to_le_bytes());
+    channel[16] = 8;
+    channel[17..25].fill(0x11);
+    channel[25] = 8;
+    channel[26] = 0x02;
+    let decoded = decode_adaptive_delta_channel(&channel, 0x280).unwrap();
+    assert_eq!(decoded.values.len(), 18);
+    assert_eq!(decoded.values[16], [16.0]);
+    assert_eq!(decoded.values[17], [18.0]);
 }
 
 #[test]

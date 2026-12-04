@@ -119,12 +119,29 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
         vertex_ids.extend_from_slice(&id.to_le_bytes());
     }
     let stage = container(0x048, vec![leaf(0x049, 0_u32.to_le_bytes().to_vec())]);
+    let mut stage_uvs = Vec::new();
+    for [u, v] in [[0.0_f32, 0.0], [0.5, 0.5], [1.0, 1.0]] {
+        stage_uvs.extend_from_slice(&u.to_le_bytes());
+        stage_uvs.extend_from_slice(&v.to_le_bytes());
+    }
+    let mut face_uv_ids = Vec::new();
+    for index in [0_u32, 1, 2] {
+        face_uv_ids.extend_from_slice(&index.to_le_bytes());
+    }
+    let second_stage = container(
+        0x048,
+        vec![
+            leaf(0x04a, stage_uvs),
+            leaf(0x04b, face_uv_ids),
+        ],
+    );
     let pass = container(
         0x038,
         vec![
             leaf(0x039, vertex_ids),
             leaf(0x03a, 0_u32.to_le_bytes().to_vec()),
             stage,
+            second_stage,
         ],
     );
 
@@ -157,6 +174,12 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
     assert_eq!(mesh.material_passes[0].vertex_material_ids, [0, 0, 0]);
     assert_eq!(mesh.material_passes[0].shader_ids, [0]);
     assert_eq!(mesh.material_passes[0].texture_stages[0].texture_ids, [0]);
+    assert_eq!(mesh.material_passes[0].texture_stages.len(), 2);
+    assert_eq!(mesh.material_passes[0].texture_stages[1].texcoords[1], [0.5, 0.5]);
+    assert_eq!(
+        mesh.material_passes[0].texture_stages[1].triangle_texcoord_indices,
+        [[0, 1, 2]]
+    );
 }
 
 #[test]
@@ -229,6 +252,62 @@ fn mesh_decodes_aab_tree_leaf_polygon_ranges() {
     assert_eq!(tree.node_count, 1);
     assert!(tree.nodes[0].is_leaf());
     assert_eq!(tree.polygon_indices, [0]);
+}
+
+#[test]
+fn rejects_aab_tree_with_an_unreachable_cycle() {
+    fn node(front_or_poly0: u32, back_or_poly_count: u32) -> Vec<u8> {
+        let mut bytes = vec![0; 32];
+        bytes[24..28].copy_from_slice(&front_or_poly0.to_le_bytes());
+        bytes[28..32].copy_from_slice(&back_or_poly_count.to_le_bytes());
+        bytes
+    }
+
+    let mut mesh_header = vec![0; 116];
+    mesh_header[40..44].copy_from_slice(&3_u32.to_le_bytes());
+    mesh_header[44..48].copy_from_slice(&3_u32.to_le_bytes());
+    let vertices = vec![0; 36];
+    let mut triangles = Vec::new();
+    for _ in 0..3 {
+        let mut triangle = vec![0; 32];
+        triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
+        triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
+        triangles.extend_from_slice(&triangle);
+    }
+
+    let mut aab_header = vec![0; 32];
+    aab_header[0..4].copy_from_slice(&5_u32.to_le_bytes());
+    aab_header[4..8].copy_from_slice(&3_u32.to_le_bytes());
+    let mut polygon_indices = Vec::new();
+    for index in [0_u32, 1, 2] {
+        polygon_indices.extend_from_slice(&index.to_le_bytes());
+    }
+    let nodes = [
+        node(1, 4),
+        node(0x8000_0000, 1),
+        node(2, 3),
+        node(0x8000_0002, 1),
+        node(0x8000_0001, 1),
+    ]
+    .concat();
+    let aab = container(
+        0x090,
+        vec![
+            leaf(0x091, aab_header),
+            leaf(0x092, polygon_indices),
+            leaf(0x093, nodes),
+        ],
+    );
+    let root = container(
+        0,
+        vec![
+            leaf(0x01f, mesh_header),
+            leaf(0x002, vertices),
+            leaf(0x020, triangles),
+            aab,
+        ],
+    );
+    assert_eq!(decode_asset(&root), Err(W3dError::InvalidAabTree));
 }
 
 #[test]
