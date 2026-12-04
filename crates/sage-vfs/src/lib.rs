@@ -82,7 +82,9 @@ impl AssetLocations {
             return Err(VfsError::MissingGameAssets("Command & Conquer: Generals"));
         }
         if !self.zero_hour_dir.is_dir() {
-            return Err(VfsError::MissingGameAssets("Command & Conquer: Generals – Zero Hour"));
+            return Err(VfsError::MissingGameAssets(
+                "Command & Conquer: Generals – Zero Hour",
+            ));
         }
         if self.mods_dir.exists() && !self.mods_dir.is_dir() {
             return Err(VfsError::InvalidMount(self.mods_dir.clone()));
@@ -160,9 +162,9 @@ impl VirtualFileSystem {
         if path.is_dir() {
             self.mount_directory(path)
         } else if path.is_file()
-            && path.extension().is_some_and(|extension| {
-                extension.to_string_lossy().eq_ignore_ascii_case("big")
-            })
+            && path
+                .extension()
+                .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
         {
             self.mount_big(path)
         } else {
@@ -223,10 +225,12 @@ impl VirtualFileSystem {
         for entry in archive.file_names() {
             let key = normalize_vfs_path(entry);
             if !key.is_empty() {
-                self.index.entry(key.clone()).or_insert_with(|| FileSource::Big {
-                    mount_index,
-                    entry: key,
-                });
+                self.index
+                    .entry(key.clone())
+                    .or_insert_with(|| FileSource::Big {
+                        mount_index,
+                        entry: key,
+                    });
             }
         }
         self.mount_paths.push(archive.path().to_path_buf());
@@ -463,11 +467,14 @@ mod tests {
         for name in ["textures.big", "terrain.big", "w3d.big", "audio.big"] {
             fs::write(root.join(name), b"").unwrap();
         }
-        assert!(validate_required_archives(
-            &root,
-            "Generals",
-            &["Textures.big", "Terrain.big", "W3D.big", "Audio.big"],
-        ).is_ok());
+        assert!(
+            validate_required_archives(
+                &root,
+                "Generals",
+                &["Textures.big", "Terrain.big", "W3D.big", "Audio.big"],
+            )
+            .is_ok()
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -510,7 +517,10 @@ mod tests {
     #[test]
     fn normalization_rejects_parent_traversal() {
         assert_eq!(normalize_vfs_path("../outside.ini"), "");
-        assert_eq!(normalize_vfs_path("Data/./INI/Test.INI"), "data/ini/test.ini");
+        assert_eq!(
+            normalize_vfs_path("Data/./INI/Test.INI"),
+            "data/ini/test.ini"
+        );
     }
     fn write_big_archive(path: &Path, virtual_name: &str, payload: &[u8]) {
         let name = virtual_name.as_bytes();
@@ -545,9 +555,21 @@ mod tests {
         fs::write(maps.join("user.map"), b"user map").unwrap();
         write_big_archive(&mods.join("a.big"), "Data/mod-archive.txt", b"earlier");
         write_big_archive(&mods.join("z.big"), "Data/mod-archive.txt", b"later");
-        write_big_archive(&zero_hour.join("PatchZH.big"), "Data/game-data.txt", b"patch");
-        write_big_archive(&zero_hour.join("TexturesZH.big"), "Data/game-data.txt", b"zero hour");
-        write_big_archive(&generals.join("Textures.big"), "Data/game-data.txt", b"generals");
+        write_big_archive(
+            &zero_hour.join("PatchZH.big"),
+            "Data/game-data.txt",
+            b"patch",
+        );
+        write_big_archive(
+            &zero_hour.join("TexturesZH.big"),
+            "Data/game-data.txt",
+            b"zero hour",
+        );
+        write_big_archive(
+            &generals.join("Textures.big"),
+            "Data/game-data.txt",
+            b"generals",
+        );
 
         let locations = AssetLocations {
             generals_dir: generals.clone(),
@@ -558,13 +580,21 @@ mod tests {
         let mut vfs = VirtualFileSystem::default();
         vfs.mount_asset_locations(&locations).unwrap();
 
-        assert_eq!(vfs.read("data/priority.txt").unwrap(), Some(b"mod loose".to_vec()));
-        assert_eq!(vfs.read("DATA/MOD-ARCHIVE.TXT").unwrap(), Some(b"later".to_vec()));
+        assert_eq!(
+            vfs.read("data/priority.txt").unwrap(),
+            Some(b"mod loose".to_vec())
+        );
+        assert_eq!(
+            vfs.read("DATA/MOD-ARCHIVE.TXT").unwrap(),
+            Some(b"later".to_vec())
+        );
         assert_eq!(vfs.read("user.map").unwrap(), Some(b"user map".to_vec()));
-        assert_eq!(vfs.read("data/game-data.txt").unwrap(), Some(b"patch".to_vec()));
+        assert_eq!(
+            vfs.read("data/game-data.txt").unwrap(),
+            Some(b"patch".to_vec())
+        );
 
         drop(vfs);
         fs::remove_dir_all(root).unwrap();
     }
-
 }
