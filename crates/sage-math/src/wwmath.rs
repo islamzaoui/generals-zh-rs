@@ -94,6 +94,22 @@ pub fn ceil_f32(value:f32)->f32 { libm::ceilf(value) }
 #[inline]
 #[must_use]
 pub fn abs_f32(value:f32)->f32 { libm::fabsf(value) }
+/// Returns deterministic single-precision hyperbolic sine.
+#[inline]
+#[must_use]
+pub fn sinh_f32(value:f32)->f32 { libm::sinhf(value) }
+/// Returns deterministic single-precision hyperbolic cosine.
+#[inline]
+#[must_use]
+pub fn cosh_f32(value:f32)->f32 { libm::coshf(value) }
+/// Returns deterministic single-precision hyperbolic tangent.
+#[inline]
+#[must_use]
+pub fn tanh_f32(value:f32)->f32 { libm::tanhf(value) }
+/// Returns deterministic single-precision rounded value using floor(x + 0.5).
+#[inline]
+#[must_use]
+pub fn round_f32(value:f32)->f32 { floor_f32(value+0.5) }
 /// Returns deterministic double-precision sine.
 #[inline]
 #[must_use]
@@ -102,6 +118,42 @@ pub fn sin_f64(value:f64)->f64 { libm::sin(value) }
 #[inline]
 #[must_use]
 pub fn cos_f64(value:f64)->f64 { libm::cos(value) }
+/// Returns deterministic double-precision cosine.
+#[inline]
+#[must_use]
+pub fn cos_f64(value:f64)->f64 { libm::cos(value) }
+/// Returns deterministic double-precision tangent.
+#[inline]
+#[must_use]
+pub fn tan_f64(value:f64)->f64 { libm::tan(value) }
+/// Returns deterministic double-precision inverse sine.
+#[inline]
+#[must_use]
+pub fn asin_f64(value:f64)->f64 { libm::asin(value) }
+/// Returns deterministic double-precision inverse cosine.
+#[inline]
+#[must_use]
+pub fn acos_f64(value:f64)->f64 { libm::acos(value) }
+/// Returns deterministic double-precision inverse tangent.
+#[inline]
+#[must_use]
+pub fn atan_f64(value:f64)->f64 { libm::atan(value) }
+/// Returns deterministic double-precision hyperbolic tangent.
+#[inline]
+#[must_use]
+pub fn tanh_f64(value:f64)->f64 { libm::tanh(value) }
+/// Returns deterministic double-precision exponential.
+#[inline]
+#[must_use]
+pub fn exp_f64(value:f64)->f64 { libm::exp(value) }
+/// Returns deterministic double-precision natural logarithm.
+#[inline]
+#[must_use]
+pub fn log_f64(value:f64)->f64 { libm::log(value) }
+/// Returns deterministic double-precision base-ten logarithm.
+#[inline]
+#[must_use]
+pub fn log10_f64(value:f64)->f64 { libm::log10(value) }
 /// Returns deterministic double-precision square root.
 #[inline]
 #[must_use]
