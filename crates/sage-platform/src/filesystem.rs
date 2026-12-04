@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(read_back, b"streamed");
         assert!(PlatformFileSystem::is_file(&source));
         assert_eq!(PlatformFileSystem::copy(&source, &copy).unwrap(), 19);
-        assert_eq!(PlatformFileSystem::read_dir(&nested).unwrap().len(), 2);
+        assert_eq!(PlatformFileSystem::read_dir(&nested).unwrap().len(), 3);
         PlatformFileSystem::rename(&copy, nested.join("renamed.bin")).unwrap();
         PlatformFileSystem::remove_file(&source).unwrap();
         PlatformFileSystem::remove_file(nested.join("renamed.bin")).unwrap();
