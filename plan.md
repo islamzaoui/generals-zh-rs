@@ -20,10 +20,10 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 - [ ] **1.1 Deterministic Math (`sage-math`)**: Port `WWMath` (`Vector2/3/4`, `Matrix3/3D/4`, `Quaternion`, `Plane`, `AABox`, `OBBox`, `Sphere`) and `GameMath`/`fdlibm` deterministic trig/sqrt/fast-math routines.
 - [ ] **1.2 Core Runtime & Utilities (`sage-core`)**: Port `WWLib` primitives, `AsciiString`/`UnicodeString` adapters, `CRC32`, deterministic RNG (`GameRandom`), `BitFlags`, `NameKeyGenerator`, and subsystem lifecycle traits (`SubsystemInterface`).
-- [ ] **1.3 Virtual File System & `.big` Archives (`sage-vfs`)**:
-  - [ ] Implement `BIGF`/`BIG4` archive parser and memory-mapped reader.
-  - [ ] Implement standalone Windows/Steam/EA-App locator for **Generals** + **Zero Hour** asset directories.
-  - [ ] Implement layered mount order: `./mods/*.big` + `./mods/` loose files -> Zero Hour archives -> Generals base archives.
+- [x] **1.3 Virtual File System & `.big` Archives (`sage-vfs`)**:
+  - [x] Implement `BIGF`/`BIG4` archive parser and memory-mapped reader.
+  - [x] Implement standalone Windows/Steam/EA-App locator for **Generals** + **Zero Hour** asset directories.
+  - [x] Implement layered mount order: `./mods/*.big` + `./mods/` loose files -> user Maps loose files -> Zero Hour archives -> Generals base archives.
 - [ ] **1.4 INI Parser & Data Registry (`sage-ini`)**:
   - [ ] Port `INI` tokenizer, `#include` / `#define` macro expansion, and `FieldParse` descriptor tables.
   - [ ] Port `GameData.ini`, `Water.ini`, `Weather.ini`, `CommandMap.ini`, and `Rank.ini` schemas.
@@ -32,8 +32,9 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 - Added deterministic geometry types and compatibility aliases in `sage-math`; the full WWMath/GameMath parity port remains open.
 - Added incremental IEEE CRC-32 and expanded `NameKeyGenerator` tests in `sage-core`; the original `GameRandom` and string adapters remain open.
-- Added a read-only memory-mapped BIGF reader and a quote-aware INI tokenizer.
-- Implemented deterministic VFS indexing and reads across recursively mounted loose directories and BIGF archives, with case-insensitive paths and first-mount-wins overrides. Added asset-layer mounting for mods, Zero Hour, and Generals; PatchZH is mounted before other Zero Hour archives. BIG4, Windows/Steam asset discovery, the Documents user-map override path, directive expansion, and FieldParse remain open.
+- Added a read-only memory-mapped BIGF/BIG4 reader. BIGF header parsing follows the pinned upstream mixed-endian layout (archive size little-endian; file count, data offset, entry offsets and sizes big-endian). BIG4 uses the documented compatible directory layout; its fixture is synthetic because the pinned Generals/Zero Hour C++ source itself only accepts BIGF.
+- **Phase 1.3 completed:** recursive loose-file and BIG archive indexing/reads; case-insensitive virtual paths; traversal rejection; Windows registry discovery for Generals/Zero Hour and Steam; Steam multi-library discovery via both legacy and current `libraryfolders.vdf` formats; EA App directory scans; CLI and `generals-zh.toml` overrides; mandatory asset-archive validation; Documents user Maps discovery; and startup integration in `generals-zh`. Mount precedence is mod loose files, reverse-lexically mounted mod archives, user Maps loose files, Zero Hour archives, then Generals base archives.
+- Phase 1.1 and 1.2 remain partial: full WWMath/GameMath parity, GameRandom, and string adapters are still open. Phase 1.4 remains open: INI directive expansion, FieldParse descriptor tables, and the INI schema registry are not yet implemented.
 
 ---
 
