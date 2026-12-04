@@ -28,12 +28,7 @@ struct StreamState([u32; 6]);
 
 impl StreamState {
     fn seeded(seed: u32) -> Self {
-        let mut words = [0_u32; 6];
-        let mut value = seed;
-        for (index, offset) in SEED_OFFSETS.into_iter().enumerate() {
-            value = value.wrapping_add(offset);
-            words[index] = value;
-        }
+        let words = SEED_OFFSETS.map(|offset| seed.wrapping_add(offset));
         Self(words)
     }
 
