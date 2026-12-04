@@ -25,3 +25,19 @@ DirectX 8 fixed-function + vertex/pixel shaders in `WW3D2` map to `wgpu` pipelin
 - **Terrain**: Heightmap mesh chunks with multi-pass texture blending (`WorldHeightMap` blend tiles) and dynamic cliff/water shaders.
 - **W3D Models**: Rigid meshes and skinned hierarchies (`HIERARCHY` + `ANIMATION` chunks) with house-color tinting (`HouseColor` mask).
 - **2D UI**: Batched textured quads in screen coordinates for `.wnd` windows, `MappedImage`s, and bitmap/TTF text.
+
+
+## 4. Phase 1 math and core runtime implementation
+
+The Phase 1 foundation crates now expose the following compatibility layers:
+
+- `sage-math`: glam-backed `Vector2/3/4` storage with WWMath extension traits; `Matrix3x3`, true 3x4 affine `Matrix3D`, `Quaternion`, and 4x4 `Mat4` storage; Plane classification and intersection; center/extent `AABox`; `OBBox` SAT intersection; sphere construction, union, and transforms; scalar `WWMath` helpers and lazily initialized fast trig tables.
+- `sage-core`: incremental IEEE CRC32; `AsciiString` with explicit Windows-1252 storage; `UnicodeString` with UTF-16 code-unit semantics; three independent six-word RNG streams; fixed-width `BitFlags`; retail-order `NameKeyGenerator`; and a subsystem manager that enforces initialization/update/reset/shutdown ordering.
+
+### Compatibility boundaries
+
+- The original `AsciiString` uses the active Windows ANSI code page. The Rust port fixes this to Windows-1252 so the same bytes are produced independent of the host OS; a future game-data locale layer can make this policy configurable if other code pages are required.
+- The original build links its separate `GameMath` implementation. Rust currently uses the `libm` software routines and generates lookup tables at startup. Function coverage and numerical behavior are ported, but bit-exact parity must be established against reference-generated golden vectors on Windows/MSVC before multiplayer or replay compatibility is asserted.
+- `Matrix3D` is stored as three rows by four columns (3x4 affine), not a 4x4 alias. `Mat4` remains available for render-facing 4x4 matrices.
+- OBB transforms assume an orthogonal rotation/scale transform; arbitrary shear cannot be represented by an orthogonal box and must be converted to an enclosing AABB.
+
