@@ -11,6 +11,8 @@ pub trait Vector2Ext {
     fn length_squared_ww(self) -> f32;
     /// Deterministic Euclidean length.
     fn length_ww(self) -> f32;
+    /// Approximate length using a weighted max/middle/min estimate.
+    fn quick_length_ww(self) -> f32;
     /// Dot product.
     fn dot_ww(self, other: Self) -> f32;
     /// Perpendicular dot product.
@@ -29,6 +31,12 @@ pub trait Vector2Ext {
     fn lerp_ww(self, other: Self, alpha: f32) -> Self;
     /// Caps the absolute value of each component.
     fn cap_absolute_to(self, limit: Self) -> Self;
+    /// Returns the component-wise minimum.
+    fn update_min(self, other: Self) -> Self;
+    /// Returns the component-wise maximum.
+    fn update_max(self, other: Self) -> Self;
+    /// Scales X and Y independently.
+    fn scale_components(self, x: f32, y: f32) -> Self;
     /// Rotate toward a normalized target by at most an angle; returns vector, reached, turn direction.
     fn rotate_towards(self, target: Self, max_radians: f32) -> (Self, bool, bool);
 }
@@ -55,6 +63,10 @@ impl Vector2Ext for Vec2 {
     }
     fn lerp_ww(self, rhs: Self, alpha: f32) -> Self { self + (rhs - self) * alpha }
     fn cap_absolute_to(self, limit: Self) -> Self { self.clamp(-limit.abs(), limit.abs()) }
+    fn scale_components(self, scale: Self) -> Self { Self::new(self.x*scale.x,self.y*scale.y,self.z*scale.z) }
+    fn update_min(self, other: Self) -> Self { self.min(other) }
+    fn update_max(self, other: Self) -> Self { self.max(other) }
+    fn scale_components(self, x: f32, y: f32) -> Self { Self::new(self.x*x,self.y*y) }
     fn rotate_towards(self, target: Self, max_radians: f32) -> (Self, bool, bool) {
         let positive = target.perp_dot(self) > 0.0;
         if self.dot_ww(target) >= cos_f32(max_radians) { (target, true, positive) }
@@ -91,6 +103,8 @@ pub trait Vector3Ext {
     fn quick_distance_ww(self, other: Self) -> f32;
     /// Caps each component to the supplied absolute extent.
     fn cap_absolute_to(self, limit: Self) -> Self;
+    /// Scales each component independently.
+    fn scale_components(self, scale: Self) -> Self;
     /// Component-wise minimum.
     fn update_min(self, other: Self) -> Self;
     /// Component-wise maximum.
@@ -114,6 +128,7 @@ pub trait Vector3Ext {
 impl Vector3Ext for Vec3 {
     fn length_squared_ww(self) -> f32 { self.x*self.x + self.y*self.y + self.z*self.z }
     fn length_ww(self) -> f32 { sqrt_f32(self.length_squared_ww()) }
+    fn quick_length_ww(self) -> f32 { self.quick_distance_ww(Vec3::ZERO) }
     fn dot_ww(self, rhs: Self) -> f32 { self.x*rhs.x + self.y*rhs.y + self.z*rhs.z }
     fn cross_ww(self, rhs: Self) -> Self {
         Self::new(self.y*rhs.z - self.z*rhs.y, self.z*rhs.x - self.x*rhs.z, self.x*rhs.y - self.y*rhs.x)
