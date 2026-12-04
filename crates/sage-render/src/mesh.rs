@@ -108,7 +108,7 @@ fn mapper_config(
     let mut params = [scale[0], scale[1], 0.0, 0.0];
     let mut extra = [1.0, 1.0, 0.0, 0.0];
     match code {
-        0 | 1 | 2 | 5 | 12 | 13 | 14 | 15 | 19 | 20 => {}
+        0 | 1 | 2 | 5 | 12 | 13 => {}
         3 => {}
         4 => {
             params = [scale[0], scale[1], value("UPerSec", 0.0), value("VPerSec", 0.0)];
@@ -520,6 +520,8 @@ impl GpuMesh {
                     splat_weights: [0.0; 4], bone_index: bone,
                     mapper_codes: [mapper0.code, mapper1.code, 0, 0],
                     mapper_params0: mapper0.params, mapper_params1: mapper1.params,
+                    mapper_extra_params0: mapper0.extra, mapper_extra_params1: mapper1.extra,
+                    material_flags: material.map_or(0, |info| info.attributes),
                 });
                 indices.push((vertices.len() - 1) as u32);
             }

@@ -95,14 +95,13 @@ fn map_uv(
     switch mapper {
         case 1u: { return environment_uv(reflection); }
         case 2u: { return environment_uv(normal); }
-        case 12u, 14u, 19u: { return environment_uv(normal); }
-        case 13u, 15u, 20u: { return environment_uv(reflection); }
         case 3u: {
             let ndc = clip_position.xy / max(abs(clip_position.w), 0.00001);
             return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5) * params.xy;
         }
         case 4u: {
-            let offset = -time_seconds * params.zw;
+            let offset = -time_seconds * params.zw + extra.xy;
+            if extra.z > 0.5 { return (uv + clamp(offset, -params.xy, params.xy)) * params.xy; }
             return fract((uv + offset) * params.xy);
         }
         case 6u: { return uv * params.xy; }
@@ -142,10 +141,13 @@ fn map_uv(
         }
         case 10u: {
             let steps = floor(time_seconds * params.z);
-            return fract((uv + steps * params.xy) * extra.xy);
+            let offset = steps * params.xy;
+            if extra.z > 0.5 { return (uv + clamp(offset, -extra.xy, extra.xy)) * extra.xy; }
+            return fract((uv + offset) * extra.xy);
         }
         case 11u: {
-            let period = max(params.z, 0.0001);
+            if params.z <= 0.0 { return uv * extra.xy; }
+            let period = params.z;
             let remainder = time_seconds - floor(time_seconds / period) * period;
             let offset = min(remainder, period - remainder) * params.xy;
             return uv * extra.xy + offset;
