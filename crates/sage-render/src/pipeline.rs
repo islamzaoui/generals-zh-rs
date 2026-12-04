@@ -163,7 +163,7 @@ impl MaterialUniform {
             light_color: [lighting.directional_color[0], lighting.directional_color[1], lighting.directional_color[2], 1.0],
             ambient_color: [lighting.ambient_color[0], lighting.ambient_color[1], lighting.ambient_color[2], 1.0],
             fog_color: lighting.fog_color,
-            fog_range: [lighting.fog_start, lighting.fog_end, f32::from(lighting.fog_enabled), 0.0],
+            fog_range: [lighting.fog_start, lighting.fog_end, if lighting.fog_enabled { 1.0 } else { 0.0 }, 0.0],
         }
     }
 }
@@ -328,5 +328,84 @@ mod w3d_enum_tests {
         assert_eq!(depth_compare(6), Some(wgpu::CompareFunction::GreaterEqual));
         assert_eq!(depth_compare(7), Some(wgpu::CompareFunction::Always));
         assert_eq!(depth_compare(8), None);
+    }
+}
+
+#[cfg(test)]
+mod lighting_tests {
+    use super::{MaterialUniform, RenderLighting, RenderPassKind};
+    use sage_w3d::W3dShader;
+
+    fn shader() -> W3dShader {
+        W3dShader {
+            depth_compare: 3,
+            depth_mask: 1,
+            color_mask: 0,
+            destination_blend: 0,
+            fog_function: 0,
+            primary_gradient: 1,
+            secondary_gradient: 1,
+            source_blend: 1,
+            texturing: 1,
+            detail_color_function: 0,
+            detail_alpha_function: 0,
+            shader_preset: 0,
+            alpha_test: 0,
+            post_detail_color_function: 2,
+            post_detail_alpha_function: 1,
+            reserved: 0,
+        }
+    }
+
+    #[test]
+    fn default_lighting_is_a_valid_unfogged_environment() {
+        assert!(RenderLighting::default().validate().is_ok());
+    }
+
+    #[test]
+    fn invalid_direction_and_negative_intensity_are_rejected() {
+        let mut lighting = RenderLighting::default();
+        lighting.direction_to_light = [0.0; 3];
+        assert!(lighting.validate().is_err());
+
+        lighting.direction_to_light = [0.0, 0.0, 1.0];
+        lighting.ambient_color = [-0.1, 1.0, 1.0];
+        assert!(lighting.validate().is_err());
+    }
+
+    #[test]
+    fn enabled_fog_requires_an_increasing_finite_range() {
+        let mut lighting = RenderLighting::default();
+        lighting.fog_enabled = true;
+        lighting.fog_start = 100.0;
+        lighting.fog_end = 100.0;
+        assert!(lighting.validate().is_err());
+
+        lighting.fog_end = 500.0;
+        assert!(lighting.validate().is_ok());
+    }
+
+    #[test]
+    fn material_uniform_preserves_fixed_function_and_scene_parameters() {
+        let lighting = RenderLighting {
+            direction_to_light: [0.0, 0.0, 1.0],
+            directional_color: [0.5, 0.6, 0.7],
+            ambient_color: [0.1, 0.2, 0.3],
+            fog_color: [0.2, 0.3, 0.4, 1.0],
+            fog_start: 30.0,
+            fog_end: 300.0,
+            fog_enabled: true,
+        };
+        let uniform = MaterialUniform::from_shader(
+            shader(), 3, RenderPassKind::Terrain, 12.5, lighting,
+        );
+        assert_eq!(uniform.flags0, [1, 1, 0, 1]);
+        assert_eq!(uniform.flags1[0], 3);
+        assert_eq!(uniform.flags2[0], 1);
+        assert_eq!(uniform.mapper_time[0], 12.5);
+        assert_eq!(uniform.light_color, [0.5, 0.6, 0.7, 1.0]);
+        assert_eq!(uniform.ambient_color, [0.1, 0.2, 0.3, 1.0]);
+        assert_eq!(uniform.fog_color, [0.2, 0.3, 0.4, 1.0]);
+        assert_eq!(uniform.fog_range, [30.0, 300.0, 1.0, 0.0]);
     }
 }
