@@ -245,14 +245,19 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
         } else {
             packed_row_bytes
         };
-        let len = source_row_pitch.checked_mul(mh as usize).ok_or(TextureError::InvalidHeader)?;
+        let row_count = if format.is_compressed() {
+            (mh as usize).div_ceil(4)
+        } else {
+            mh as usize
+        };
+        let len = source_row_pitch.checked_mul(row_count).ok_or(TextureError::InvalidHeader)?;
         let end = offset.checked_add(len).ok_or(TextureError::InvalidHeader)?;
         let src = bytes.get(offset..end).ok_or(TextureError::InvalidDataLength {
             expected: end, actual: bytes.len(),
         })?;
         let data = if format == TextureFormat::Rgba8 {
             let mut rgba = Vec::with_capacity(pixel_bytes(mw, mh, 4)?);
-            for row in src.chunks_exact(source_row_pitch).take(mh as usize) {
+            for row in src.chunks_exact(source_row_pitch).take(row_count) {
                 for p in row[..packed_row_bytes].chunks_exact(4) {
                     let px = u32::from_le_bytes(p.try_into().expect("four bytes"));
                     rgba.extend_from_slice(&[

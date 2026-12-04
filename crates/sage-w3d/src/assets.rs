@@ -158,6 +158,38 @@ pub struct W3dCompressedChannel {
     pub time_codes: Vec<u32>,
 }
 
+/// A classic per-frame visibility or boolean channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dBitChannel {
+    /// First frame represented by the channel.
+    pub first_frame: u16,
+    /// Last frame represented by the channel.
+    pub last_frame: u16,
+    /// Channel flags.
+    pub flags: u16,
+    /// Hierarchy pivot affected by the channel.
+    pub pivot: u16,
+    /// State outside the represented frame interval.
+    pub default_value: bool,
+    /// Decoded state for each frame from first through last.
+    pub values: Vec<bool>,
+}
+
+/// A compressed time-coded visibility channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dCompressedBitChannel {
+    /// Hierarchy pivot affected by the channel.
+    pub pivot: u16,
+    /// Channel flags.
+    pub flags: u8,
+    /// State outside the represented time-code entries.
+    pub default_value: bool,
+    /// Time values with the high state bit removed.
+    pub time_codes: Vec<u32>,
+    /// State associated with each time code.
+    pub values: Vec<bool>,
+}
+
 /// One hierarchy pivot in bind pose.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dPivot {
@@ -205,6 +237,8 @@ pub struct W3dAnimation {
     pub channels: Vec<W3dChunk>,
     /// Fully decoded vector channels.
     pub decoded_channels: Vec<W3dAnimationChannel>,
+    /// Fully decoded visibility and boolean channels.
+    pub decoded_bit_channels: Vec<W3dBitChannel>,
 }
 
 /// Compressed animation header and channel chunks.
@@ -226,6 +260,8 @@ pub struct W3dCompressedAnimation {
     pub channels: Vec<W3dChunk>,
     /// Decoded time-coded or adaptive-delta vector channels.
     pub decoded_channels: Vec<W3dCompressedChannel>,
+    /// Decoded time-coded visibility channels.
+    pub decoded_bit_channels: Vec<W3dCompressedBitChannel>,
 }
 
 /// A model attached to a hierarchy bone in an HLOD level.
@@ -608,7 +644,7 @@ fn decode_classic_channels(root: &W3dChunk) -> Result<Vec<W3dAnimationChannel>, 
 }
 
 fn decode_time_coded_channel(data: &[u8], parent: u32) -> Result<W3dCompressedChannel, W3dError> {
-    ensure(data, 12, parent, 0x282)?;
+    ensure(data, 8, parent, 0x282)?;
     let count = u32_at(data, 0) as usize;
     let vector_len = usize::from(data[6]);
     if vector_len == 0 { return Err(invalid_array(parent, 0x282, 4, data.len())); }
@@ -649,8 +685,12 @@ fn decode_adaptive_delta_channel(data: &[u8], parent: u32) -> Result<W3dCompress
     let base_start = 12;
     let base_bytes = vector_len * 4;
     let packet_count = (frame_count - 1).div_ceil(16);
-    let packet_bytes = packet_count * vector_len * 9;
-    let expected = base_start + base_bytes + packet_bytes;
+    let packet_bytes = packet_count.checked_mul(vector_len)
+        .and_then(|count| count.checked_mul(9))
+        .ok_or_else(|| invalid_array(parent, 0x282, 9, data.len()))?;
+    let expected = base_start.checked_add(base_bytes)
+        .and_then(|size| size.checked_add(packet_bytes))
+        .ok_or_else(|| invalid_array(parent, 0x282, 9, data.len()))?;
     if data.len() < expected { return Err(invalid_array(parent, 0x282, expected, data.len())); }
     let mut values = vec![vec![0.0; vector_len]; frame_count];
     for component in 0..vector_len {
@@ -683,6 +723,64 @@ fn decode_compressed_channels(root: &W3dChunk, flavor: u16)
     Ok(result)
 }
 
+fn decode_classic_bit_channels(root: &W3dChunk) -> Result<Vec<W3dBitChannel>, W3dError> {
+    let mut result = Vec::new();
+    for channel in root.children.iter().filter(|c| c.header.chunk_type == 0x203) {
+        let data = channel.data.as_slice();
+        ensure(data, 10, root.header.chunk_type, 0x203)?;
+        let first = u16_at(data, 0);
+        let last = u16_at(data, 2);
+        if last < first {
+            return Err(invalid_array(root.header.chunk_type, 0x203, 1, data.len()));
+        }
+        let frame_count = usize::from(last - first) + 1;
+        let packed_bytes = frame_count.div_ceil(8);
+        let expected = 9usize.checked_add(packed_bytes)
+            .ok_or_else(|| invalid_array(root.header.chunk_type, 0x203, 1, data.len()))?;
+        if data.len() < expected {
+            return Err(invalid_array(root.header.chunk_type, 0x203, expected, data.len()));
+        }
+        let values = (0..frame_count).map(|frame| {
+            data[9 + frame / 8] & (1 << (frame % 8)) != 0
+        }).collect();
+        result.push(W3dBitChannel {
+            first_frame: first, last_frame: last, flags: u16_at(data, 4),
+            pivot: u16_at(data, 6), default_value: data[8] != 0, values,
+        });
+    }
+    Ok(result)
+}
+
+fn decode_compressed_bit_channels(root: &W3dChunk)
+    -> Result<Vec<W3dCompressedBitChannel>, W3dError> {
+    let mut result = Vec::new();
+    for channel in root.children.iter().filter(|c| c.header.chunk_type == 0x283) {
+        let data = channel.data.as_slice();
+        ensure(data, 8, root.header.chunk_type, 0x283)?;
+        let count = u32_at(data, 0) as usize;
+        let expected = 8usize.checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
+            .ok_or_else(|| invalid_array(root.header.chunk_type, 0x283, 4, data.len()))?;
+        if data.len() < expected {
+            return Err(invalid_array(root.header.chunk_type, 0x283, expected, data.len()));
+        }
+        let mut time_codes = Vec::with_capacity(count);
+        let mut values = Vec::with_capacity(count);
+        for index in 0..count {
+            let encoded = u32_at(data, 8 + index * 4);
+            time_codes.push(encoded & 0x7fff_ffff);
+            values.push(encoded & 0x8000_0000 != 0);
+        }
+        result.push(W3dCompressedBitChannel {
+            pivot: u16_at(data, 4),
+            flags: data[6],
+            default_value: data[7] != 0,
+            time_codes,
+            values,
+        });
+    }
+    Ok(result)
+}
+
 fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError> {
     let data = child(root, 0x201)?;
     ensure(data, 44, 0x200, 0x201)?;
@@ -699,6 +797,7 @@ fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError> {
             .cloned()
             .collect(),
         decoded_channels: decode_classic_channels(root)?,
+        decoded_bit_channels: decode_classic_bit_channels(root)?,
     })
 }
 
@@ -719,6 +818,7 @@ fn decode_compressed_animation(root: &W3dChunk) -> Result<W3dCompressedAnimation
             .cloned()
             .collect(),
         decoded_channels: decode_compressed_channels(root, u16_at(data, 42))?,
+        decoded_bit_channels: decode_compressed_bit_channels(root)?,
     })
 }
 
@@ -873,6 +973,34 @@ mod tests {
         assert_eq!(mesh.vertices[1].value,[1.0,0.0,0.0]);
         assert_eq!(mesh.triangles[0].vertex_indices,[0,1,2]);
         assert_eq!(mesh.skin_influences[2].bone_index,2);
+    }
+
+    #[test]
+    fn classic_bit_channel_decodes_frame_visibility() {
+        let mut channel = vec![0; 10];
+        channel[0..2].copy_from_slice(&2_u16.to_le_bytes());
+        channel[2..4].copy_from_slice(&4_u16.to_le_bytes());
+        channel[6..8].copy_from_slice(&7_u16.to_le_bytes());
+        channel[8] = 1;
+        channel[9] = 0b0000_0101;
+        let root = container(0x200, vec![leaf(0x203, channel)]);
+        let decoded = decode_classic_bit_channels(&root).unwrap();
+        assert_eq!(decoded[0].pivot, 7);
+        assert_eq!(decoded[0].values, [true, false, true]);
+    }
+
+    #[test]
+    fn compressed_bit_channel_extracts_time_code_state_bit() {
+        let mut channel = vec![0; 16];
+        channel[0..4].copy_from_slice(&2_u32.to_le_bytes());
+        channel[4..6].copy_from_slice(&3_u16.to_le_bytes());
+        channel[8..12].copy_from_slice(&5_u32.to_le_bytes());
+        channel[12..16].copy_from_slice(&(0x8000_0000_u32 | 9).to_le_bytes());
+        let root = container(0x280, vec![leaf(0x283, channel)]);
+        let decoded = decode_compressed_bit_channels(&root).unwrap();
+        assert_eq!(decoded[0].pivot, 3);
+        assert_eq!(decoded[0].time_codes, [5, 9]);
+        assert_eq!(decoded[0].values, [false, true]);
     }
 
     #[test]

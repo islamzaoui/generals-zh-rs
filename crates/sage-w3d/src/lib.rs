@@ -9,7 +9,8 @@ mod assets;
 
 pub use assets::{
     W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox, W3dCompressedAnimation,
-    W3dCompressedChannel, W3dEmitter, W3dEmitterInfo, W3dHierarchy, W3dHlod,
+    W3dBitChannel, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
+    W3dEmitterInfo, W3dHierarchy, W3dHlod,
     W3dHlodLevel, W3dHlodSubObject, W3dMesh, W3dPivot,
     W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
 };
@@ -53,12 +54,16 @@ pub enum W3dChunkType {
     AnimationHeader = 0x201,
     /// Animation channel.
     AnimationChannel = 0x202,
+    /// Animation visibility/boolean channel.
+    BitChannel = 0x203,
     /// Compressed animation root chunk.
     CompressedAnimation = 0x280,
     /// Compressed animation header.
     CompressedAnimationHeader = 0x281,
     /// Compressed animation channel.
     CompressedAnimationChannel = 0x282,
+    /// Compressed animation visibility/boolean channel.
+    CompressedBitChannel = 0x283,
     /// Particle emitter root chunk.
     Emitter = 0x500,
     /// Particle emitter header.
