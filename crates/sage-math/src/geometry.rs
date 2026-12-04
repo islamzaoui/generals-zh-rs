@@ -6,7 +6,7 @@
 
 use glam::Vec3;
 
-use crate::{Matrix3D, Vector3Ext, sqrt_f32};
+use crate::{Matrix3D, sqrt_f32};
 
 /// Axis-aligned bounding box in min/max form.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,7 +21,8 @@ impl Aabb {
     /// Creates a box when all minimum components are no greater than their maxima.
     #[must_use]
     pub fn new(min:Vec3,max:Vec3)->Option<Self> {
-        (min.x<=max.x&&min.y<=max.y&&min.z<=max.z).then_some(Self{min,max})
+        (is_finite_vec3(min)&&is_finite_vec3(max)
+            &&min.x<=max.x&&min.y<=max.y&&min.z<=max.z).then_some(Self{min,max})
     }
 
     /// Computes the enclosing box for a point iterator; an empty iterator yields None.
@@ -391,6 +392,9 @@ impl Obb {
     pub fn new(center:Vec3,half_extents:Vec3,axes:[Vec3;3])->Option<Self> {
         if !is_finite_vec3(center)||!is_finite_vec3(half_extents)||!half_extents.cmpge(Vec3::ZERO).all() { return None; }
         if axes.iter().any(|axis|!is_finite_vec3(*axis)||(*axis.length_squared()-1.0).abs()>1.0e-3) { return None; }
+        for i in 0..3 { for j in (i+1)..3 {
+            if axes[i].dot(axes[j]).abs()>1.0e-3 { return None; }
+        }}
         Some(Self{center,half_extents,axes})
     }
 
@@ -471,8 +475,9 @@ impl Obb {
         let mut extents=[0.0;3];
         for i in 0..3 {
             let transformed=transform.transform_vector(self.axes[i]);
-            extents[i]=transformed.length()*self.half_extents[i];
-            axes[i]=transformed.normalized();
+            let scale=transformed.length();
+            extents[i]=scale*self.half_extents[i];
+            axes[i]=if scale>0.0 { transformed/scale } else { self.axes[i] };
         }
         Self{center:transform.transform_point(self.center),half_extents:Vec3::from_array(extents),axes}
     }
