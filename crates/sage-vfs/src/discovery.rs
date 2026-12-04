@@ -19,8 +19,7 @@ use crate::{AssetLocations, VfsError};
 
 const GENERALS_REQUIRED_ARCHIVES: &[&str] =
     &["Textures.big", "Terrain.big", "W3D.big", "Audio.big"];
-const ZERO_HOUR_REQUIRED_ARCHIVES: &[&str] =
-    &["TexturesZH.big", "W3DZH.big", "INIZH.big"];
+const ZERO_HOUR_REQUIRED_ARCHIVES: &[&str] = &["TexturesZH.big", "W3DZH.big", "INIZH.big"];
 
 /// Optional explicit paths used by standalone installation discovery.
 #[derive(Debug, Default, Clone)]
@@ -64,9 +63,9 @@ impl AssetDiscoveryOptions {
                 _ => None,
             };
             if let Some(destination) = destination {
-                let value = arguments.next().ok_or_else(|| {
-                    VfsError::InvalidArgument(flag.to_string())
-                })?;
+                let value = arguments
+                    .next()
+                    .ok_or_else(|| VfsError::InvalidArgument(flag.to_string()))?;
                 if value.to_string_lossy().starts_with("--") {
                     return Err(VfsError::InvalidArgument(flag.to_string()));
                 }
@@ -151,9 +150,12 @@ pub fn discover_asset_locations(
     let generals_dir = generals_dir
         .filter(|path| path.is_dir())
         .ok_or(VfsError::MissingGameAssets("Command & Conquer: Generals"))?;
-    let zero_hour_dir = zero_hour_dir
-        .filter(|path| path.is_dir())
-        .ok_or(VfsError::MissingGameAssets("Command & Conquer: Generals – Zero Hour"))?;
+    let zero_hour_dir =
+        zero_hour_dir
+            .filter(|path| path.is_dir())
+            .ok_or(VfsError::MissingGameAssets(
+                "Command & Conquer: Generals – Zero Hour",
+            ))?;
 
     let current_dir = env::current_dir()?;
     let mods_dir = options
@@ -177,12 +179,12 @@ pub fn discover_asset_locations(
 
 fn read_config(path: &Path) -> Result<ConfigPaths, VfsError> {
     let source = fs::read_to_string(path)?;
-    let document = source.parse::<DocumentMut>().map_err(|error| {
-        VfsError::InvalidConfig {
+    let document = source
+        .parse::<DocumentMut>()
+        .map_err(|error| VfsError::InvalidConfig {
             path: path.to_path_buf(),
             message: error.to_string(),
-        }
-    })?;
+        })?;
     let paths = document.get("paths").and_then(Item::as_table);
     let get_path = |key: &str| {
         paths
@@ -208,10 +210,13 @@ fn default_user_maps_dir() -> Option<PathBuf> {
     let documents = UserDirs::new()
         .and_then(|directories| directories.document_dir().map(Path::to_path_buf))
         .or_else(|| {
-            directories::BaseDirs::new()
-                .map(|directories| directories.home_dir().join("Documents"))
+            directories::BaseDirs::new().map(|directories| directories.home_dir().join("Documents"))
         })?;
-    Some(documents.join("Command and Conquer Generals Zero Hour Data").join("Maps"))
+    Some(
+        documents
+            .join("Command and Conquer Generals Zero Hour Data")
+            .join("Maps"),
+    )
 }
 
 fn nested_generals_install(zero_hour_dir: &Path) -> Option<PathBuf> {
@@ -240,15 +245,19 @@ fn scan_known_install_roots() -> (Option<PathBuf>, Option<PathBuf>) {
         }
     }
 
-    sort_candidates(&mut generals, false);
-    sort_candidates(&mut zero_hour, true);
+    generals = sort_candidates(generals, false);
+    zero_hour = sort_candidates(zero_hour, true);
     (generals.into_iter().next(), zero_hour.into_iter().next())
 }
 
-fn sort_candidates(candidates: &mut [PathBuf], zero_hour: bool) {
+fn sort_candidates(mut candidates: Vec<PathBuf>, zero_hour: bool) -> Vec<PathBuf> {
     candidates.sort_by_key(|path| {
         let text = path.to_string_lossy().to_ascii_lowercase();
-        let leaf = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        let leaf = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
         let name_penalty = if zero_hour {
             usize::from(!leaf.contains("zero hour") && !leaf.contains("generalsmd"))
         } else {
@@ -257,6 +266,7 @@ fn sort_candidates(candidates: &mut [PathBuf], zero_hour: bool) {
         (name_penalty, path.components().count(), text)
     });
     candidates.dedup();
+    candidates
 }
 
 fn scan_directories(root: &Path, max_depth: usize) -> Vec<PathBuf> {
@@ -286,11 +296,22 @@ fn scan_directories(root: &Path, max_depth: usize) -> Vec<PathBuf> {
             .collect::<Vec<_>>();
         children.sort();
         for child in children.into_iter().rev() {
-            let name = child.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-            if matches!(name.as_str(), "steamapps" | "workshop" | "compatdata" | ".git" | "redist") {
+            let name = child
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_ascii_lowercase();
+            if matches!(
+                name.as_str(),
+                "steamapps" | "workshop" | "compatdata" | ".git" | "redist"
+            ) {
                 continue;
             }
-            if depth == 0 && !name.contains("generals") && !name.contains("command") && !name.contains("cnc") {
+            if depth == 0
+                && !name.contains("generals")
+                && !name.contains("command")
+                && !name.contains("cnc")
+            {
                 continue;
             }
             pending.push((child, depth + 1));
@@ -316,7 +337,12 @@ fn has_archive_set(directory: &Path, required: &[&str]) -> bool {
             let path = entry.path();
             path.extension()
                 .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
-                .then(|| path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase())
+                .then(|| {
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                })
         })
         .collect::<BTreeSet<_>>();
     required
@@ -338,8 +364,7 @@ fn steam_common_roots() -> Vec<PathBuf> {
                 steam_roots.push(base.join("Programs").join("Steam"));
             }
         }
-        if let Some(steam_path) =
-            query_windows_registry_value(r"Software\Valve\Steam", "SteamPath")
+        if let Some(steam_path) = query_windows_registry_value(r"Software\Valve\Steam", "SteamPath")
         {
             steam_roots.push(steam_path);
         }
@@ -350,8 +375,12 @@ fn steam_common_roots() -> Vec<PathBuf> {
         steam_roots.extend([
             home.join(".steam").join("steam"),
             home.join(".local").join("share").join("Steam"),
-            home.join(".var").join("app").join("com.valvesoftware.Steam")
-                .join(".local").join("share").join("Steam"),
+            home.join(".var")
+                .join("app")
+                .join("com.valvesoftware.Steam")
+                .join(".local")
+                .join("share")
+                .join("Steam"),
         ]);
     }
     #[cfg(target_os = "macos")]
@@ -388,7 +417,9 @@ fn steam_common_roots() -> Vec<PathBuf> {
 }
 
 fn path_key(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/").to_ascii_lowercase()
+    path.to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase()
 }
 
 fn parse_libraryfolders_vdf(contents: &str) -> Vec<PathBuf> {
@@ -458,8 +489,7 @@ fn ea_games_roots() -> Vec<PathBuf> {
 #[cfg(windows)]
 fn registry_install_paths() -> (Option<PathBuf>, Option<PathBuf>) {
     let generals_key = r"SOFTWARE\Electronic Arts\EA Games\Generals";
-    let zero_hour_key =
-        r"SOFTWARE\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour";
+    let zero_hour_key = r"SOFTWARE\Electronic Arts\EA Games\Command and Conquer Generals Zero Hour";
     (
         query_windows_registry_value(generals_key, "InstallPath"),
         query_windows_registry_value(zero_hour_key, "InstallPath"),
@@ -543,8 +573,16 @@ mod tests {
         "#;
         let paths = parse_libraryfolders_vdf(vdf);
         assert_eq!(paths.len(), 3);
-        assert!(paths.iter().any(|path| path.to_string_lossy().ends_with("SteamLibrary")));
-        assert!(paths.iter().any(|path| path.to_string_lossy().ends_with("Steam")));
+        assert!(
+            paths
+                .iter()
+                .any(|path| path.to_string_lossy().ends_with("SteamLibrary"))
+        );
+        assert!(
+            paths
+                .iter()
+                .any(|path| path.to_string_lossy().ends_with("Steam"))
+        );
     }
 
     #[test]
@@ -559,8 +597,14 @@ mod tests {
         "#;
         fs::write(&path, source).unwrap();
         let parsed = read_config(&path).unwrap();
-        assert_eq!(parsed.generals_dir, Some(PathBuf::from("C:/Games/Generals")));
-        assert_eq!(parsed.zero_hour_dir, Some(PathBuf::from("D:/Games/Zero Hour")));
+        assert_eq!(
+            parsed.generals_dir,
+            Some(PathBuf::from("C:/Games/Generals"))
+        );
+        assert_eq!(
+            parsed.zero_hour_dir,
+            Some(PathBuf::from("D:/Games/Zero Hour"))
+        );
         assert_eq!(parsed.mods_dir, Some(PathBuf::from("./mods")));
         fs::remove_file(path).unwrap();
     }
@@ -568,13 +612,23 @@ mod tests {
     #[test]
     fn supported_command_line_options_preserve_path_values() {
         let options = AssetDiscoveryOptions::from_args([
-            "--generals-dir", "C:/Games/Generals",
-            "--zh-dir", "D:/Games/Zero Hour",
-            "--mods-dir", "./mods",
+            "--generals-dir",
+            "C:/Games/Generals",
+            "--zh-dir",
+            "D:/Games/Zero Hour",
+            "--mods-dir",
+            "./mods",
             "--some-other-option",
-        ]).unwrap();
-        assert_eq!(options.generals_dir, Some(PathBuf::from("C:/Games/Generals")));
-        assert_eq!(options.zero_hour_dir, Some(PathBuf::from("D:/Games/Zero Hour")));
+        ])
+        .unwrap();
+        assert_eq!(
+            options.generals_dir,
+            Some(PathBuf::from("C:/Games/Generals"))
+        );
+        assert_eq!(
+            options.zero_hour_dir,
+            Some(PathBuf::from("D:/Games/Zero Hour"))
+        );
         assert_eq!(options.mods_dir, Some(PathBuf::from("./mods")));
     }
 }
