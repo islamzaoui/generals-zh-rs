@@ -11,6 +11,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   check-windows:
@@ -21,6 +22,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo check --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh --all-targets
-      - run: cargo clippy --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh --all-targets
-      - run: cargo test --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh
+      - uses: Swatinem/rust-cache@v2
+      - name: Check and lint
+        run: cargo clippy --locked --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh --all-targets -- -D warnings
+      - name: Run tests
+        run: cargo test --locked --package sage-platform --package sage-w3d --package sage-render --package game-client --package generals-zh
