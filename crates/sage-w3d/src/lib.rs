@@ -9,7 +9,8 @@ mod assets;
 
 pub use assets::{
     W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox, W3dCompressedAnimation,
-    W3dCompressedChannel, W3dEmitter, W3dHierarchy, W3dHlod, W3dMesh, W3dPivot,
+    W3dCompressedChannel, W3dEmitter, W3dEmitterInfo, W3dHierarchy, W3dHlod,
+    W3dHlodLevel, W3dHlodSubObject, W3dMesh, W3dPivot,
     W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
 };
 
@@ -121,6 +122,16 @@ pub enum W3dError {
         element_size: usize,
         /// Actual byte length of the array payload.
         actual: usize,
+    },
+    /// A triangle references a UV index beyond the decoded texture-coordinate array.
+    #[error("W3D triangle {triangle} references UV {index}, but mesh has {texcoord_count} UVs")]
+    InvalidTextureCoordinateIndex {
+        /// Index of the malformed triangle.
+        triangle: usize,
+        /// UV index referenced by the triangle.
+        index: u32,
+        /// Number of decoded texture coordinates.
+        texcoord_count: usize,
     },
     /// A triangle references a vertex beyond the mesh inventory.
     #[error("W3D triangle {triangle} references vertex {index}, but mesh has {vertex_count} vertices")]

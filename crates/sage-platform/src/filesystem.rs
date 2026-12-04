@@ -1,6 +1,13 @@
 //! Portable filesystem operations used by platform-facing subsystems.
 
-use std::{fs::OpenOptions, io::Write, path::{Path, PathBuf}, sync::atomic::{AtomicU64, Ordering}};\n\nstatic TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
+use std::{
+    fs::OpenOptions,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 use crate::PlatformError;
 

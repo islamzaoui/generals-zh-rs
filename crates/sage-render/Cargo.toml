@@ -13,4 +13,6 @@ sage-math.workspace = true
 sage-w3d.workspace = true
 sage-platform.workspace = true
 wgpu.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
 thiserror.workspace = true

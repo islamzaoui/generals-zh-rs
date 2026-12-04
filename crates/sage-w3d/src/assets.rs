@@ -69,6 +69,12 @@ pub struct W3dMesh {
     pub normals: Vec<W3dVertex>,
     /// Decoded triangle records and face planes.
     pub triangles: Vec<W3dTriangle>,
+    /// First texture-stage UV coordinates, with V converted to runtime convention.
+    pub texcoords: Vec<[f32; 2]>,
+    /// Per-triangle texture-coordinate indices where explicitly present.
+    pub triangle_texcoord_indices: Vec<[u32; 3]>,
+    /// First material-pass diffuse color values as RGBA bytes.
+    pub vertex_colors: Vec<[u8; 4]>,
     /// Optional per-vertex skin bone indices.
     pub skin_influences: Vec<W3dSkinInfluence>,
     /// Texture filenames declared in the material table.
@@ -222,10 +228,40 @@ pub struct W3dCompressedAnimation {
     pub decoded_channels: Vec<W3dCompressedChannel>,
 }
 
-/// HLOD object with retained LOD, aggregate, and proxy definitions.
+/// A model attached to a hierarchy bone in an HLOD level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dHlodSubObject {
+    /// Hierarchy pivot index.
+    pub bone_index: u32,
+    /// Fully qualified render object name.
+    pub name: String,
+}
+
+/// One level-of-detail array in an HLOD object.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dHlodLevel {
+    /// Screen-size threshold for selecting this level.
+    pub max_screen_size: f32,
+    /// Render sub-objects in this level.
+    pub models: Vec<W3dHlodSubObject>,
+}
+
+/// Hierarchical LOD asset and its hierarchy-to-model references.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dHlod {
-    /// Original HLOD child chunks.
+    /// File format version.
+    pub version: u32,
+    /// Declared number of LOD levels.
+    pub lod_count: u32,
+    /// HLOD render-object name.
+    pub name: String,
+    /// Associated hierarchy name.
+    pub hierarchy_name: String,
+    /// Decoded LOD arrays.
+    pub lods: Vec<W3dHlodLevel>,
+    /// Proxy objects retained as typed bone/name references.
+    pub proxies: Vec<W3dHlodSubObject>,
+    /// Original HLOD child chunks, including aggregate data.
     pub chunks: Vec<W3dChunk>,
 }
 
@@ -246,14 +282,53 @@ pub struct W3dBox {
     pub extent: [f32; 3],
 }
 
-/// Particle emitter header and retained definition chunks.
+/// Base particle-emitter parameters from W3D_CHUNK_EMITTER_INFO.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dEmitterInfo {
+    /// Texture filename.
+    pub texture_filename: String,
+    /// Initial particle size.
+    pub start_size: f32,
+    /// Final particle size.
+    pub end_size: f32,
+    /// Particle lifetime in seconds.
+    pub lifetime: f32,
+    /// Emission rate.
+    pub emission_rate: f32,
+    /// Maximum particle emissions.
+    pub max_emissions: f32,
+    /// Randomized particle velocity factor.
+    pub velocity_random: f32,
+    /// Randomized particle position factor.
+    pub position_random: f32,
+    /// Particle fade duration.
+    pub fade_time: f32,
+    /// Gravity applied to particles.
+    pub gravity: f32,
+    /// Collision elasticity.
+    pub elasticity: f32,
+    /// Initial velocity vector.
+    pub velocity: [f32; 3],
+    /// Acceleration vector.
+    pub acceleration: [f32; 3],
+    /// Initial RGBA color.
+    pub start_color: [u8; 4],
+    /// Final RGBA color.
+    pub end_color: [u8; 4],
+}
+
+/// Particle emitter header and decoded base parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dEmitter {
     /// File format version.
     pub version: u32,
     /// Emitter name.
     pub name: String,
-    /// Original emitter definition chunks.
+    /// Version-one particle parameters, when present.
+    pub info: Option<W3dEmitterInfo>,
+    /// Raw version-two definition, when present.
+    pub info_v2: Option<Vec<u8>>,
+    /// Original emitter definition chunks for unported properties and keyframes.
     pub chunks: Vec<W3dChunk>,
 }
 
@@ -273,9 +348,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x100 => decode_hierarchy(root).map(W3dAsset::Hierarchy),
         0x200 => decode_animation(root).map(W3dAsset::Animation),
         0x280 => decode_compressed_animation(root).map(W3dAsset::CompressedAnimation),
-        0x700 => Ok(W3dAsset::Hlod(W3dHlod {
-            chunks: root.children.clone(),
-        })),
+        0x700 => decode_hlod(root).map(W3dAsset::Hlod),
         0x740 => decode_box(root).map(W3dAsset::Box),
         0x500 => decode_emitter(root).map(W3dAsset::Emitter),
         kind => Ok(W3dAsset::Other {
@@ -422,6 +495,44 @@ fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
             }
         }
     }
+
+    // Use the first material pass and first texture stage as the base UV set.
+    let first_pass = root.children.iter().find(|c| c.header.chunk_type == 0x038);
+    let first_stage = first_pass.and_then(|pass| pass.children.iter()
+        .find(|c| c.header.chunk_type == 0x048));
+    let texcoord_bytes = first_stage.and_then(|stage| stage.children.iter()
+        .find(|c| c.header.chunk_type == 0x04a)).map(|chunk| chunk.data.as_slice());
+    let texcoords = if let Some(bytes) = texcoord_bytes {
+        if bytes.len() % 8 != 0 { return Err(invalid_array(0x000, 0x04a, 8, bytes.len())); }
+        bytes.chunks_exact(8).map(|entry| [f32_at(entry, 0), 1.0 - f32_at(entry, 4)]).collect()
+    } else { Vec::new() };
+    let triangle_texcoord_indices = if let Some(bytes) = first_stage.and_then(|stage| stage.children.iter()
+        .find(|c| c.header.chunk_type == 0x04b)).map(|chunk| chunk.data.as_slice()) {
+        if bytes.len() % 12 != 0 { return Err(invalid_array(0x000, 0x04b, 12, bytes.len())); }
+        let parsed: Vec<[u32; 3]> = bytes.chunks_exact(12)
+            .map(|entry| [u32_at(entry, 0), u32_at(entry, 4), u32_at(entry, 8)]).collect();
+        if parsed.len() != triangle_count as usize {
+            return Err(invalid_array(0x000, 0x04b, 12, bytes.len()));
+        }
+        for (triangle_index, indices) in parsed.iter().enumerate() {
+            for index in indices {
+                if *index as usize >= texcoords.len() {
+                    return Err(W3dError::InvalidTextureCoordinateIndex {
+                        triangle: triangle_index, index: *index, texcoord_count: texcoords.len(),
+                    });
+                }
+            }
+        }
+        parsed
+    } else { Vec::new() };
+    let vertex_colors = if let Some(bytes) = first_pass.and_then(|pass| pass.children.iter()
+        .find(|c| c.header.chunk_type == 0x03b)).map(|chunk| chunk.data.as_slice()) {
+        if bytes.len() != vertex_count as usize * 4 {
+            return Err(invalid_array(0x000, 0x03b, 4, bytes.len()));
+        }
+        bytes.chunks_exact(4).map(|rgba| [rgba[0], rgba[1], rgba[2], rgba[3]]).collect()
+    } else { Vec::new() };
+
     Ok(W3dMesh {
         version: u32_at(data, 0), attributes: u32_at(data, 4),
         name: name(&data[8..24]), container_name: name(&data[24..40]),
@@ -432,7 +543,8 @@ fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         face_channels: u32_at(data, 72), bounds_min: vec3(data, 76),
         bounds_max: vec3(data, 88), sphere_center: vec3(data, 100),
         sphere_radius: f32_at(data, 112), vertices, normals, triangles,
-        skin_influences, textures, vertex_material_names, chunks: root.children.clone(),
+        texcoords, triangle_texcoord_indices, vertex_colors, skin_influences,
+        textures, vertex_material_names, chunks: root.children.clone(),
     })
 }
 fn decode_hierarchy(root: &W3dChunk) -> Result<W3dHierarchy, W3dError> {
@@ -610,24 +722,102 @@ fn decode_compressed_animation(root: &W3dChunk) -> Result<W3dCompressedAnimation
     })
 }
 
+fn decode_hlod_subobjects(
+    array: &W3dChunk,
+) -> Result<(f32, Vec<W3dHlodSubObject>), W3dError> {
+    let header = child(array, 0x703)?;
+    ensure(header, 8, array.header.chunk_type, 0x703)?;
+    let count = u32_at(header, 0) as usize;
+    let objects: Vec<_> = array.children.iter().filter(|c| c.header.chunk_type == 0x704).collect();
+    if objects.len() != count { return Err(W3dError::InvalidPivotData); }
+    let mut models = Vec::with_capacity(count);
+    for object in objects {
+        ensure(&object.data, 68, array.header.chunk_type, 0x704)?;
+        models.push(W3dHlodSubObject {
+            bone_index: u32_at(&object.data, 0),
+            name: name(&object.data[4..68]),
+        });
+    }
+    Ok((f32_at(header, 4), models))
+}
+
+fn decode_hlod(root: &W3dChunk) -> Result<W3dHlod, W3dError> {
+    let header = child(root, 0x701)?;
+    ensure(header, 40, 0x700, 0x701)?;
+    let lod_count = u32_at(header, 4);
+    let arrays: Vec<_> = root.children.iter().filter(|c| c.header.chunk_type == 0x702).collect();
+    if arrays.len() != lod_count as usize { return Err(W3dError::InvalidPivotData); }
+    let mut lods = Vec::with_capacity(arrays.len());
+    for array in arrays {
+        let (max_screen_size, models) = decode_hlod_subobjects(array)?;
+        lods.push(W3dHlodLevel { max_screen_size, models });
+    }
+    let mut proxies = Vec::new();
+    if let Some(proxy_array) = root.children.iter().find(|c| c.header.chunk_type == 0x706) {
+        for proxy in proxy_array.children.iter().filter(|c| c.header.chunk_type == 0x704) {
+            ensure(&proxy.data, 68, 0x706, 0x704)?;
+            proxies.push(W3dHlodSubObject {
+                bone_index: u32_at(&proxy.data, 0),
+                name: name(&proxy.data[4..68]),
+            });
+        }
+    }
+    Ok(W3dHlod {
+        version: u32_at(header, 0),
+        lod_count,
+        name: name(&header[8..24]),
+        hierarchy_name: name(&header[24..40]),
+        lods,
+        proxies,
+        chunks: root.children.clone(),
+    })
+}
+
 fn decode_box(root: &W3dChunk) -> Result<W3dBox, W3dError> {
-    ensure(&root.data, 76, 0x740, 0x740)?;
+    // W3dRGBStruct is four bytes (RGB plus pad), followed by two vectors.
+    ensure(&root.data, 68, 0x740, 0x740)?;
     Ok(W3dBox {
         version: u32_at(&root.data, 0),
         attributes: u32_at(&root.data, 4),
         name: name(&root.data[8..40]),
-        color: vec3(&root.data, 40),
-        center: vec3(&root.data, 52),
-        extent: vec3(&root.data, 64),
+        color: [
+            f32::from(root.data[40]) / 255.0,
+            f32::from(root.data[41]) / 255.0,
+            f32::from(root.data[42]) / 255.0,
+        ],
+        center: vec3(&root.data, 44),
+        extent: vec3(&root.data, 56),
     })
 }
 
 fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
     let data = child(root, 0x501)?;
     ensure(data, 20, 0x500, 0x501)?;
+    let info = optional_child(root, 0x503).map(|bytes| {
+        ensure(bytes, 332, 0x500, 0x503)?;
+        Ok::<W3dEmitterInfo, W3dError>(W3dEmitterInfo {
+            texture_filename: name(&bytes[..260]),
+            start_size: f32_at(bytes, 260),
+            end_size: f32_at(bytes, 264),
+            lifetime: f32_at(bytes, 268),
+            emission_rate: f32_at(bytes, 272),
+            max_emissions: f32_at(bytes, 276),
+            velocity_random: f32_at(bytes, 280),
+            position_random: f32_at(bytes, 284),
+            fade_time: f32_at(bytes, 288),
+            gravity: f32_at(bytes, 292),
+            elasticity: f32_at(bytes, 296),
+            velocity: vec3(bytes, 300),
+            acceleration: vec3(bytes, 312),
+            start_color: [bytes[324], bytes[325], bytes[326], bytes[327]],
+            end_color: [bytes[328], bytes[329], bytes[330], bytes[331]],
+        })
+    }).transpose()?;
     Ok(W3dEmitter {
         version: u32_at(data, 0),
         name: name(&data[4..20]),
+        info,
+        info_v2: optional_child(root, 0x504).map(ToOwned::to_owned),
         chunks: root.children.clone(),
     })
 }
