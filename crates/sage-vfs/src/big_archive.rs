@@ -83,7 +83,7 @@ impl BigArchive {
                 return Err(super::VfsError::InvalidBigDirectory(path));
             }
             let key = super::normalize_vfs_path(name);
-            if entries.insert(key, Entry { offset, size }).is_some() {
+            if key.is_empty() || entries.insert(key, Entry { offset, size }).is_some() {
                 return Err(super::VfsError::InvalidBigDirectory(path));
             }
             cursor = name_end + 1;
@@ -96,6 +96,11 @@ impl BigArchive {
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Returns normalized virtual file names in deterministic order.
+    pub fn file_names(&self) -> impl Iterator<Item = &str> {
+        self.entries.keys().map(String::as_str)
     }
 
     /// Returns whether a path exists in this archive (case-insensitive).
@@ -165,6 +170,7 @@ mod tests {
         assert_eq!(archive.len(), 1);
         assert!(archive.contains("data/test.INI"));
         assert_eq!(archive.read("DATA\\TEST.ini"), Some(payload.as_slice()));
+        assert_eq!(archive.file_names().collect::<Vec<_>>(), vec!["data/test.ini"]);
         drop(archive);
         std::fs::remove_file(path).unwrap();
     }
