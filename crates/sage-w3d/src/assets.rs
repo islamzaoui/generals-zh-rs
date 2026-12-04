@@ -67,6 +67,14 @@ pub struct W3dMesh {
     pub vertices: Vec<W3dVertex>,
     /// Decoded object-space vertex normals.
     pub normals: Vec<W3dVertex>,
+    /// Decoded object-space vertex tangents.
+    pub tangents: Vec<W3dVertex>,
+    /// Decoded object-space vertex binormals.
+    pub binormals: Vec<W3dVertex>,
+    /// Per-vertex shade indices.
+    pub vertex_shade_indices: Vec<u32>,
+    /// Optional original mesh user text.
+    pub user_text: Option<String>,
     /// Decoded triangle records and face planes.
     pub triangles: Vec<W3dTriangle>,
     /// Optional axis-aligned collision/culling tree.

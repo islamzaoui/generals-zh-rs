@@ -185,6 +185,30 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
 }
 
 #[test]
+fn mesh_decodes_tangents_binormals_shade_indices_and_user_text() {
+    let mut header = vec![0; 116];
+    header[44..48].copy_from_slice(&1_u32.to_le_bytes());
+    let mut vector = Vec::new();
+    for value in [1.0_f32, 0.0, 0.0] {
+        vector.extend_from_slice(&value.to_le_bytes());
+    }
+    let root = container(0, vec![
+        leaf(0x1f, header),
+        leaf(0x002, vector.clone()),
+        leaf(0x003, vector.clone()),
+        leaf(0x060, vector.clone()),
+        leaf(0x061, vector),
+        leaf(0x022, 7_u32.to_le_bytes().to_vec()),
+        leaf(0x00c, b"tank mesh notes\0".to_vec()),
+    ]);
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
+    assert_eq!(mesh.tangents[0].value, [1.0, 0.0, 0.0]);
+    assert_eq!(mesh.binormals[0].value, [1.0, 0.0, 0.0]);
+    assert_eq!(mesh.vertex_shade_indices, [7]);
+    assert_eq!(mesh.user_text.as_deref(), Some("tank mesh notes"));
+}
+
+#[test]
 fn mesh_decodes_aab_tree_leaf_polygon_ranges() {
     let mut header = vec![0; 116];
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());

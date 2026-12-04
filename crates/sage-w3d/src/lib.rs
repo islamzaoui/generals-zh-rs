@@ -38,6 +38,10 @@ pub enum W3dChunkType {
     Vertices = 0x002,
     /// Mesh vertex-normal array.
     VertexNormals = 0x003,
+    /// Mesh user text string.
+    MeshUserText = 0x00c,
+    /// Per-vertex shade index array.
+    VertexShadeIndices = 0x022,
     /// Mesh user text.
     MeshUserText = 0x00c,
     /// Mesh vertex influences.
@@ -46,6 +50,10 @@ pub enum W3dChunkType {
     MeshHeader3 = 0x01f,
     /// Mesh triangle array.
     Triangles = 0x020,
+    /// Mesh vertex tangent array.
+    VertexTangents = 0x060,
+    /// Mesh vertex binormal array.
+    VertexBinormals = 0x061,
     /// Axis-aligned bounding-box tree wrapper.
     AabTree = 0x090,
     /// Axis-aligned bounding-box tree header.

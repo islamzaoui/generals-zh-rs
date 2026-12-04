@@ -249,6 +249,30 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         decoded
     } else { Vec::new() };
 
+    let tangents = optional_child(root, 0x060)
+        .map(|bytes| decode_vec3_array(bytes, 0x000, 0x060))
+        .transpose()?.unwrap_or_default();
+    if !tangents.is_empty() && tangents.len() != vertex_count {
+        return Err(invalid_array(0x000, 0x060, 12, tangents.len() * 12));
+    }
+    let binormals = optional_child(root, 0x061)
+        .map(|bytes| decode_vec3_array(bytes, 0x000, 0x061))
+        .transpose()?.unwrap_or_default();
+    if !binormals.is_empty() && binormals.len() != vertex_count {
+        return Err(invalid_array(0x000, 0x061, 12, binormals.len() * 12));
+    }
+    let vertex_shade_indices = if let Some(bytes) = optional_child(root, 0x022) {
+        if bytes.len() != vertex_count.checked_mul(4)
+            .ok_or_else(|| invalid_array(0x000, 0x022, 4, bytes.len()))?
+        {
+            return Err(invalid_array(0x000, 0x022, 4, bytes.len()));
+        }
+        bytes.chunks_exact(4).map(|entry| u32_at(entry, 0)).collect()
+    } else {
+        Vec::new()
+    };
+    let user_text = optional_child(root, 0x00c).map(name);
+
     let triangles = if let Some(bytes) = optional_child(root, 0x020) {
         if bytes.len() % 32 != 0 { return Err(invalid_array(0x000, 0x020, 32, bytes.len())); }
         let parsed: Vec<W3dTriangle> = bytes.chunks_exact(32).map(|entry| W3dTriangle {
@@ -356,7 +380,8 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         bounds_max: vec3(data, 88),
         sphere_center: vec3(data, 100),
         sphere_radius: f32_at(data, 112),
-        vertices, normals, triangles, texcoords, triangle_texcoord_indices,
+        vertices, normals, tangents, binormals, vertex_shade_indices, user_text,
+        triangles, texcoords, triangle_texcoord_indices,
         vertex_colors, skin_influences, aab_tree, material_info, shaders, vertex_materials,
         material_passes, textures, vertex_material_names, chunks: root.children.clone(),
     })
