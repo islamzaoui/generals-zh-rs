@@ -12,3 +12,4 @@ workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 bitflags.workspace = true
+encoding_rs.workspace = true
