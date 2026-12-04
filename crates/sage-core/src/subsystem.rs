@@ -195,11 +195,13 @@ mod tests {
         manager.draw_all();
         manager.reset_all().unwrap();
         manager.shutdown_all();
-        assert_eq!(*events.lock().unwrap(), [
+        let actual = events.lock().unwrap().clone();
+        let expected = [
             "init:audio", "init:render", "post:audio", "post:render",
             "update:audio", "update:render", "draw:audio", "draw:render",
             "reset:render", "reset:audio", "stop:render", "stop:audio",
-        ]);
+        ].map(str::to_owned);
+        assert_eq!(actual, expected.to_vec());
     }
 
     #[test]
@@ -210,6 +212,8 @@ mod tests {
         manager.register(Box::new(TestSubsystem { name: "second", events: Arc::clone(&events), fail: true })).unwrap();
         assert!(manager.initialize_all().is_err());
         assert!(!manager.is_ready());
-        assert_eq!(*events.lock().unwrap(), ["init:first", "init:second", "stop:first"]);
+        let actual = events.lock().unwrap().clone();
+        let expected = ["init:first", "init:second", "stop:first"].map(str::to_owned);
+        assert_eq!(actual, expected.to_vec());
     }
 }
