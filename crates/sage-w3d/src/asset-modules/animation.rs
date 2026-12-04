@@ -19,7 +19,7 @@ pub(super) fn decode_hierarchy(root: &W3dChunk) -> Result<W3dHierarchy, W3dError
         .and_then(|n| n.checked_mul(60))
         .ok_or(W3dError::InvalidPivotData)?;
     if pivots_data.len() != expected {
-        return Err(W3dError::InvalidHlodArray);
+        return Err(W3dError::InvalidPivotData);
     }
     let mut pivots = Vec::with_capacity(pivot_count as usize);
     for p in pivots_data.chunks_exact(60) {

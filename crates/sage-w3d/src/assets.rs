@@ -376,6 +376,11 @@ mod mesh;
 mod animation;
 #[path = "asset-modules/objects.rs"]
 mod objects;
+pub(super) use animation::{
+    decode_adaptive_delta_channel,
+    decode_classic_bit_channels,
+    decode_compressed_bit_channels,
+};
 #[cfg(test)]
 #[path = "asset-modules/tests.rs"]
 mod tests;

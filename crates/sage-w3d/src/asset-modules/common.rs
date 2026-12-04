@@ -1,3 +1,8 @@
+//! Shared bounded binary reader helpers for W3D chunk decoders.
+
+use crate::{W3dChunk, W3dError};
+use super::W3dVertex;
+
 pub(super) fn child(root: &W3dChunk, kind: u32) -> Result<&[u8], W3dError> {
     root.children
         .iter()
