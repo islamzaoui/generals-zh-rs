@@ -84,6 +84,14 @@ impl AssetLocations {
         if !self.zero_hour_dir.is_dir() {
             return Err(VfsError::MissingGameAssets("Command & Conquer: Generals – Zero Hour"));
         }
+        if self.mods_dir.exists() && !self.mods_dir.is_dir() {
+            return Err(VfsError::InvalidMount(self.mods_dir.clone()));
+        }
+        if let Some(user_maps_dir) = &self.user_maps_dir {
+            if !user_maps_dir.is_dir() {
+                return Err(VfsError::InvalidMount(user_maps_dir.clone()));
+            }
+        }
         validate_required_archives(
             &self.generals_dir,
             "Generals",
