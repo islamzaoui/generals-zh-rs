@@ -156,13 +156,13 @@ impl<const N: usize> BitFlags<N> {
 
     /// Returns the name for a bit, when present in the supplied name table.
     #[must_use]
-    pub fn bit_name(index: usize, names: &[&str]) -> Option<&str> {
+    pub fn bit_name<'a>(index: usize, names: &'a [&'a str]) -> Option<&'a str> {
         (index < N).then(|| names.get(index).copied()).flatten()
     }
 
     /// Returns the name of an enabled bit.
     #[must_use]
-    pub fn bit_name_if_set(&self, index: usize, names: &[&str]) -> Option<&str> {
+    pub fn bit_name_if_set<'a>(&self, index: usize, names: &'a [&'a str]) -> Option<&'a str> {
         self.test(index).then(|| Self::bit_name(index, names)).flatten()
     }
 
