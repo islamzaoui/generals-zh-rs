@@ -107,6 +107,12 @@ pub fn discover_asset_locations(
     let config_path = options.config_path.clone().or_else(default_config_path);
     let config = match config_path.as_deref() {
         Some(path) if path.is_file() => read_config(path)?,
+        Some(path) if options.config_path.is_some() => {
+            return Err(VfsError::InvalidConfig {
+                path: path.to_path_buf(),
+                message: "configuration file does not exist".to_string(),
+            });
+        }
         _ => ConfigPaths::default(),
     };
 
@@ -154,8 +160,7 @@ pub fn discover_asset_locations(
     let user_maps_dir = options
         .user_maps_dir
         .or(config.user_maps_dir)
-        .or_else(default_user_maps_dir)
-        .filter(|path| path.is_dir());
+        .or_else(|| default_user_maps_dir().filter(|path| path.is_dir()));
 
     let locations = AssetLocations {
         generals_dir,
@@ -505,12 +510,13 @@ mod tests {
         "#;
         let paths = parse_libraryfolders_vdf(vdf);
         assert_eq!(paths.len(), 3);
-        assert!(paths.iter().any(|path| path.ends_with("SteamLibrary")));
-        assert!(paths.iter().any(|path| path.ends_with("Steam")));
+        assert!(paths.iter().any(|path| path.to_string_lossy().ends_with("SteamLibrary")));
+        assert!(paths.iter().any(|path| path.to_string_lossy().ends_with("Steam")));
     }
 
     #[test]
-    fn parses_paths_section() {
+    fn parses_paths_section_from_config_file() {
+        let path = env::temp_dir().join(format!("generals-zh-config-{}.toml", std::process::id()));
         let source = r#"
             [paths]
             generals_dir = "C:/Games/Generals"
@@ -518,10 +524,12 @@ mod tests {
             mods_dir = "./mods"
             user_maps_dir = "C:/Users/Test/Documents/Maps"
         "#;
-        let document = source.parse::<DocumentMut>().unwrap();
-        let paths = document.get("paths").and_then(Item::as_table).unwrap();
-        assert_eq!(paths.get("generals_dir").and_then(Item::as_str), Some("C:/Games/Generals"));
-        assert_eq!(paths.get("zero_hour_dir").and_then(Item::as_str), Some("D:/Games/Zero Hour"));
+        fs::write(&path, source).unwrap();
+        let parsed = read_config(&path).unwrap();
+        assert_eq!(parsed.generals_dir, Some(PathBuf::from("C:/Games/Generals")));
+        assert_eq!(parsed.zero_hour_dir, Some(PathBuf::from("D:/Games/Zero Hour")));
+        assert_eq!(parsed.mods_dir, Some(PathBuf::from("./mods")));
+        fs::remove_file(path).unwrap();
     }
 
     #[test]
