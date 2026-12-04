@@ -246,7 +246,7 @@ impl WgpuRenderer {
             label: Some("sage-render-material-layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -532,11 +532,36 @@ impl WgpuRenderer {
     ///
     /// # Errors
     /// Returns an error if the surface or material shader state cannot be rendered.
+    /// Draws W3D material batches in the opaque world pass.
+    ///
+    /// # Errors
+    /// Returns an error if the surface or material state cannot be rendered.
     pub fn render_material_batches(
         &mut self,
         clear: [f64; 4],
         batches: &[GpuMaterialBatch],
         texture_cache: &HashMap<String, GpuTexture>,
+    ) -> Result<(), RenderError> {
+        self.render_material_batches_in_pass(
+            clear, batches, texture_cache, RenderPassKind::Opaque, 0.0,
+        )
+    }
+
+    /// Draws W3D material batches in the selected specialized scene pass.
+    ///
+    /// Each W3D texture stage resolves independently from the uploaded texture cache;
+    /// absent names use the white fallback texture. The frame clock drives animated
+    /// W3D texture mappers.
+    ///
+    /// # Errors
+    /// Returns an error for invalid time, unsupported shader state, or surface failure.
+    pub fn render_material_batches_in_pass(
+        &mut self,
+        clear: [f64; 4],
+        batches: &[GpuMaterialBatch],
+        texture_cache: &HashMap<String, GpuTexture>,
+        pass_kind: RenderPassKind,
+        time_seconds: f32,
     ) -> Result<(), RenderError> {
         let texture_sets: Vec<GpuTextureSet> = batches.iter().map(|batch| {
             let layers: [&GpuTexture; 4] = std::array::from_fn(|stage_index| {
@@ -554,52 +579,25 @@ impl WgpuRenderer {
             shader: batch.shader,
             stage_count: batch.stage_count,
         }).collect();
-        self.render(clear, &draws)
-    }
-
-    /// Uploads W3D geometry using this renderer's buffer layouts.
-    ///
-    /// # Errors
-    /// Returns an error when W3D geometry cannot be uploaded.
-    pub fn upload_mesh(&self, mesh: &sage_w3d::W3dMesh) -> Result<GpuMesh, RenderError> {
-        GpuMesh::from_w3d(&self.device, mesh, &self.transform_layout, &self.bone_layout)
-    }
-
-    /// Uploads one set of GPU mesh batches for a selected W3D material pass and texture stage.
-    ///
-    /// Each returned batch carries its shader and texture table IDs so the game
-    /// client can resolve the corresponding GPU resources before submitting draws.
-    ///
-    /// # Errors
-    /// Returns an error if the pass/stage is absent or the geometry is invalid.
-    pub fn upload_mesh_material_batches(
-        &self,
-        mesh: &sage_w3d::W3dMesh,
-        pass_index: usize,
-        stage_index: usize,
-    ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
-        GpuMesh::from_w3d_material_batches(
-            &self.device,
-            mesh,
-            pass_index,
-            stage_index,
-            &self.transform_layout,
-            &self.bone_layout,
-        )
-    }
-
-    /// Uploads every texture stage for one W3D material pass.
-    ///
-    /// # Errors
-    /// Returns an error if the pass or one of its references is invalid.
-    pub fn upload_mesh_material_pass_batches(
-        &self,
-        mesh: &sage_w3d::W3dMesh,
-        pass_index: usize,
-    ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
-        GpuMesh::from_w3d_full_material_pass_batches(
-            &self.device, mesh, pass_index, &self.transform_layout, &self.bone_layout,
-        )
+        let empty: [MeshDraw<'_>; 0] = [];
+        let scene = match pass_kind {
+            RenderPassKind::Opaque => RenderScene {
+                opaque: &draws, terrain: &empty, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
+            },
+            RenderPassKind::Terrain => RenderScene {
+                opaque: &empty, terrain: &draws, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
+            },
+            RenderPassKind::Shadow => RenderScene {
+                opaque: &empty, terrain: &empty, shadows: &draws, water: &empty, sprites: &empty, time_seconds,
+            },
+            RenderPassKind::Water => RenderScene {
+                opaque: &empty, terrain: &empty, shadows: &empty, water: &draws, sprites: &empty, time_seconds,
+            },
+            RenderPassKind::Sprite => RenderScene {
+                opaque: &empty, terrain: &empty, shadows: &empty, water: &empty, sprites: &draws, time_seconds,
+            },
+        };
+        self.render_scene(clear, &scene)
     }
 
     /// Replaces the view-projection matrix used for all meshes in subsequent frames.

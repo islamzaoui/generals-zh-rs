@@ -6,8 +6,40 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use sage_render::{GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderScene, W3dPose, WgpuRenderer};
+use sage_render::{decode_dds, decode_tga, GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderPassKind, RenderScene, W3dPose, WgpuRenderer};
+use sage_vfs::VirtualFileSystem;
 use winit::{dpi::PhysicalSize, window::Window};
+
+/// Uploaded geometry and textures for one decoded W3D mesh.
+pub struct PreparedW3dMesh {
+    batches: Vec<GpuMaterialBatch>,
+    textures: HashMap<String, GpuTexture>,
+}
+
+impl PreparedW3dMesh {
+    /// Number of face-material batches created from the source W3D mesh.
+    #[must_use]
+    pub fn batch_count(&self) -> usize { self.batches.len() }
+
+    /// Applies one evaluated hierarchy pose to every material batch.
+    ///
+    /// # Errors
+    /// Returns an error when the hierarchy exceeds the bounded skinning palette.
+    pub fn apply_pose(&self, renderer: &WgpuRenderer, pose: &W3dPose) -> Result<(), RenderError> {
+        for batch in &self.batches {
+            batch.mesh.set_skinning_matrices(renderer.queue(), &pose.skinning_matrices)?;
+        }
+        Ok(())
+    }
+
+    /// Updates the model transform on every material batch.
+    pub fn set_transform(&self, renderer: &WgpuRenderer, transform: glam::Mat4) {
+        for batch in &self.batches {
+            batch.mesh.set_transform(renderer.queue(), transform);
+        }
+    }
+}
+
 
 /// Owns the renderer used by the game client's live presentation loop.
 ///
@@ -29,6 +61,58 @@ impl GameClientRenderer {
     /// Reconfigures the presentation surface after a physical window resize.
     pub fn resize(&mut self, size: PhysicalSize<u32>) {
         self.renderer.resize(size);
+    }
+
+    /// Decodes and uploads every material pass and referenced TGA/DDS texture.
+    ///
+    /// Texture paths are resolved through the same mounted virtual filesystem
+    /// used for retail game assets and mods. Repeated texture names are only
+    /// decoded and uploaded once.
+    ///
+    /// # Errors
+    /// Returns an error for malformed W3D geometry, missing referenced textures,
+    /// unsupported image encodings, or GPU upload failures.
+    pub fn prepare_w3d_mesh(
+        &self,
+        mesh: &sage_w3d::W3dMesh,
+        vfs: &VirtualFileSystem,
+    ) -> Result<PreparedW3dMesh, RenderError> {
+        let mut batches = Vec::new();
+        for pass_index in 0..mesh.material_passes.len() {
+            batches.extend(self.renderer.upload_mesh_material_pass_batches(mesh, pass_index)?);
+        }
+        let mut textures = HashMap::new();
+        for batch in &batches {
+            for name in batch.texture_stage_names.iter().flatten() {
+                if textures.contains_key(name) { continue; }
+                let bytes = vfs.read(name)
+                    .map_err(|error| RenderError::Texture(format!("could not read W3D texture {name}: {error}")))?
+                    .ok_or_else(|| RenderError::Texture(format!("W3D texture {name} is not mounted in the virtual filesystem")))?;
+                let decoded = if bytes.starts_with(b"DDS ") {
+                    decode_dds(&bytes)
+                } else {
+                    decode_tga(&bytes)
+                }.map_err(|error| RenderError::Texture(format!("could not decode W3D texture {name}: {error}")))?;
+                textures.insert(name.clone(), self.renderer.upload_texture(&decoded)?);
+            }
+        }
+        Ok(PreparedW3dMesh { batches, textures })
+    }
+
+    /// Renders a prepared W3D mesh through a selected scene pass.
+    ///
+    /// # Errors
+    /// Returns an error for invalid shader state, frame time, or surface failure.
+    pub fn render_prepared_mesh(
+        &mut self,
+        clear: [f64; 4],
+        mesh: &PreparedW3dMesh,
+        pass: RenderPassKind,
+        time_seconds: f32,
+    ) -> Result<(), RenderError> {
+        self.renderer.render_material_batches_in_pass(
+            clear, &mesh.batches, &mesh.textures, pass, time_seconds,
+        )
     }
 
     /// Uploads every stage of one W3D material pass.
