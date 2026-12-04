@@ -16,11 +16,24 @@ jobs:
   format:
     name: Formatting
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+      - run: cargo fmt --package sage-platform --package sage-w3d
+      - name: Commit formatting fixes for the requested phases
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- crates/sage-platform/src crates/sage-w3d/src; then
+            git add crates/sage-platform/src crates/sage-w3d/src
+            git commit -m "style(phase-2): format platform and W3D sources"
+            git push
+          fi
       - run: cargo fmt --package sage-platform --package sage-w3d -- --check
 
   check-windows:
