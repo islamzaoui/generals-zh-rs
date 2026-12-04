@@ -7,7 +7,10 @@
 
 mod assets;
 
-pub use assets::{decode_assets, W3dAnimation, W3dAsset, W3dBox, W3dCompressedAnimation, W3dEmitter, W3dHierarchy, W3dHlod, W3dMesh, W3dPivot};
+pub use assets::{
+    W3dAnimation, W3dAsset, W3dBox, W3dCompressedAnimation, W3dEmitter, W3dHierarchy, W3dHlod,
+    W3dMesh, W3dPivot, decode_assets,
+};
 
 /// Maximum accepted nesting depth for untrusted W3D data.
 pub const MAX_CHUNK_DEPTH: usize = 64;
@@ -88,7 +91,12 @@ pub enum W3dError {
     MissingRequiredChunk { parent: u32, child: u32 },
     /// A typed chunk header is shorter than its fixed structure.
     #[error("W3D chunk {child:#x} under {parent:#x} needs {expected} bytes, found {actual}")]
-    InvalidHeaderSize { parent: u32, child: u32, expected: usize, actual: usize },
+    InvalidHeaderSize {
+        parent: u32,
+        child: u32,
+        expected: usize,
+        actual: usize,
+    },
     /// A hierarchy pivot array disagrees with the declared pivot count.
     #[error("W3D hierarchy pivot array does not match its declared count")]
     InvalidPivotData,

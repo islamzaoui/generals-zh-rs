@@ -17,7 +17,9 @@ impl PlatformFileSystem {
     ///
     /// # Errors
     /// Returns an error if the operating system cannot determine the current directory.
-    pub fn current_dir() -> Result<PathBuf, PlatformError> { Ok(std::env::current_dir()?) }
+    pub fn current_dir() -> Result<PathBuf, PlatformError> {
+        Ok(std::env::current_dir()?)
+    }
 
     /// Resolves a path to its canonical absolute form.
     ///
@@ -97,15 +99,21 @@ impl PlatformFileSystem {
 
     /// Returns whether a path currently exists.
     #[must_use]
-    pub fn exists(path: impl AsRef<Path>) -> bool { path.as_ref().exists() }
+    pub fn exists(path: impl AsRef<Path>) -> bool {
+        path.as_ref().exists()
+    }
 
     /// Returns whether a path is a regular file.
     #[must_use]
-    pub fn is_file(path: impl AsRef<Path>) -> bool { path.as_ref().is_file() }
+    pub fn is_file(path: impl AsRef<Path>) -> bool {
+        path.as_ref().is_file()
+    }
 
     /// Returns whether a path is a directory.
     #[must_use]
-    pub fn is_dir(path: impl AsRef<Path>) -> bool { path.as_ref().is_dir() }
+    pub fn is_dir(path: impl AsRef<Path>) -> bool {
+        path.as_ref().is_dir()
+    }
 
     /// Returns metadata for a path.
     ///
@@ -141,7 +149,10 @@ mod tests {
         let copy = nested.join("copy.bin");
         PlatformFileSystem::create_dir_all(&nested).unwrap();
         PlatformFileSystem::write(&source, b"portable filesystem").unwrap();
-        assert_eq!(PlatformFileSystem::read(&source).unwrap(), b"portable filesystem");
+        assert_eq!(
+            PlatformFileSystem::read(&source).unwrap(),
+            b"portable filesystem"
+        );
         assert!(PlatformFileSystem::is_file(&source));
         assert_eq!(PlatformFileSystem::copy(&source, &copy).unwrap(), 19);
         assert_eq!(PlatformFileSystem::read_dir(&nested).unwrap().len(), 2);
