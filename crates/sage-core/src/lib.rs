@@ -6,9 +6,9 @@
 
 #![warn(missing_docs)]
 
-pub mod crc32;
 #[path = "bit-flags.rs"]
 pub mod bit_flags;
+pub mod crc32;
 #[path = "name-key.rs"]
 pub mod name_key;
 pub mod random;

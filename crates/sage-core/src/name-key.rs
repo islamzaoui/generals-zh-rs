@@ -19,7 +19,9 @@ impl NameKey {
     pub const INVALID: Self = Self(NAMEKEY_INVALID);
     /// Returns whether this key refers to an allocated name.
     #[must_use]
-    pub const fn is_valid(self) -> bool { self.0 != NAMEKEY_INVALID }
+    pub const fn is_valid(self) -> bool {
+        self.0 != NAMEKEY_INVALID
+    }
 }
 
 /// Name-to-ID registry matching case-sensitive and lowercase C++ lookup paths.
@@ -33,7 +35,9 @@ pub struct NameKeyGenerator {
 impl NameKeyGenerator {
     /// Creates an uninitialized name-key registry.
     #[must_use]
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     /// Clears all names and returns the registry to its uninitialized state.
     pub fn clear(&mut self) {
@@ -49,18 +53,24 @@ impl NameKeyGenerator {
     }
 
     /// Resets the registry to an empty initialized state.
-    pub fn reset(&mut self) { self.init(); }
+    pub fn reset(&mut self) {
+        self.init();
+    }
 
     /// Returns whether init has established the first valid key ID.
     #[must_use]
-    pub const fn is_initialized(&self) -> bool { self.next_id != NAMEKEY_INVALID }
+    pub const fn is_initialized(&self) -> bool {
+        self.next_id != NAMEKEY_INVALID
+    }
 
     /// Interns a case-sensitive name, preserving its exact spelling.
     ///
     /// # Panics
     ///
     /// Panics if the retail name-key ordinal range is exhausted.
-    pub fn name_to_key(&mut self, name: &str) -> NameKey { self.intern(name) }
+    pub fn name_to_key(&mut self, name: &str) -> NameKey {
+        self.intern(name)
+    }
 
     /// Interns a name after ASCII-lowercasing it, preserving retail
     /// `nameToLowercaseKey` semantics.
@@ -75,17 +85,26 @@ impl NameKeyGenerator {
     /// Resolves a key to its stored spelling.
     #[must_use]
     pub fn key_to_name(&self, key: NameKey) -> Option<&str> {
-        if !key.is_valid() { return None; }
-        usize::try_from(key.0 - 1).ok().and_then(|index| self.names.get(index)).map(String::as_str)
+        if !key.is_valid() {
+            return None;
+        }
+        usize::try_from(key.0 - 1)
+            .ok()
+            .and_then(|index| self.names.get(index))
+            .map(String::as_str)
     }
 
     /// Returns the next ID that would be assigned.
     #[must_use]
-    pub const fn next_id(&self) -> u32 { self.next_id }
+    pub const fn next_id(&self) -> u32 {
+        self.next_id
+    }
 
     /// Verifies the retail startup invariant for the next key ID.
     #[must_use]
-    pub const fn verify_next_id(&self, expected: u32) -> bool { self.next_id == expected }
+    pub const fn verify_next_id(&self, expected: u32) -> bool {
+        self.next_id == expected
+    }
 
     /// Inserts the three Zero Hour compatibility names used by the retail startup CRC path.
     pub fn sync_zero_hour_retail_keys(&mut self) -> [NameKey; 3] {
@@ -97,9 +116,17 @@ impl NameKeyGenerator {
     }
 
     fn intern(&mut self, name: &str) -> NameKey {
-        assert_ne!(self.next_id, NAMEKEY_INVALID, "NameKeyGenerator::init must run before name interning");
-        if let Some(key) = self.by_name.get(name) { return *key; }
-        assert!(self.next_id <= NAMEKEY_MAX, "retail name-key ordinal range exhausted");
+        assert_ne!(
+            self.next_id, NAMEKEY_INVALID,
+            "NameKeyGenerator::init must run before name interning"
+        );
+        if let Some(key) = self.by_name.get(name) {
+            return *key;
+        }
+        assert!(
+            self.next_id <= NAMEKEY_MAX,
+            "retail name-key ordinal range exhausted"
+        );
         let key = NameKey(self.next_id);
         self.next_id += 1;
         let owned = name.to_owned();
@@ -111,7 +138,7 @@ impl NameKeyGenerator {
 
 #[cfg(test)]
 mod tests {
-    use super::{NameKey, NameKeyGenerator, NAMEKEY_INVALID};
+    use super::{NAMEKEY_INVALID, NameKey, NameKeyGenerator};
 
     #[test]
     fn ids_start_at_one_and_case_sensitive_lookup_is_distinct() {
@@ -148,7 +175,10 @@ mod tests {
     fn reset_restarts_id_allocation_and_retail_sync_is_stable() {
         let mut names = NameKeyGenerator::new();
         names.init();
-        assert_eq!(names.sync_zero_hour_retail_keys().map(|key| key.0), [1, 2, 3]);
+        assert_eq!(
+            names.sync_zero_hour_retail_keys().map(|key| key.0),
+            [1, 2, 3]
+        );
         names.reset();
         assert_eq!(names.name_to_key("new"), NameKey(1));
         assert!(names.verify_next_id(2));
