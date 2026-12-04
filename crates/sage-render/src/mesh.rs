@@ -1,5 +1,7 @@
 //! GPU-ready vertex formats and W3D mesh buffer upload.
 
+use std::collections::BTreeMap;
+
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
