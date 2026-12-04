@@ -298,28 +298,22 @@ fn has_archive_set(directory: &Path, required: &[&str]) -> bool {
     if !directory.is_dir() {
         return false;
     }
-    let mut names = BTreeSet::new();
-    let mut pending = vec![directory.to_path_buf()];
-    while let Some(current) = pending.pop() {
-        let Ok(entries) = fs::read_dir(current) else {
-            continue;
-        };
-        for entry in entries.filter_map(Result::ok) {
-            let Ok(file_type) = entry.file_type() else {
-                continue;
-            };
-            let path = entry.path();
-            if file_type.is_dir() {
-                pending.push(path);
-            } else if file_type.is_file()
-                && path.extension().is_some_and(|extension| {
-                    extension.to_string_lossy().eq_ignore_ascii_case("big")
-                })
-            {
-                names.insert(path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase());
+    let Ok(entries) = fs::read_dir(directory) else {
+        return false;
+    };
+    let names = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let file_type = entry.file_type().ok()?;
+            if !file_type.is_file() {
+                return None;
             }
-        }
-    }
+            let path = entry.path();
+            path.extension()
+                .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("big"))
+                .then(|| path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase())
+        })
+        .collect::<BTreeSet<_>>();
     required
         .iter()
         .all(|name| names.contains(&name.to_ascii_lowercase()))
@@ -509,6 +503,28 @@ fn registry_install_paths() -> (Option<PathBuf>, Option<PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asset_detection_does_not_select_a_parent_of_two_installations() {
+        let root = env::temp_dir().join(format!("sage-vfs-steam-root-{}", std::process::id()));
+        let generals = root.join("Command and Conquer Generals");
+        let zero_hour = root.join("Command and Conquer Generals Zero Hour");
+        fs::create_dir_all(&generals).unwrap();
+        fs::create_dir_all(&zero_hour).unwrap();
+        for name in GENERALS_REQUIRED_ARCHIVES {
+            fs::write(generals.join(name), b"").unwrap();
+        }
+        for name in ZERO_HOUR_REQUIRED_ARCHIVES {
+            fs::write(zero_hour.join(name), b"").unwrap();
+        }
+
+        assert!(!has_archive_set(&root, GENERALS_REQUIRED_ARCHIVES));
+        assert!(!has_archive_set(&root, ZERO_HOUR_REQUIRED_ARCHIVES));
+        assert!(has_archive_set(&generals, GENERALS_REQUIRED_ARCHIVES));
+        assert!(has_archive_set(&zero_hour, ZERO_HOUR_REQUIRED_ARCHIVES));
+
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn parses_new_and_legacy_steam_libraryfolder_formats() {
