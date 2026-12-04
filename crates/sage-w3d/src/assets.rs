@@ -511,7 +511,99 @@ pub struct W3dEmitterInfo {
     pub end_color: [u8; 4],
 }
 
-/// Particle emitter header and decoded base parameters.
+
+/// Parameters used by W3D's randomized particle creation and velocity systems.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dVolumeRandomizer {
+    /// Randomizer class identifier.
+    pub class_id: u32,
+    /// First randomizer parameter.
+    pub value1: f32,
+    /// Second randomizer parameter.
+    pub value2: f32,
+    /// Third randomizer parameter.
+    pub value3: f32,
+    /// Reserved values retained from the file.
+    pub reserved: [u32; 4],
+}
+
+/// Decoded version-two particle-emitter properties.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dEmitterInfoV2 {
+    /// Number of particles emitted in each burst.
+    pub burst_size: u32,
+    /// Particle creation-volume randomizer.
+    pub creation_volume: W3dVolumeRandomizer,
+    /// Particle velocity randomizer.
+    pub velocity_randomizer: W3dVolumeRandomizer,
+    /// Velocity directed outward from the creation origin.
+    pub outward_velocity: f32,
+    /// Inherited velocity factor.
+    pub inherited_velocity: f32,
+    /// Particle rendering shader state.
+    pub shader: W3dShader,
+    /// Particle render mode.
+    pub render_mode: u32,
+    /// Texture frame-grid mode.
+    pub frame_mode: u32,
+    /// Reserved values retained from the file.
+    pub reserved: [u32; 6],
+}
+
+/// One particle color keyframe.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dEmitterColorKey {
+    /// Time position within the particle lifetime.
+    pub time: f32,
+    /// RGBA color.
+    pub color: [u8; 4],
+}
+
+/// One particle scalar keyframe for opacity or size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dEmitterScalarKey {
+    /// Time position within the particle lifetime.
+    pub time: f32,
+    /// Opacity or particle size at this time.
+    pub value: f32,
+}
+
+/// Decoded animated particle properties and their randomization ranges.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dEmitterProperties {
+    /// Per-channel random color range.
+    pub color_random: [u8; 4],
+    /// Random opacity amount.
+    pub opacity_random: f32,
+    /// Random size amount.
+    pub size_random: f32,
+    /// Color animation keyframes.
+    pub color_keys: Vec<W3dEmitterColorKey>,
+    /// Opacity animation keyframes.
+    pub opacity_keys: Vec<W3dEmitterScalarKey>,
+    /// Size animation keyframes.
+    pub size_keys: Vec<W3dEmitterScalarKey>,
+}
+
+/// Additional delayed-start metadata for a particle emitter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dEmitterExtraInfo {
+    /// Time offset before the emitter starts.
+    pub future_start_time: f32,
+    /// Reserved values retained from the file.
+    pub padding: [u32; 9],
+}
+
+/// User-defined emitter metadata.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dEmitterUserData {
+    /// Application-defined emitter user-data type.
+    pub kind: u32,
+    /// UTF-8-lossy string parameter retained as a string.
+    pub string_parameter: String,
+}
+
+/// Particle emitter header and decoded parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dEmitter {
     /// File format version.
@@ -520,8 +612,14 @@ pub struct W3dEmitter {
     pub name: String,
     /// Version-one particle parameters, when present.
     pub info: Option<W3dEmitterInfo>,
-    /// Raw version-two definition, when present.
-    pub info_v2: Option<Vec<u8>>,
+    /// Decoded version-two particle parameters, when present.
+    pub info_v2: Option<W3dEmitterInfoV2>,
+    /// Animated and randomized particle properties, when present.
+    pub properties: Option<W3dEmitterProperties>,
+    /// Delayed-start metadata, when present.
+    pub extra_info: Option<W3dEmitterExtraInfo>,
+    /// User-defined emitter metadata chunks.
+    pub user_data: Vec<W3dEmitterUserData>,
     /// Original emitter definition chunks for unported properties and keyframes.
     pub chunks: Vec<W3dChunk>,
 }

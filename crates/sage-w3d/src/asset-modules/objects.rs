@@ -4,7 +4,9 @@ use crate::{W3dChunk, W3dError};
 
 use super::{
     common::{child, ensure, f32_at, name, optional_child, u32_at, vec3},
-    W3dBox, W3dEmitter, W3dEmitterInfo, W3dHlod, W3dHlodLevel, W3dHlodSubObject,
+    W3dBox, W3dEmitter, W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterInfo,
+    W3dEmitterInfoV2, W3dEmitterProperties, W3dEmitterScalarKey, W3dEmitterUserData,
+    W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dShader, W3dVolumeRandomizer,
 };
 
 fn decode_hlod_subobjects(
@@ -75,6 +77,115 @@ pub(super) fn decode_box(root: &W3dChunk) -> Result<W3dBox, W3dError> {
     })
 }
 
+fn decode_volume_randomizer(data: &[u8], offset: usize) -> W3dVolumeRandomizer {
+    W3dVolumeRandomizer {
+        class_id: u32_at(data, offset),
+        value1: f32_at(data, offset + 4),
+        value2: f32_at(data, offset + 8),
+        value3: f32_at(data, offset + 12),
+        reserved: [
+            u32_at(data, offset + 16),
+            u32_at(data, offset + 20),
+            u32_at(data, offset + 24),
+            u32_at(data, offset + 28),
+        ],
+    }
+}
+
+fn decode_shader_record(data: &[u8]) -> Result<W3dShader, W3dError> {
+    ensure(data, 16, 0x500, 0x504)?;
+    Ok(W3dShader {
+        depth_compare: data[0],
+        depth_mask: data[1],
+        color_mask: data[2],
+        destination_blend: data[3],
+        fog_function: data[4],
+        primary_gradient: data[5],
+        secondary_gradient: data[6],
+        source_blend: data[7],
+        texturing: data[8],
+        detail_color_function: data[9],
+        detail_alpha_function: data[10],
+        shader_preset: data[11],
+        alpha_test: data[12],
+        post_detail_color_function: data[13],
+        post_detail_alpha_function: data[14],
+        reserved: data[15],
+    })
+}
+
+fn decode_emitter_info_v2(data: &[u8]) -> Result<W3dEmitterInfoV2, W3dError> {
+    ensure(data, 124, 0x500, 0x504)?;
+    let mut reserved = [0; 6];
+    for (index, value) in reserved.iter_mut().enumerate() {
+        *value = u32_at(data, 100 + index * 4);
+    }
+    Ok(W3dEmitterInfoV2 {
+        burst_size: u32_at(data, 0),
+        creation_volume: decode_volume_randomizer(data, 4),
+        velocity_randomizer: decode_volume_randomizer(data, 36),
+        outward_velocity: f32_at(data, 68),
+        inherited_velocity: f32_at(data, 72),
+        shader: decode_shader_record(&data[76..92])?,
+        render_mode: u32_at(data, 92),
+        frame_mode: u32_at(data, 96),
+        reserved,
+    })
+}
+
+fn decode_emitter_properties(data: &[u8]) -> Result<W3dEmitterProperties, W3dError> {
+    ensure(data, 40, 0x500, 0x505)?;
+    let color_count = usize::try_from(u32_at(data, 0))
+        .map_err(|_| W3dError::InvalidEmitterProperties)?;
+    let opacity_count = usize::try_from(u32_at(data, 4))
+        .map_err(|_| W3dError::InvalidEmitterProperties)?;
+    let size_count = usize::try_from(u32_at(data, 8))
+        .map_err(|_| W3dError::InvalidEmitterProperties)?;
+    let total_keys = color_count.checked_add(opacity_count)
+        .and_then(|n| n.checked_add(size_count))
+        .filter(|n| *n <= 1_048_576)
+        .ok_or(W3dError::InvalidEmitterProperties)?;
+    let expected = 40usize.checked_add(total_keys.checked_mul(8).ok_or(W3dError::InvalidEmitterProperties)?)
+        .ok_or(W3dError::InvalidEmitterProperties)?;
+    if data.len() != expected {
+        return Err(W3dError::InvalidHeaderSize {
+            parent: 0x500, child: 0x505, expected, actual: data.len(),
+        });
+    }
+    let color_random = [data[12], data[13], data[14], data[15]];
+    let opacity_random = f32_at(data, 16);
+    let size_random = f32_at(data, 20);
+    let mut offset = 40;
+    let mut color_keys = Vec::with_capacity(color_count);
+    for _ in 0..color_count {
+        color_keys.push(W3dEmitterColorKey {
+            time: f32_at(data, offset),
+            color: [data[offset + 4], data[offset + 5], data[offset + 6], data[offset + 7]],
+        });
+        offset += 8;
+    }
+    let mut opacity_keys = Vec::with_capacity(opacity_count);
+    for _ in 0..opacity_count {
+        opacity_keys.push(W3dEmitterScalarKey {
+            time: f32_at(data, offset),
+            value: f32_at(data, offset + 4),
+        });
+        offset += 8;
+    }
+    let mut size_keys = Vec::with_capacity(size_count);
+    for _ in 0..size_count {
+        size_keys.push(W3dEmitterScalarKey {
+            time: f32_at(data, offset),
+            value: f32_at(data, offset + 4),
+        });
+        offset += 8;
+    }
+    Ok(W3dEmitterProperties {
+        color_random, opacity_random, size_random,
+        color_keys, opacity_keys, size_keys,
+    })
+}
+
 pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
     let data = child(root, 0x501)?;
     ensure(data, 20, 0x500, 0x501)?;
@@ -98,11 +209,44 @@ pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
             end_color: [bytes[328], bytes[329], bytes[330], bytes[331]],
         })
     }).transpose()?;
+    let info_v2 = optional_child(root, 0x504).map(decode_emitter_info_v2).transpose()?;
+    let properties = optional_child(root, 0x505).map(decode_emitter_properties).transpose()?;
+    let extra_info = optional_child(root, 0x50d).map(|bytes| {
+        ensure(bytes, 40, 0x500, 0x50d)?;
+        let mut padding = [0; 9];
+        for (index, value) in padding.iter_mut().enumerate() {
+            *value = u32_at(bytes, 4 + index * 4);
+        }
+        Ok::<W3dEmitterExtraInfo, W3dError>(W3dEmitterExtraInfo {
+            future_start_time: f32_at(bytes, 0),
+            padding,
+        })
+    }).transpose()?;
+    let mut user_data = Vec::new();
+    for chunk in root.children.iter().filter(|c| c.header.chunk_type == 0x502) {
+        ensure(&chunk.data, 8, 0x500, 0x502)?;
+        let string_size = usize::try_from(u32_at(&chunk.data, 4))
+            .map_err(|_| W3dError::InvalidEmitterProperties)?;
+        let expected = 8usize.checked_add(string_size)
+            .ok_or(W3dError::InvalidEmitterProperties)?;
+        if chunk.data.len() != expected {
+            return Err(W3dError::InvalidHeaderSize {
+                parent: 0x500, child: 0x502, expected, actual: chunk.data.len(),
+            });
+        }
+        user_data.push(W3dEmitterUserData {
+            kind: u32_at(&chunk.data, 0),
+            string_parameter: String::from_utf8_lossy(&chunk.data[8..]).into_owned(),
+        });
+    }
     Ok(W3dEmitter {
         version: u32_at(data, 0),
         name: name(&data[4..20]),
         info,
-        info_v2: optional_child(root, 0x504).map(ToOwned::to_owned),
+        info_v2,
+        properties,
+        extra_info,
+        user_data,
         chunks: root.children.clone(),
     })
 }

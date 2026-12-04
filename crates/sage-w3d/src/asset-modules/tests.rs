@@ -185,6 +185,39 @@ fn mesh_decodes_vertex_materials_shaders_and_pass_indices() {
 }
 
 #[test]
+fn mesh_decodes_aab_tree_leaf_polygon_ranges() {
+    let mut header = vec![0; 116];
+    header[40..44].copy_from_slice(&1_u32.to_le_bytes());
+    header[44..48].copy_from_slice(&3_u32.to_le_bytes());
+    let mut triangle = vec![0; 32];
+    triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
+    triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
+    let mut aab_header = vec![0; 32];
+    aab_header[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    aab_header[4..8].copy_from_slice(&1_u32.to_le_bytes());
+    let mut node = vec![0; 32];
+    node[12..16].copy_from_slice(&1.0_f32.to_le_bytes());
+    node[16..20].copy_from_slice(&1.0_f32.to_le_bytes());
+    node[20..24].copy_from_slice(&1.0_f32.to_le_bytes());
+    node[24..28].copy_from_slice(&0x8000_0000_u32.to_le_bytes());
+    node[28..32].copy_from_slice(&1_u32.to_le_bytes());
+    let aab = container(0x090, vec![
+        leaf(0x091, aab_header),
+        leaf(0x092, 0_u32.to_le_bytes().to_vec()),
+        leaf(0x093, node),
+    ]);
+    let root = container(0, vec![
+        leaf(0x1f, header), leaf(0x002, vec![0; 36]),
+        leaf(0x020, triangle), aab,
+    ]);
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else { panic!("mesh expected") };
+    let tree = mesh.aab_tree.unwrap();
+    assert_eq!(tree.node_count, 1);
+    assert!(tree.nodes[0].is_leaf());
+    assert_eq!(tree.polygon_indices, [0]);
+}
+
+#[test]
 fn mesh_decodes_first_pass_uvs_and_diffuse_vertex_colors() {
     let mut header = vec![0; 116];
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());
@@ -250,6 +283,52 @@ fn box_decodes_packed_rgb_and_aligned_vectors() {
     let W3dAsset::Box(box_asset) = decoded else { panic!("box expected") };
     assert_eq!(box_asset.color, [1.0, 128.0 / 255.0, 0.0]);
     assert_eq!(box_asset.center, [1.0, 2.0, 3.0]);
+}
+
+#[test]
+fn emitter_decodes_v2_properties_user_data_and_extra_info() {
+    let mut header = vec![0; 20];
+    header[4..8].copy_from_slice(b"Fire");
+    let mut info_v2 = vec![0; 124];
+    info_v2[0..4].copy_from_slice(&12_u32.to_le_bytes());
+    info_v2[68..72].copy_from_slice(&2.5_f32.to_le_bytes());
+    info_v2[72..76].copy_from_slice(&0.75_f32.to_le_bytes());
+    info_v2[92..96].copy_from_slice(&1_u32.to_le_bytes());
+    info_v2[96..100].copy_from_slice(&2_u32.to_le_bytes());
+
+    let mut properties = vec![0; 56];
+    properties[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    properties[4..8].copy_from_slice(&1_u32.to_le_bytes());
+    properties[8..12].copy_from_slice(&1_u32.to_le_bytes());
+    properties[12..16].copy_from_slice(&[255, 128, 64, 255]);
+    properties[16..20].copy_from_slice(&0.2_f32.to_le_bytes());
+    properties[20..24].copy_from_slice(&0.3_f32.to_le_bytes());
+    properties[40..44].copy_from_slice(&0.0_f32.to_le_bytes());
+    properties[44..48].copy_from_slice(&[255, 0, 0, 255]);
+    properties[48..52].copy_from_slice(&0.5_f32.to_le_bytes());
+    properties[52..56].copy_from_slice(&0.8_f32.to_le_bytes());
+
+    let mut extra = vec![0; 40];
+    extra[0..4].copy_from_slice(&1.25_f32.to_le_bytes());
+    let mut user = Vec::new();
+    user.extend_from_slice(&7_u32.to_le_bytes());
+    user.extend_from_slice(&4_u32.to_le_bytes());
+    user.extend_from_slice(b"test");
+    let root = container(0x500, vec![
+        leaf(0x501, header),
+        leaf(0x504, info_v2),
+        leaf(0x505, properties),
+        leaf(0x50d, extra),
+        leaf(0x502, user),
+    ]);
+    let W3dAsset::Emitter(emitter) = decode_asset(&root).unwrap() else { panic!("emitter expected") };
+    assert_eq!(emitter.info_v2.unwrap().burst_size, 12);
+    let props = emitter.properties.unwrap();
+    assert_eq!(props.color_keys[0].color, [255, 0, 0, 255]);
+    assert_eq!(props.opacity_keys[0].value, 0.5);
+    assert_eq!(props.size_keys[0].value, 0.8);
+    assert_eq!(emitter.extra_info.unwrap().future_start_time, 1.25);
+    assert_eq!(emitter.user_data[0].string_parameter, "test");
 }
 
 #[test]

@@ -11,7 +11,9 @@ pub use assets::{
     W3dAabTree, W3dAabTreeNode, W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox,
     W3dCompressedAnimation,
     W3dBitChannel, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
-    W3dEmitterInfo, W3dHierarchy, W3dHlod, W3dMaterialInfo, W3dMaterialPass,
+    W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterInfo, W3dEmitterInfoV2,
+    W3dEmitterProperties, W3dEmitterScalarKey, W3dEmitterUserData, W3dVolumeRandomizer,
+    W3dHierarchy, W3dHlod, W3dMaterialInfo, W3dMaterialPass,
     W3dShader, W3dTextureStage, W3dVertexMaterial, W3dVertexMaterialInfo,
     W3dHlodLevel, W3dHlodSubObject, W3dMesh, W3dPivot,
     W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
@@ -124,6 +126,30 @@ pub enum W3dChunkType {
     Emitter = 0x500,
     /// Particle emitter header.
     EmitterHeader = 0x501,
+    /// Application-defined emitter user data.
+    EmitterUserData = 0x502,
+    /// Base particle parameters.
+    EmitterInfo = 0x503,
+    /// Extended version-two particle parameters.
+    EmitterInfoV2 = 0x504,
+    /// Animated emitter properties.
+    EmitterProperties = 0x505,
+    /// Obsolete standalone emitter color key.
+    ObsoleteEmitterColorKey = 0x506,
+    /// Obsolete standalone emitter opacity key.
+    ObsoleteEmitterOpacityKey = 0x507,
+    /// Obsolete standalone emitter size key.
+    ObsoleteEmitterSizeKey = 0x508,
+    /// Emitter line-rendering properties.
+    EmitterLineProperties = 0x509,
+    /// Emitter rotation keyframes.
+    EmitterRotationKeyframes = 0x50a,
+    /// Emitter texture-frame keyframes.
+    EmitterFrameKeyframes = 0x50b,
+    /// Emitter line blur-time keyframes.
+    EmitterBlurTimeKeyframes = 0x50c,
+    /// Additional emitter metadata.
+    EmitterExtraInfo = 0x50d,
     /// HLOD root chunk.
     Hlod = 0x700,
     /// HLOD root header.
@@ -184,6 +210,9 @@ pub enum W3dError {
     /// A hierarchy pivot array disagrees with the declared pivot count.
     #[error("W3D hierarchy pivot array does not match its declared count")]
     InvalidPivotData,
+    /// Emitter property keyframe counts or payload lengths are invalid.
+    #[error("W3D emitter properties have invalid keyframe counts or payload size")]
+    InvalidEmitterProperties,
     /// An HLOD array disagrees with its declared sub-object count.
     #[error("W3D HLOD array disagrees with its declared count")]
     InvalidHlodArray,
