@@ -103,8 +103,7 @@ impl VirtualFileSystem {
             return Err(VfsError::InvalidMount(root));
         }
 
-        self.mounts.push(Mount::Loose);
-        self.mount_paths.push(root.clone());
+        let mut discovered = BTreeMap::new();
         let mut pending = vec![root.clone()];
         while let Some(directory) = pending.pop() {
             let mut entries = fs::read_dir(&directory)?.collect::<Result<Vec<_>, _>>()?;
@@ -118,9 +117,15 @@ impl VirtualFileSystem {
                     let relative = path.strip_prefix(&root)
                         .map_err(|_| VfsError::InvalidMount(root.clone()))?;
                     let key = normalize_vfs_path(&relative.to_string_lossy());
-                    self.index.entry(key).or_insert_with(|| FileSource::Loose(path));
+                    discovered.entry(key).or_insert(FileSource::Loose(path));
                 }
             }
+        }
+
+        self.mounts.push(Mount::Loose);
+        self.mount_paths.push(root);
+        for (key, source) in discovered {
+            self.index.entry(key).or_insert(source);
         }
         Ok(())
     }
@@ -153,9 +158,11 @@ impl VirtualFileSystem {
     ///
     /// Returns an error if a directory cannot be enumerated or a BIGF archive is invalid.
     pub fn mount_asset_locations(&mut self, locations: &AssetLocations) -> Result<(), VfsError> {
-        self.mount_directory(&locations.mods_dir)?;
-        for archive in sorted_big_archives(&locations.mods_dir)? {
-            self.mount_big(archive)?;
+        if locations.mods_dir.is_dir() {
+            self.mount_directory(&locations.mods_dir)?;
+            for archive in sorted_big_archives(&locations.mods_dir)? {
+                self.mount_big(archive)?;
+            }
         }
 
         self.mount_directory(&locations.zero_hour_dir)?;
