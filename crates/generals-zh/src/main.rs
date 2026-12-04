@@ -2,10 +2,9 @@
 
 #![warn(missing_docs)]
 
-use anyhow::Result;
 use tracing::info;
 
-fn main() -> Result<()> {
+fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
@@ -15,6 +14,4 @@ fn main() -> Result<()> {
     );
     info!("Mods directory: ./mods");
     info!("Multiplayer backend: Steamworks SDK (Direct-to-Network)");
-
-    Ok(())
 }
