@@ -9,7 +9,7 @@ use std::sync::{
 
 use game_client::GameClientRenderer;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
-use sage_render::{MeshDraw, RenderScene};
+use sage_render::{MeshDraw, RenderLighting, RenderScene};
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use tracing::{error, info};
 use winit::{dpi::PhysicalSize, window::Window};
@@ -51,6 +51,7 @@ impl PlatformEventHandler for ClientApplication {
             water: &empty,
             sprites: &empty,
             time_seconds: 0.0,
+            lighting: RenderLighting::default(),
         };
         if let Err(failure) = renderer.render([0.025, 0.035, 0.055, 1.0], &scene) {
             error!(%failure, "Game-client frame submission failed");

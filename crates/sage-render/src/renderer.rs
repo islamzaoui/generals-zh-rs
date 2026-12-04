@@ -15,7 +15,7 @@ struct CameraUniform {
 
 use crate::pipeline::{
     create_depth_target, create_material_pipeline_for_pass, MaterialBinding, MaterialUniform,
-    RenderPassKind, VERTEX_ATTRIBUTES,
+    RenderLighting, RenderPassKind, VERTEX_ATTRIBUTES,
 };
 
 use crate::{
