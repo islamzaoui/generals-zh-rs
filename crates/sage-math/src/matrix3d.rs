@@ -120,10 +120,10 @@ impl Matrix3D {
 
     /// Scales the local X, Y and Z basis columns independently.
     pub fn scale(&mut self, x: f32, y: f32, z: f32) {
-        for row in 0..3 {
-            self.rows[row][0] *= x;
-            self.rows[row][1] *= y;
-            self.rows[row][2] *= z;
+        for row in &mut self.rows {
+            row[0] *= x;
+            row[1] *= y;
+            row[2] *= z;
         }
     }
 

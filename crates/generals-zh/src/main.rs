@@ -11,7 +11,7 @@ use std::{
 };
 
 use game_client::{GameClientRenderer, PreparedW3dMesh};
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Vec3};
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_render::{
     RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose,
