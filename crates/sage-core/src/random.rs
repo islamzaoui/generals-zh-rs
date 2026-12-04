@@ -112,6 +112,12 @@ impl GameRandom {
     #[must_use]
     pub const fn logic_state(&self) -> [u32; 6] { self.logic.0 }
 
+    /// Restores a previously captured six-word logic state.
+    pub fn restore_logic_state(&mut self, state: [u32; 6]) { self.logic = StreamState(state); }
+
+    /// Restores the logic stream from a base replay seed.
+    pub fn reset_logic_stream(&mut self) { self.logic = StreamState::seeded(self.base_seed); }
+
     /// Returns the CRC of the current logic state as little-endian words.
     #[must_use]
     pub fn logic_seed_crc(&self) -> u32 {
@@ -198,10 +204,15 @@ mod tests {
     #[test]
     fn seed_zero_matches_the_pinned_retail_random_sequence() {
         let mut random = GameRandom::new(0);
+        assert_eq!(random.logic_seed_crc(), 0x24FB_2593);
         let expected = [0x559A_51ED, 0x274E_A7F5, 0xE827_F7E0, 0x76B6_5632, 0x7F1B_3FEB];
         for value in expected {
             assert_eq!(random.next_u32(RandomStream::Logic), value);
         }
+        let snapshot = random.logic_state();
+        let next = random.next_u32(RandomStream::Logic);
+        random.restore_logic_state(snapshot);
+        assert_eq!(random.next_u32(RandomStream::Logic), next);
     }
 
     #[test]
