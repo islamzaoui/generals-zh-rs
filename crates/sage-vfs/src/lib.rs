@@ -3,6 +3,8 @@
 
 #![warn(missing_docs)]
 
+pub mod big_archive;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -16,6 +18,10 @@ pub enum VfsError {
     /// Invalid `.big` archive header.
     #[error("invalid BIG archive magic in `{0}`")]
     InvalidBigHeader(PathBuf),
+
+    /// BIGF directory entries or file ranges are malformed.
+    #[error("invalid BIG archive directory in `{0}`")]
+    InvalidBigDirectory(PathBuf),
 
     /// Required game installation directory was not found.
     #[error("could not locate required game assets for `{0}`")]
