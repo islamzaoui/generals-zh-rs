@@ -59,7 +59,7 @@ fn mesh_header_decodes_inventory_and_bounds() {
 
 #[test]
 fn mesh_decodes_fx_shader_technique_and_retains_constant_bytes() {
-    let mut header = vec![0; 116];
+    let header = vec![0; 116];
     let mut info = vec![0; 36];
     info[..8].copy_from_slice(b"Lighting");
     info[32] = 2;
