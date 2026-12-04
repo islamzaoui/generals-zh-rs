@@ -233,51 +233,51 @@ impl SchemaRegistry {
         })
     }
 }
-macro_rules! fields {
-    ($kind:ident: $($token:literal),* $(,)?) => {
-        $(FieldParse {
-            token: $token,
-            kind: FieldKind::$kind,
-        },)*
+macro_rules! field_table {
+    ($($kind:ident: $($token:literal),+ $(,)?);+ $(;)?) => {
+        &[
+            $($(
+                FieldParse {
+                    token: $token,
+                    kind: FieldKind::$kind,
+                },
+            )+)+
+        ]
     };
 }
 
-const WATER_SET_FIELDS: &[FieldParse] = &[
-    fields!(Text: "SkyTexture", "WaterTexture"),
-    fields!(
-        Rgba:
-            "Vertex00Color",
-            "Vertex10Color",
-            "Vertex01Color",
-            "Vertex11Color",
-            "DiffuseColor",
-            "TransparentDiffuseColor",
-    ),
-    fields!(Real: "UScrollPerMS", "VScrollPerMS", "SkyTexelsPerUnit"),
-    fields!(Int: "WaterRepeatCount"),
-];
+const WATER_SET_FIELDS: &[FieldParse] = field_table! {
+    Text: "SkyTexture", "WaterTexture";
+    Rgba:
+        "Vertex00Color",
+        "Vertex10Color",
+        "Vertex01Color",
+        "Vertex11Color",
+        "DiffuseColor",
+        "TransparentDiffuseColor";
+    Real: "UScrollPerMS", "VScrollPerMS", "SkyTexelsPerUnit";
+    Int: "WaterRepeatCount";
+};
 
-const WATER_TRANSPARENCY_FIELDS: &[FieldParse] = &[
-    fields!(Real: "TransparentWaterDepth", "TransparentWaterMinOpacity"),
-    fields!(Rgb: "StandingWaterColor", "RadarWaterColor"),
-    fields!(
-        Text:
-            "StandingWaterTexture",
-            "SkyboxTextureN",
-            "SkyboxTextureE",
-            "SkyboxTextureS",
-            "SkyboxTextureW",
-            "SkyboxTextureT",
-    ),
-    fields!(Bool: "AdditiveBlending"),
-];
+const WATER_TRANSPARENCY_FIELDS: &[FieldParse] = field_table! {
+    Real: "TransparentWaterDepth", "TransparentWaterMinOpacity";
+    Rgb: "StandingWaterColor", "RadarWaterColor";
+    Text:
+        "StandingWaterTexture",
+        "SkyboxTextureN",
+        "SkyboxTextureE",
+        "SkyboxTextureS",
+        "SkyboxTextureW",
+        "SkyboxTextureT";
+    Bool: "AdditiveBlending";
+};
 
-const RANK_FIELDS: &[FieldParse] = &[
-    fields!(Text: "RankName"),
-    fields!(Int: "SkillPointsNeeded"),
-    fields!(List: "SciencesGranted"),
-    fields!(UInt: "SciencePurchasePointsGranted"),
-];
+const RANK_FIELDS: &[FieldParse] = field_table! {
+    Text: "RankName";
+    Int: "SkillPointsNeeded";
+    List: "SciencesGranted";
+    UInt: "SciencePurchasePointsGranted";
+};
 
 const RAW_FIELDS: &[FieldParse] = &[FieldParse {
     token: "*",
