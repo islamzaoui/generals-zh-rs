@@ -77,6 +77,14 @@ pub struct W3dMesh {
     pub vertex_colors: Vec<[u8; 4]>,
     /// Optional per-vertex skin bone indices.
     pub skin_influences: Vec<W3dSkinInfluence>,
+    /// Declared material/pass inventory, when present.
+    pub material_info: Option<W3dMaterialInfo>,
+    /// Decoded fixed-function shader records.
+    pub shaders: Vec<W3dShader>,
+    /// Decoded vertex materials and fixed-function properties.
+    pub vertex_materials: Vec<W3dVertexMaterial>,
+    /// Decoded material passes and their stage bindings.
+    pub material_passes: Vec<W3dMaterialPass>,
     /// Texture filenames declared in the material table.
     pub textures: Vec<W3dTexture>,
     /// Vertex-material names declared in the material table.
@@ -85,6 +93,121 @@ pub struct W3dMesh {
     pub chunks: Vec<W3dChunk>,
 }
 
+
+
+/// Material counts declared by the material inventory chunk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W3dMaterialInfo {
+    /// Number of material passes.
+    pub pass_count: u32,
+    /// Number of vertex materials.
+    pub vertex_material_count: u32,
+    /// Number of shader records.
+    pub shader_count: u32,
+    /// Number of texture records.
+    pub texture_count: u32,
+}
+
+/// One 16-byte fixed-function W3D shader record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W3dShader {
+    /// Depth comparison enum value.
+    pub depth_compare: u8,
+    /// Depth write enable flag.
+    pub depth_mask: u8,
+    /// Legacy color mask byte.
+    pub color_mask: u8,
+    /// Destination blend function.
+    pub destination_blend: u8,
+    /// Legacy fog function byte.
+    pub fog_function: u8,
+    /// Primary gradient operation.
+    pub primary_gradient: u8,
+    /// Secondary gradient operation.
+    pub secondary_gradient: u8,
+    /// Source blend function.
+    pub source_blend: u8,
+    /// Whether texturing is enabled.
+    pub texturing: u8,
+    /// Detail color operation.
+    pub detail_color_function: u8,
+    /// Detail alpha operation.
+    pub detail_alpha_function: u8,
+    /// Legacy shader preset.
+    pub shader_preset: u8,
+    /// Whether alpha testing is enabled.
+    pub alpha_test: u8,
+    /// Post-detail color operation.
+    pub post_detail_color_function: u8,
+    /// Post-detail alpha operation.
+    pub post_detail_alpha_function: u8,
+    /// Reserved byte.
+    pub reserved: u8,
+}
+
+/// Fixed-function material properties stored in a W3D vertex-material record.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dVertexMaterialInfo {
+    /// Material flags and texture-coordinate mapper flags.
+    pub attributes: u32,
+    /// Ambient RGB color.
+    pub ambient: [u8; 3],
+    /// Diffuse RGB color.
+    pub diffuse: [u8; 3],
+    /// Specular RGB color.
+    pub specular: [u8; 3],
+    /// Emissive RGB color.
+    pub emissive: [u8; 3],
+    /// Specular shininess.
+    pub shininess: f32,
+    /// Material opacity.
+    pub opacity: f32,
+    /// Material translucency.
+    pub translucency: f32,
+}
+
+/// A named W3D vertex material and its optional mapper arguments.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dVertexMaterial {
+    /// Vertex-material name.
+    pub name: String,
+    /// Decoded fixed-function properties.
+    pub info: Option<W3dVertexMaterialInfo>,
+    /// First-stage texture mapper arguments.
+    pub mapper_args0: Option<String>,
+    /// Second-stage texture mapper arguments.
+    pub mapper_args1: Option<String>,
+}
+
+/// One texture stage inside a W3D material pass.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dTextureStage {
+    /// One texture ID shared by the pass or one ID per triangle.
+    pub texture_ids: Vec<u32>,
+    /// Stage UV coordinates, with V converted to runtime convention.
+    pub texcoords: Vec<[f32; 2]>,
+    /// Per-triangle indices into the decoded stage UV array.
+    pub triangle_texcoord_indices: Vec<[u32; 3]>,
+}
+
+/// One material pass and its vertex, face, and texture-stage bindings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dMaterialPass {
+    /// Vertex-material IDs, either one ID or one per vertex.
+    pub vertex_material_ids: Vec<u32>,
+    /// Shader IDs, either one ID or one per triangle.
+    pub shader_ids: Vec<u32>,
+    /// Optional FX shader IDs.
+    pub fx_shader_ids: Vec<u32>,
+    /// Per-vertex diffuse color values (RGBA).
+    pub diffuse_colors: Vec<[u8; 4]>,
+    /// Per-vertex diffuse illumination values (RGB).
+    pub diffuse_illumination: Vec<[u8; 3]>,
+    /// Per-vertex specular color values (RGB).
+    pub specular_colors: Vec<[u8; 3]>,
+    /// Texture stages in this pass.
+    pub texture_stages: Vec<W3dTextureStage>,
+}
 
 /// A decoded W3D vertex position or normal.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -384,13 +507,6 @@ pub(super) use animation::{
 #[cfg(test)]
 #[path = "asset-modules/tests.rs"]
 mod tests;
-
-pub use animation::{
-    W3dAnimation, W3dAnimationChannel, W3dBitChannel, W3dCompressedAnimation,
-    W3dCompressedBitChannel, W3dCompressedChannel, W3dHierarchy, W3dPivot,
-};
-pub use mesh::{W3dMesh, W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex};
-pub use objects::{W3dBox, W3dEmitter, W3dEmitterInfo, W3dHlod, W3dHlodLevel, W3dHlodSubObject};
 
 /// Maximum number of decoded scalar values accepted in a single animation channel.
 const MAX_ANIMATION_SAMPLES: usize = 1_048_576;

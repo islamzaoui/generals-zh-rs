@@ -10,7 +10,8 @@ mod assets;
 pub use assets::{
     W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBox, W3dCompressedAnimation,
     W3dBitChannel, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
-    W3dEmitterInfo, W3dHierarchy, W3dHlod,
+    W3dEmitterInfo, W3dHierarchy, W3dHlod, W3dMaterialInfo, W3dMaterialPass,
+    W3dShader, W3dTextureStage, W3dVertexMaterial, W3dVertexMaterialInfo,
     W3dHlodLevel, W3dHlodSubObject, W3dMesh, W3dPivot,
     W3dSkinInfluence, W3dTexture, W3dTriangle, W3dVertex, decode_assets,
 };
@@ -44,12 +45,20 @@ pub enum W3dChunkType {
     Triangles = 0x020,
     /// Mesh material pass-count metadata.
     MaterialInfo = 0x028,
+    /// Mesh shader table.
+    Shaders = 0x029,
     /// Mesh vertex-material table.
     VertexMaterials = 0x02a,
     /// Mesh vertex-material record wrapper.
     VertexMaterial = 0x02b,
     /// Vertex-material name.
     VertexMaterialName = 0x02c,
+    /// Fixed-function vertex-material properties.
+    VertexMaterialInfo = 0x02d,
+    /// First-stage texture mapper arguments.
+    VertexMapperArgs0 = 0x02e,
+    /// Second-stage texture mapper arguments.
+    VertexMapperArgs1 = 0x02f,
     /// Mesh texture table.
     Textures = 0x030,
     /// Mesh texture record wrapper.
@@ -60,14 +69,26 @@ pub enum W3dChunkType {
     TextureInfo = 0x033,
     /// Mesh material pass.
     MaterialPass = 0x038,
+    /// Per-vertex-material indices.
+    VertexMaterialIds = 0x039,
+    /// Per-triangle shader IDs.
+    ShaderIds = 0x03a,
     /// Per-pass diffuse color array.
     DiffuseColor = 0x03b,
+    /// Per-vertex diffuse illumination.
+    DiffuseIllumination = 0x03c,
+    /// Per-vertex specular color.
+    SpecularColor = 0x03e,
+    /// Per-triangle FX shader IDs.
+    FxShaderIds = 0x03f,
     /// Texture stage wrapper.
     TextureStage = 0x048,
     /// Per-vertex stage texture coordinates.
     StageTexcoords = 0x04a,
     /// Per-face texture-coordinate indices.
     PerFaceTexcoordIds = 0x04b,
+    /// Per-face or pass-wide texture indices.
+    TextureIds = 0x049,
     /// Hierarchy root chunk.
     Hierarchy = 0x100,
     /// Hierarchy header.
@@ -154,6 +175,22 @@ pub enum W3dError {
     /// A hierarchy pivot array disagrees with the declared pivot count.
     #[error("W3D hierarchy pivot array does not match its declared count")]
     InvalidPivotData,
+    /// An HLOD array disagrees with its declared sub-object count.
+    #[error("W3D HLOD array disagrees with its declared count")]
+    InvalidHlodArray,
+    /// A material table or pass count disagrees with its declared inventory.
+    #[error("W3D material inventory does not match decoded tables")]
+    InvalidMaterialInventory,
+    /// A material pass references an entry outside a related table.
+    #[error("W3D material chunk {chunk:#x} references id {index}, table has {count} entries")]
+    InvalidMaterialReference {
+        /// Chunk containing the invalid index.
+        chunk: u32,
+        /// Referenced table index.
+        index: u32,
+        /// Number of entries in the referenced table.
+        count: usize,
+    },
     /// A fixed-record W3D array has an invalid byte length.
     #[error("W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes")]
     InvalidArraySize {
