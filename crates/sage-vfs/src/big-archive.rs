@@ -151,8 +151,8 @@ mod tests {
         bytes.extend_from_slice(b"BIGF");
         bytes.extend_from_slice(&0_u32.to_be_bytes()); // archive size
         bytes.extend_from_slice(&1_u32.to_be_bytes()); // file count
-        bytes.extend_from_slice(&29_u32.to_be_bytes()); // directory offset
-        bytes.extend_from_slice(&29_u32.to_be_bytes()); // entry offset
+        bytes.extend_from_slice(&38_u32.to_be_bytes()); // directory offset
+        bytes.extend_from_slice(&38_u32.to_be_bytes()); // entry offset
         bytes.extend_from_slice(&5_u32.to_be_bytes()); // entry size
         bytes.extend_from_slice(b"Data/Test.ini\0");
         bytes.extend_from_slice(b"hello");
