@@ -6,7 +6,7 @@ A 1:1 clean-architecture Rust port of **Command & Conquer: Generals – Zero Hou
 
 1. **1:1 Behavioral Parity**: Port the SAGE engine first, then `GeneralsMD` game logic and client, matching `weekly-2026-11-27` (excluding commits after `a54a976724b7d794ce348160396f55fc38a861a5`).
 2. **Standalone Executable (No EA Assets Shipped)**: Imports base **Generals** and **Zero Hour** assets (`.big` archives, maps, INI, W3D, audio, video) from a user's existing legal installation—just like retail Zero Hour layers over Generals.
-3. **Steamworks Multiplayer**: Replaces the legacy GameSpy **Online** screen and IP-only LAN screen. Clicking **Multiplayer** opens the unified **Network** screen backed by the Steamworks SDK (Steam Lobbies, friend invites, lobby browser, and Steam P2P/NetworkingSockets).
+3. **Separate Online and Network modes**: The **Online** tab is the Steamworks internet multiplayer experience (Steam Lobbies, friend invites, lobby browser, and Steam P2P/NetworkingSockets). The Main Menu **Multiplayer** button opens **Online**. The separate **Network** tab remains intact with its existing local/direct networking behavior.
 4. **`/mods` Directory Modding**: Preserves standard `.big` and loose-file override semantics, loading mods from `./mods/` instead of the game root.
 5. **Windows 10/11 Primary, Cross-Platform Ready**: Targets `x86_64-pc-windows-msvc` first while isolating OS/graphics/audio behind `sage-platform`, `sage-render`, and `sage-audio` for future Linux, macOS, and Android support.
 

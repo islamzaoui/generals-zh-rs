@@ -1,7 +1,8 @@
-//! Steamworks SDK multiplayer transport & lobby matchmaking for `generals-zh-rs`.
+//! Steamworks backend for the Online multiplayer experience.
 //!
-//! Replaces legacy `GameSpy` (`Online`) and IP-only LAN with Steam Lobbies and
-//! `NetworkingSockets` P2P transport while preserving Zero Hour lockstep `FrameData` sync.
+//! This crate owns Steam initialization, lobby discovery/invites, and Steam P2P transport.
+//! The separate Network screen and its existing local/direct networking path are not replaced
+//! or redirected through this crate.
 
 #![warn(missing_docs)]
 

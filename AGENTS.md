@@ -36,11 +36,12 @@ This document defines mandatory rules for AI agents and human contributors worki
 - `sage-vfs` must locate both **Generals** (base) and **Zero Hour** (`GeneralsMD`) install directories (via registry/Steam library paths on Windows, CLI flags, or config file) and layer archives in exact Zero Hour precedence.
 - Mods must be discovered and mounted from `./mods/` (never the root directory).
 
-## 6. Steamworks Multiplayer Rules
+## 6. Online & Network Multiplayer Rules
 
-- Remove the legacy **Online** (GameSpy) menu flow.
-- Clicking **Multiplayer** in the main menu must navigate directly to the **Network** screen.
-- The Network screen must support **Steam Lobbies** (create lobby, invite/join Steam friends, browse public lobbies) in addition to local/direct session support over Steam networking.
+- Keep the **Online** tab/screen. Implement it as the Steamworks internet multiplayer experience (Steam lobbies, friend invites, lobby browser, and Steam P2P transport).
+- The Main Menu **Multiplayer** button opens **Online**, not Network.
+- Keep the separate **Network** screen and its existing local/direct networking behavior unchanged. Do not merge it with Online or redirect its traffic through Steam as part of the Online work.
+- Keep Steam callbacks and transport events outside deterministic game-logic state.
 
 ## 7. Workflow & Verification
 

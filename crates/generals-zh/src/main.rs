@@ -44,5 +44,5 @@ fn main() {
         indexed_file_count = vfs.len(),
         "Game asset VFS initialized"
     );
-    info!("Multiplayer backend: Steamworks SDK (Direct-to-Network)");
+    info!("Online multiplayer backend target: Steamworks; Network mode remains separate");
 }
