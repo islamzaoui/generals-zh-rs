@@ -98,18 +98,6 @@ pub(crate) fn destination_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
     })
 }
 
-pub(crate) fn create_material_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    shader: &wgpu::ShaderModule,
-    format: wgpu::TextureFormat,
-    state: W3dShader,
-) -> Result<wgpu::RenderPipeline, RenderError> {
-    create_material_pipeline_for_pass(
-        device, layout, shader, format, state, RenderPassKind::Opaque,
-    )
-}
-
 pub(crate) fn create_material_pipeline_for_pass(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,

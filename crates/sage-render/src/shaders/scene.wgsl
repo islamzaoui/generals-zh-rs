@@ -82,21 +82,21 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     return output;
 }
 
-fn detail_color(local: vec3<f32>, other: vec3<f32>, operation: u32) -> vec3<f32> {
+fn detail_color(local: vec4<f32>, other: vec4<f32>, operation: u32) -> vec3<f32> {
     switch operation {
-        case 0u: { return local; }
-        case 1u: { return other; }
-        case 2u: { return local * other; }
-        case 3u: { return local + (vec3<f32>(1.0) - local) * other; }
-        case 4u: { return local + other; }
-        case 5u: { return local - other; }
-        case 6u: { return other - local; }
-        case 7u: { return mix(other, local, clamp(0.5, 0.0, 1.0)); }
-        case 8u: { return mix(other, local, 0.5); }
-        case 9u: { return local + other - vec3<f32>(0.5); }
-        case 10u: { return (local + other - vec3<f32>(0.5)) * 2.0; }
-        case 11u: { return local * other * 2.0; }
-        case 12u: { return local + local * other; }
+        case 0u: { return local.rgb; }
+        case 1u: { return other.rgb; }
+        case 2u: { return local.rgb * other.rgb; }
+        case 3u: { return local.rgb + (vec3<f32>(1.0) - local.rgb) * other.rgb; }
+        case 4u: { return local.rgb + other.rgb; }
+        case 5u: { return local.rgb - other.rgb; }
+        case 6u: { return other.rgb - local.rgb; }
+        case 7u: { return mix(other.rgb, local.rgb, local.a); }
+        case 8u: { return mix(other.rgb, local.rgb, other.a); }
+        case 9u: { return local.rgb + other.rgb - vec3<f32>(0.5); }
+        case 10u: { return (local.rgb + other.rgb - vec3<f32>(0.5)) * 2.0; }
+        case 11u: { return local.rgb * other.rgb * 2.0; }
+        case 12u: { return local.rgb + local.a * other.rgb; }
         default: { return local; }
     }
 }
@@ -129,14 +129,14 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if stage_count > 1u {
             let detail = textureSample(texture_stage1, sampler_stage1, input.uv1);
             albedo = vec4<f32>(
-                detail_color(albedo.rgb, detail.rgb, material.flags1.y),
+                detail_color(albedo, detail, material.flags1.y),
                 detail_alpha(albedo.a, detail.a, material.flags1.z)
             );
         }
         if stage_count > 2u {
             let detail = textureSample(texture_stage2, sampler_stage2, input.uv2);
             albedo = vec4<f32>(
-                detail_color(albedo.rgb, detail.rgb, material.flags1.w),
+                detail_color(albedo, detail, material.flags1.w),
                 detail_alpha(albedo.a, detail.a, material.flags2.x)
             );
         }
