@@ -364,7 +364,19 @@ fn sorted_big_archives(directory: &Path) -> Result<Vec<PathBuf>, VfsError> {
                     extension.to_string_lossy().eq_ignore_ascii_case("big")
                 })
             {
-                archives.push(entry.path());
+                let path = entry.path();
+                let relative = path
+                    .strip_prefix(directory)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/")
+                    .to_ascii_lowercase();
+                // Pinned BIGFileSystem.cpp skips the duplicate Zero Hour INIZH
+                // payload under Data/INI to avoid duplicate archive CRC input.
+                if relative.ends_with("data/ini/inizh.big") {
+                    continue;
+                }
+                archives.push(path);
             }
         }
     }
@@ -428,6 +440,19 @@ mod tests {
         let sorted = sorted_big_archives(&root).unwrap();
         assert_eq!(sorted.len(), 2);
         assert!(sorted[0].ends_with("PatchZH.big"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn duplicate_zero_hour_ini_archive_is_not_mounted() {
+        let root = temp_dir("duplicate-inizh");
+        fs::create_dir_all(root.join("Data/INI")).unwrap();
+        fs::write(root.join("INIZH.big"), b"root").unwrap();
+        fs::write(root.join("Data/INI/INIZH.big"), b"duplicate").unwrap();
+        let archives = sorted_big_archives(&root).unwrap();
+        assert_eq!(archives.len(), 1);
+        assert!(archives[0].ends_with("INIZH.big"));
+        assert_eq!(archives[0].parent(), Some(root.as_path()));
         fs::remove_dir_all(root).unwrap();
     }
 
