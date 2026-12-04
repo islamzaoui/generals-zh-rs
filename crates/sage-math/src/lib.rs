@@ -1,4 +1,4 @@
-//! Deterministic math primitives for the SAGE engine (WWMath and GameMath).
+//! Deterministic math primitives for the SAGE engine (`WWMath` and `GameMath`).
 //!
 //! Transcendental operations use libm rather than platform-dependent standard
 //! library implementations. Basic vector and matrix types are supplied by glam.
