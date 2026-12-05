@@ -219,7 +219,8 @@ fn map_uv(
                     + vec2<f32>(x, y) / width
                     + vec2<f32>(half_cell);
             }
-            return uv / width + vec2<f32>(x, y) / width;
+            // GridTextureMapperClass offsets the authored per-cell UVs; it does not scale them.
+            return uv + vec2<f32>(x, y) / width;
         }
         // 10: ROTATE.
         case 10u: {
@@ -433,7 +434,11 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 
     var color = albedo;
     let primary = material.flags0.x;
-    if primary == 1u {
+    if material.flags0.y == 0u {
+        // With texturing disabled, WW3D2 disables stage zero and the fixed-
+        // function cascade falls back to the diffuse vertex/material color.
+        color = input.color;
+    } else if primary == 1u {
         color = albedo * input.color;
     } else if primary == 2u {
         // WW3D2's additive primary gradient adds RGB and multiplies alpha.
