@@ -1,6 +1,6 @@
 use super::*;
 use sage_ui::{
-    GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, WindowCallbacks,
+    ColorRgba, DrawData, GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, WindowCallbacks,
     WindowCallbackResult, WindowInputEvent, WindowSystemMessage, WindowType, ScreenRect,
     WindowDefinition,
 };
@@ -381,6 +381,34 @@ fn focused_keyboard_and_text_input_reach_the_retained_gadget() {
         vec![GadgetMessage::TextCommitted]
     );
     assert!(ui.process_focused_text_character('y', &mut recorder).unwrap().contains(&GadgetMessage::TextChanged));
+}
+
+#[test]
+fn ui_sprite_batch_draws_window_fill_and_border_and_skips_hidden_windows() {
+    let mut definition = window("Panel", WindowType::User, "", "", "");
+    definition.status.insert(WindowStatus::BORDER);
+    definition.enabled_draw.push(DrawData {
+        image: "NoImage".to_owned(),
+        color: ColorRgba::new(24, 32, 48, 255),
+        border_color: ColorRgba::new(220, 200, 160, 255),
+    });
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(&layout(vec![definition]), &mut recorder);
+    let panel = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+
+    let batch = ui.build_sprite_batch().expect("build window sprites");
+    assert_eq!(batch.quad_count(), 5);
+
+    ui.window_manager_mut()
+        .set_hidden(panel, true)
+        .expect("hide panel");
+    assert_eq!(
+        ui.build_sprite_batch()
+            .expect("build sprites without hidden panel")
+            .quad_count(),
+        0
+    );
 }
 
 #[test]
