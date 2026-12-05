@@ -7,8 +7,8 @@
 use std::{collections::HashMap, sync::Arc};
 
 use sage_render::{
-    GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderLighting, RenderPassKind,
-    RenderScene, W3dPose, WgpuRenderer, decode_dds, decode_tga,
+    GpuMaterialBatch, GpuMesh, GpuTexture, GpuTextureSet, MeshDraw, RenderError, RenderLighting,
+    RenderPassKind, RenderScene, W3dPose, WgpuRenderer, decode_dds, decode_tga,
 };
 use sage_vfs::VirtualFileSystem;
 use winit::{dpi::PhysicalSize, window::Window};
@@ -32,9 +32,11 @@ impl PreparedW3dMesh {
     /// Returns an error when the hierarchy exceeds the bounded skinning palette.
     pub fn apply_pose(&self, renderer: &WgpuRenderer, pose: &W3dPose) -> Result<(), RenderError> {
         for batch in &self.batches {
-            batch
-                .mesh
-                .set_skinning_matrices(renderer.queue(), &pose.skinning_matrices)?;
+            batch.mesh.set_skinning_matrices_with_visibility(
+                renderer.queue(),
+                &pose.skinning_matrices,
+                &pose.visible,
+            )?;
         }
         Ok(())
     }
@@ -45,6 +47,14 @@ impl PreparedW3dMesh {
             batch.mesh.set_transform(renderer.queue(), transform);
         }
     }
+}
+
+/// One prepared W3D asset assigned to a specialized queue in the next scene.
+pub struct PreparedMeshSubmission<'a> {
+    /// Prepared mesh whose material batches should be submitted.
+    pub mesh: &'a PreparedW3dMesh,
+    /// Scene pass that receives all material batches for this mesh.
+    pub pass: RenderPassKind,
 }
 
 /// Owns the renderer used by the game client's live presentation loop.
@@ -133,12 +143,11 @@ impl GameClientRenderer {
         pass: RenderPassKind,
         time_seconds: f32,
     ) -> Result<(), RenderError> {
-        self.renderer.render_material_batches_in_pass(
+        self.render_prepared_scene(
             clear,
-            &mesh.batches,
-            &mesh.textures,
-            pass,
+            &[PreparedMeshSubmission { mesh, pass }],
             time_seconds,
+            RenderLighting::default(),
         )
     }
 
@@ -154,11 +163,9 @@ impl GameClientRenderer {
         time_seconds: f32,
         lighting: RenderLighting,
     ) -> Result<(), RenderError> {
-        self.renderer.render_material_batches_in_pass_with_lighting(
+        self.render_prepared_scene(
             clear,
-            &mesh.batches,
-            &mesh.textures,
-            pass,
+            &[PreparedMeshSubmission { mesh, pass }],
             time_seconds,
             lighting,
         )
@@ -195,7 +202,100 @@ impl GameClientRenderer {
     /// # Errors
     /// Returns an error when the hierarchy exceeds the bounded skinning palette.
     pub fn apply_pose(&self, mesh: &GpuMesh, pose: &W3dPose) -> Result<(), RenderError> {
-        mesh.set_skinning_matrices(self.renderer.queue(), &pose.skinning_matrices)
+        mesh.set_skinning_matrices_with_visibility(
+            self.renderer.queue(),
+            &pose.skinning_matrices,
+            &pose.visible,
+        )
+    }
+
+    /// Submits prepared W3D meshes into all five renderer queues in one frame.
+    ///
+    /// Every texture stage is resolved independently from the prepared mesh cache;
+    /// a missing optional stage binds the renderer's white fallback texture.
+    ///
+    /// # Errors
+    /// Returns an error for invalid frame time, lighting, shader state, or surface failure.
+    pub fn render_prepared_scene(
+        &mut self,
+        clear: [f64; 4],
+        submissions: &[PreparedMeshSubmission<'_>],
+        time_seconds: f32,
+        lighting: RenderLighting,
+    ) -> Result<(), RenderError> {
+        let white = self.renderer.white_texture();
+        let mut texture_sets = Vec::<GpuTextureSet>::new();
+        let mut texture_set_cache = HashMap::<Vec<Option<String>>, usize>::new();
+        let mut queued = Vec::new();
+
+        for submission in submissions {
+            for batch in &submission.mesh.batches {
+                let texture_set_index = if batch.stage_count > 0 {
+                    let stage_names: Vec<Option<String>> = (0..4)
+                        .map(|index| batch.texture_stage_names.get(index).cloned().flatten())
+                        .collect();
+                    let index = if let Some(index) = texture_set_cache.get(&stage_names) {
+                        *index
+                    } else {
+                        let texture_at = |stage: usize| {
+                            stage_names[stage]
+                                .as_deref()
+                                .and_then(|name| submission.mesh.textures.get(name))
+                                .unwrap_or(white)
+                        };
+                        let set = self.renderer.create_texture_set([
+                            texture_at(0),
+                            texture_at(1),
+                            texture_at(2),
+                            texture_at(3),
+                        ]);
+                        let index = texture_sets.len();
+                        texture_sets.push(set);
+                        texture_set_cache.insert(stage_names, index);
+                        index
+                    };
+                    Some(index)
+                } else {
+                    None
+                };
+                queued.push((submission.pass, batch, texture_set_index));
+            }
+        }
+
+        let mut opaque = Vec::<MeshDraw<'_>>::new();
+        let mut terrain = Vec::<MeshDraw<'_>>::new();
+        let mut shadows = Vec::<MeshDraw<'_>>::new();
+        let mut water = Vec::<MeshDraw<'_>>::new();
+        let mut sprites = Vec::<MeshDraw<'_>>::new();
+        for (kind, batch, texture_set_index) in queued {
+            let draw = MeshDraw {
+                mesh: &batch.mesh,
+                texture: None,
+                texture_set: texture_set_index.map(|index| &texture_sets[index]),
+                shader: batch.shader,
+                stage_count: batch.stage_count,
+            };
+            match kind {
+                RenderPassKind::Opaque => opaque.push(draw),
+                RenderPassKind::Terrain => terrain.push(draw),
+                RenderPassKind::Shadow => shadows.push(draw),
+                RenderPassKind::Water => water.push(draw),
+                RenderPassKind::Sprite => sprites.push(draw),
+            }
+        }
+
+        self.renderer.render_scene(
+            clear,
+            &RenderScene {
+                opaque: &opaque,
+                terrain: &terrain,
+                shadows: &shadows,
+                water: &water,
+                sprites: &sprites,
+                time_seconds,
+                lighting,
+            },
+        )
     }
 
     /// Submits opaque, terrain, shadow, water, and sprite draw queues.

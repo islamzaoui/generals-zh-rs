@@ -77,7 +77,7 @@ fn default_w3d_shader() -> W3dShader {
     W3dShader {
         depth_compare: 3,
         depth_mask: 1,
-        color_mask: 0,
+        color_mask: 1,
         destination_blend: 0,
         fog_function: 0,
         primary_gradient: 1,
@@ -684,6 +684,12 @@ impl WgpuRenderer {
     /// Returns an error only if wgpu validation rejects the bind group.
     pub fn create_texture_set(&self, layers: [&GpuTexture; 4]) -> GpuTextureSet {
         GpuTextureSet::new(&self.device, &self.texture_layout, layers)
+    }
+
+    /// Returns the renderer-owned opaque white fallback texture.
+    #[must_use]
+    pub fn white_texture(&self) -> &GpuTexture {
+        &self.white_texture
     }
 
     /// Draws W3D material batches and resolves each batch's texture name from an uploaded texture cache.

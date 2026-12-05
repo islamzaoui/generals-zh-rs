@@ -79,6 +79,7 @@ struct VertexOutput {
     @location(13) @interpolate(flat) material_flags: u32,
     @location(14) view_distance: f32,
     @location(15) world_position: vec3<f32>,
+    @location(16) shininess: f32,
 };
 
 fn environment_uv(direction: vec3<f32>) -> vec2<f32> {
@@ -211,6 +212,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     output.material_flags = input.material_flags;
     output.view_distance = distance(camera.view_position.xyz, world_position.xyz);
     output.world_position = world_position.xyz;
+    output.shininess = max(bitcast<f32>(input.mapper_codes.w), 1.0);
     output.color = input.color;
     output.ambient = input.ambient;
     output.emissive = input.emissive;
@@ -248,6 +250,20 @@ fn detail_alpha(local: f32, other: f32, operation: u32) -> f32 {
     }
 }
 
+fn apply_w3d_fog(
+    fragment: vec3<f32>,
+    fog_color: vec3<f32>,
+    fog_factor: f32,
+    function: u32,
+) -> vec3<f32> {
+    switch function {
+        case 1u: { return mix(fragment, fog_color, fog_factor); }
+        case 2u: { return fragment * (1.0 - fog_factor); }
+        case 3u: { return fog_color * fog_factor; }
+        default: { return fragment; }
+    }
+}
+
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let weights = max(input.splat, vec4<f32>(0.0));
@@ -255,7 +271,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let stage_count = material.flags1.x;
 
     var albedo = vec4<f32>(1.0);
-    if total > 0.0001 {
+    if total > 0.0001 && material.flags0.y != 0u {
         let w = weights / total;
         albedo = textureSample(texture_stage0, sampler_stage0, input.uv0) * w.x
             + textureSample(texture_stage1, sampler_stage1, input.uv0) * w.y
@@ -266,8 +282,8 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if stage_count > 1u {
             let detail = textureSample(texture_stage1, sampler_stage1, input.uv1);
             albedo = vec4<f32>(
-                detail_color(albedo, detail, material.flags1.w),
-                detail_alpha(albedo.a, detail.a, material.flags2.x)
+                detail_color(albedo, detail, material.flags1.y),
+                detail_alpha(albedo.a, detail.a, material.flags1.z)
             );
         }
         if stage_count > 2u {
@@ -304,10 +320,6 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         color = vec4<f32>(albedo.rgb * input.color.rgb * 2.0, albedo.a * input.color.a);
     }
 
-    if total > 0.0001 {
-        color = albedo;
-    }
-
     // Water has its own fresnel/reflection/specular path. WaterMesh supplies
     // deterministic wave normals on the CPU; the time term adds a subtle
     // independent ripple so the material remains animated between mesh updates.
@@ -330,13 +342,16 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let water_rgb = reflected + material.light_color.rgb * specular * (0.25 + 0.75 * fresnel);
         let water_alpha = clamp(color.a * 0.72 + fresnel * 0.2, 0.12, 0.92);
         var water_color = vec4<f32>(water_rgb, water_alpha);
-        if material.fog_range.z > 0.5 {
+        if material.fog_range.z > 0.5 && material.flags2.z != 0u {
             let fog_factor = clamp(
                 (input.view_distance - material.fog_range.x) /
                     max(material.fog_range.y - material.fog_range.x, 0.0001),
                 0.0, 1.0
             );
-            water_color = vec4<f32>(mix(water_color.rgb, material.fog_color.rgb, fog_factor), water_color.a);
+            water_color = vec4<f32>(
+                apply_w3d_fog(water_color.rgb, material.fog_color.rgb, fog_factor, material.flags2.z),
+                water_color.a
+            );
         }
         return water_color;
     }
@@ -360,7 +375,13 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         lit = color.rgb + input.emissive;
     }
     if material.flags0.w != 0u {
-        lit += input.specular * material.light_color.rgb;
+        let view_direction = normalize(camera.view_position.xyz - input.world_position);
+        let half_vector = normalize(light_direction + view_direction);
+        let specular_power = pow(
+            max(dot(normalize(input.normal), half_vector), 0.0),
+            input.shininess
+        );
+        lit += input.specular * material.light_color.rgb * specular_power;
     }
     if copy_specular_to_diffuse {
         lit += input.specular;
@@ -369,7 +390,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 
     let uses_depth_cue = (input.material_flags & 0x00000001u) != 0u;
     let depth_cue_to_alpha = (input.material_flags & 0x00000008u) != 0u;
-    if uses_depth_cue && material.fog_range.z > 0.5 {
+    if uses_depth_cue && material.fog_range.z > 0.5 && material.flags2.z != 0u {
         let fog_factor = clamp(
             (input.view_distance - material.fog_range.x) /
                 max(material.fog_range.y - material.fog_range.x, 0.0001),
@@ -378,7 +399,10 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if depth_cue_to_alpha {
             color.a *= 1.0 - fog_factor;
         } else {
-            color = vec4<f32>(mix(color.rgb, material.fog_color.rgb, fog_factor), color.a);
+            color = vec4<f32>(
+                apply_w3d_fog(color.rgb, material.fog_color.rgb, fog_factor, material.flags2.z),
+                color.a
+            );
         }
     }
     if material.flags0.z != 0u && color.a < 0.5 {

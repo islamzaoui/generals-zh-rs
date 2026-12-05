@@ -10,7 +10,7 @@ use std::{
     time::Instant,
 };
 
-use game_client::{GameClientRenderer, PreparedW3dMesh};
+use game_client::{GameClientRenderer, PreparedMeshSubmission, PreparedW3dMesh};
 use glam::{Mat4, Vec3};
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_render::{RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose};
@@ -196,10 +196,12 @@ impl ClientApplication {
             fog_end: model.radius * 30.0,
             fog_enabled: false,
         };
-        if let Err(failure) = renderer.render_prepared_mesh_with_lighting(
+        if let Err(failure) = renderer.render_prepared_scene(
             [0.025, 0.035, 0.055, 1.0],
-            &model.mesh,
-            RenderPassKind::Opaque,
+            &[PreparedMeshSubmission {
+                mesh: &model.mesh,
+                pass: RenderPassKind::Opaque,
+            }],
             elapsed,
             lighting,
         ) {

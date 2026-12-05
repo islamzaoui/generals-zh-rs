@@ -41,7 +41,7 @@ pub struct RenderVertex {
     pub splat_weights: [f32; 4],
     /// Single W3D bone index; defaults to identity bone zero.
     pub bone_index: u32,
-    /// W3D texture mapper type for each of the first four stages.
+    /// W3D mapper codes for stages zero and one; lane three stores shininess bits.
     pub mapper_codes: [u32; 4],
     /// Mapper parameters for texture stage zero.
     pub mapper_params0: [f32; 4],
@@ -239,6 +239,26 @@ fn mapper_config(
     })
 }
 
+fn indices_for_visibility(
+    source_indices: &[u32],
+    vertex_bones: &[u32],
+    visible: &[bool],
+) -> Vec<u32> {
+    let mut indices = source_indices.to_vec();
+    for triangle in (0..source_indices.len()).step_by(3) {
+        let source = &source_indices[triangle..triangle + 3];
+        let hidden = source.iter().any(|index| {
+            let bone = vertex_bones[*index as usize] as usize;
+            visible.get(bone).is_some_and(|is_visible| !*is_visible)
+        });
+        if hidden {
+            indices[triangle + 1] = source[0];
+            indices[triangle + 2] = source[0];
+        }
+    }
+    indices
+}
+
 impl RenderVertex {
     /// Creates an unskinned white vertex without terrain splat weights.
     #[must_use]
@@ -299,6 +319,8 @@ pub struct GpuMesh {
     bone_buffer: wgpu::Buffer,
     bone_bind_group: wgpu::BindGroup,
     index_count: u32,
+    base_indices: Vec<u32>,
+    vertex_bones: Vec<u32>,
 }
 
 impl GpuMesh {
@@ -527,7 +549,18 @@ impl GpuMesh {
                     specular,
                     splat_weights: [0.0; 4],
                     bone_index: bone,
-                    mapper_codes: [mapper0.code, mapper1.code, 0, 0],
+                    mapper_codes: [
+                        mapper0.code,
+                        mapper1.code,
+                        0,
+                        material.map_or(1.0, |info| {
+                            if info.shininess.is_finite() {
+                                info.shininess.max(1.0)
+                            } else {
+                                1.0
+                            }
+                        }).to_bits(),
+                    ],
                     mapper_params0: mapper0.params,
                     mapper_params1: mapper1.params,
                     mapper_extra_params0: mapper0.extra,
@@ -702,7 +735,18 @@ impl GpuMesh {
                     specular,
                     splat_weights: [0.0; 4],
                     bone_index: bone,
-                    mapper_codes: [mapper0.code, mapper1.code, 0, 0],
+                    mapper_codes: [
+                        mapper0.code,
+                        mapper1.code,
+                        0,
+                        material.map_or(1.0, |info| {
+                            if info.shininess.is_finite() {
+                                info.shininess.max(1.0)
+                            } else {
+                                1.0
+                            }
+                        }).to_bits(),
+                    ],
                     mapper_params0: mapper0.params,
                     mapper_params1: mapper1.params,
                     mapper_extra_params0: mapper0.extra,
@@ -771,6 +815,11 @@ impl GpuMesh {
                 "render mesh cannot be empty".into(),
             ));
         }
+        if indices.len() % 3 != 0 {
+            return Err(RenderError::InvalidMesh(
+                "triangle-list index count must be divisible by three".into(),
+            ));
+        }
         if indices
             .iter()
             .any(|index| *index as usize >= vertices.len())
@@ -787,6 +836,11 @@ impl GpuMesh {
                 "vertex bone index exceeds renderer limit".into(),
             ));
         }
+        let index_count = u32::try_from(indices.len()).map_err(|_| {
+            RenderError::InvalidMesh("index buffer exceeds the 32-bit draw limit".into())
+        })?;
+        let vertex_bones: Vec<u32> = vertices.iter().map(|vertex| vertex.bone_index).collect();
+        let base_indices = indices.to_vec();
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-vertices"),
             contents: bytemuck::cast_slice(vertices),
@@ -795,7 +849,7 @@ impl GpuMesh {
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-indices"),
             contents: bytemuck::cast_slice(indices),
-            usage: wgpu::BufferUsages::INDEX,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
         });
         let matrix = transform.to_cols_array_2d();
         let transform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -832,7 +886,9 @@ impl GpuMesh {
             transform_bind_group,
             bone_buffer,
             bone_bind_group,
-            index_count: indices.len() as u32,
+            index_count,
+            base_indices,
+            vertex_bones,
         })
     }
 
@@ -851,9 +907,33 @@ impl GpuMesh {
         queue: &wgpu::Queue,
         matrices: &[Mat4],
     ) -> Result<(), RenderError> {
+        self.set_skinning_matrices_with_visibility(queue, matrices, &[])
+    }
+
+    /// Uploads a skinning palette and omits triangles whose pivot is hidden.
+    ///
+    /// An empty visibility slice restores all source triangles. A non-empty
+    /// visibility slice must have one entry per supplied bone matrix.
+    ///
+    /// # Errors
+    /// Returns an error when the palette exceeds 128 matrices or the visibility
+    /// count differs from the palette count.
+    pub fn set_skinning_matrices_with_visibility(
+        &self,
+        queue: &wgpu::Queue,
+        matrices: &[Mat4],
+        visible: &[bool],
+    ) -> Result<(), RenderError> {
         if matrices.len() > MAX_SKIN_BONES {
             return Err(RenderError::InvalidMesh(format!(
                 "{} bone matrices exceed limit {MAX_SKIN_BONES}",
+                matrices.len()
+            )));
+        }
+        if !visible.is_empty() && visible.len() != matrices.len() {
+            return Err(RenderError::InvalidMesh(format!(
+                "{} visibility entries do not match {} bone matrices",
+                visible.len(),
                 matrices.len()
             )));
         }
@@ -862,6 +942,13 @@ impl GpuMesh {
             *target = matrix.to_cols_array_2d();
         }
         queue.write_buffer(&self.bone_buffer, 0, bytemuck::cast_slice(&palette));
+
+        if visible.is_empty() {
+            queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&self.base_indices));
+        } else {
+            let indices = indices_for_visibility(&self.base_indices, &self.vertex_bones, visible);
+            queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&indices));
+        }
         Ok(())
     }
 
@@ -902,6 +989,27 @@ impl GpuMesh {
     }
     pub(crate) fn bone_bind_group(&self) -> &wgpu::BindGroup {
         &self.bone_bind_group
+    }
+}
+
+#[cfg(test)]
+mod visibility_tests {
+    use super::indices_for_visibility;
+
+    #[test]
+    fn hidden_pivots_remove_only_their_triangles_and_restore_source_indices() {
+        let indices = [0, 1, 2, 3, 4, 5];
+        let vertex_bones = [0, 0, 1, 2, 2, 3];
+        let visible = [true, false, true, true];
+
+        assert_eq!(
+            indices_for_visibility(&indices, &vertex_bones, &visible),
+            [0, 0, 0, 3, 4, 5]
+        );
+        assert_eq!(
+            indices_for_visibility(&indices, &vertex_bones, &[true, true, true, true]),
+            indices
+        );
     }
 }
 

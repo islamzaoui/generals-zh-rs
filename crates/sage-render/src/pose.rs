@@ -37,6 +37,9 @@ pub enum PoseError {
     /// An animation contains a non-finite or zero-length quaternion.
     #[error("animation contains an invalid rotation quaternion")]
     InvalidQuaternion,
+    /// A bind transform or pivot-fixup matrix contains invalid values.
+    #[error("hierarchy contains a non-finite bind transform")]
+    InvalidBindTransform,
 }
 
 /// One evaluated hierarchy pose.
@@ -79,6 +82,25 @@ pub fn evaluate_pose(
     }
     if !hierarchy.pivot_fixups.is_empty() && hierarchy.pivot_fixups.len() != count {
         return Err(PoseError::InvalidFixups);
+    }
+    if hierarchy.pivots.iter().any(|pivot| {
+        !pivot.translation.iter().all(|value| value.is_finite())
+            || !pivot.euler_angles.iter().all(|value| value.is_finite())
+            || !pivot.rotation.iter().all(|value| value.is_finite())
+            || Quat::from_xyzw(
+                pivot.rotation[0],
+                pivot.rotation[1],
+                pivot.rotation[2],
+                pivot.rotation[3],
+            )
+            .length_squared()
+                <= 1.0e-12
+    }) || hierarchy
+        .pivot_fixups
+        .iter()
+        .any(|rows| !rows.iter().flatten().all(|value| value.is_finite()))
+    {
+        return Err(PoseError::InvalidBindTransform);
     }
     match animation {
         Some(W3dAnimationRef::Classic(anim)) => {
@@ -235,23 +257,16 @@ pub fn evaluate_pose(
     }
 
     // Parent indices need not be stored before their children. Resolve each
-    // node recursively with a three-state visitation array.
-    let mut state = vec![0_u8; count];
-    for index in 0..count {
-        resolve_world(index, hierarchy, &locals, &mut world, &mut state)?;
-    }
+    // chain iteratively so even very deep hierarchies cannot overflow the stack.
+    resolve_worlds(hierarchy, &locals, &mut world, &mut visible)?;
     // Bind-world transforms are evaluated independently of the animation.
-    let bind_locals: Vec<Mat4> = hierarchy.pivots.iter().map(pivot_matrix).collect();
-    let mut bind_state = vec![0_u8; count];
-    for index in 0..count {
-        resolve_world(
-            index,
-            hierarchy,
-            &bind_locals,
-            &mut bind_world,
-            &mut bind_state,
-        )?;
-    }
+    let bind_locals = hierarchy
+        .pivots
+        .iter()
+        .map(pivot_matrix)
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut bind_visibility = vec![true; count];
+    resolve_worlds(hierarchy, &bind_locals, &mut bind_world, &mut bind_visibility)?;
 
     let mut skinning = Vec::with_capacity(count);
     for index in 0..count {
@@ -271,7 +286,7 @@ pub fn evaluate_pose(
     })
 }
 
-fn pivot_matrix(pivot: &W3dPivot) -> Mat4 {
+fn pivot_matrix(pivot: &W3dPivot) -> Result<Mat4, PoseError> {
     let rotation = Quat::from_xyzw(
         pivot.rotation[0],
         pivot.rotation[1],
@@ -279,7 +294,13 @@ fn pivot_matrix(pivot: &W3dPivot) -> Mat4 {
         pivot.rotation[3],
     )
     .normalize();
-    Mat4::from_rotation_translation(rotation, Vec3::from_array(pivot.translation))
+    if !pivot.translation.iter().all(|value| value.is_finite()) {
+        return Err(PoseError::InvalidBindTransform);
+    }
+    Ok(Mat4::from_rotation_translation(
+        rotation,
+        Vec3::from_array(pivot.translation),
+    ))
 }
 
 fn fixup_matrix(rows: &[[f32; 3]; 4]) -> Mat4 {
@@ -291,31 +312,58 @@ fn fixup_matrix(rows: &[[f32; 3]; 4]) -> Mat4 {
     )
 }
 
-fn resolve_world(
-    index: usize,
+fn resolve_worlds(
     hierarchy: &W3dHierarchy,
     locals: &[Mat4],
     world: &mut [Mat4],
-    state: &mut [u8],
+    visible: &mut [bool],
 ) -> Result<(), PoseError> {
-    match state[index] {
-        2 => return Ok(()),
-        1 => return Err(PoseError::InvalidHierarchy),
-        _ => {}
+    if locals.len() != hierarchy.pivots.len()
+        || world.len() != locals.len()
+        || visible.len() != locals.len()
+    {
+        return Err(PoseError::InvalidHierarchy);
     }
-    state[index] = 1;
-    let parent = hierarchy.pivots[index].parent_index;
-    world[index] = if parent == u32::MAX {
-        locals[index]
-    } else {
-        let parent = parent as usize;
-        if parent >= locals.len() || parent == index {
-            return Err(PoseError::InvalidHierarchy);
+
+    let mut state = vec![0_u8; locals.len()];
+    for start in 0..locals.len() {
+        if state[start] == 2 {
+            continue;
         }
-        resolve_world(parent, hierarchy, locals, world, state)?;
-        world[parent] * locals[index]
-    };
-    state[index] = 2;
+        let mut path = Vec::new();
+        let mut current = start;
+        loop {
+            match state[current] {
+                2 => break,
+                1 => return Err(PoseError::InvalidHierarchy),
+                _ => {}
+            }
+            state[current] = 1;
+            path.push(current);
+            let parent = hierarchy.pivots[current].parent_index;
+            if parent == u32::MAX {
+                break;
+            }
+            let parent = parent as usize;
+            if parent >= locals.len() || parent == current {
+                return Err(PoseError::InvalidHierarchy);
+            }
+            current = parent;
+        }
+
+        while let Some(index) = path.pop() {
+            let parent = hierarchy.pivots[index].parent_index;
+            if parent == u32::MAX {
+                world[index] = locals[index];
+            } else {
+                let parent = parent as usize;
+                world[index] = world[parent] * locals[index];
+                let parent_visible = visible[parent];
+                visible[index] = visible[index] && parent_visible;
+            }
+            state[index] = 2;
+        }
+    }
     Ok(())
 }
 
@@ -567,6 +615,61 @@ mod tests {
         assert_eq!(
             sample_quaternion_values(&values, 0, 0, 0.0),
             Err(PoseError::InvalidQuaternion),
+        );
+    }
+
+    #[test]
+    fn hidden_parent_pivots_hide_all_descendants() {
+        let h = hierarchy(vec![
+            pivot("root", u32::MAX, [0.0; 3]),
+            pivot("child", 0, [0.0; 3]),
+            pivot("grandchild", 1, [0.0; 3]),
+        ]);
+        let animation = W3dAnimation {
+            version: 1,
+            name: "visibility".into(),
+            hierarchy_name: "test".into(),
+            frame_count: 1,
+            frame_rate: 1,
+            channels: Vec::new(),
+            decoded_channels: Vec::new(),
+            decoded_bit_channels: vec![W3dBitChannel {
+                first_frame: 0,
+                last_frame: 0,
+                flags: 0,
+                pivot: 0,
+                default_value: true,
+                values: vec![false],
+            }],
+            chunks: Vec::new(),
+        };
+        let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&animation)), 0.0).unwrap();
+        assert_eq!(pose.visible, [false, false, false]);
+    }
+
+    #[test]
+    fn deep_parent_chains_are_resolved_without_recursion() {
+        let pivots = (0..16_384)
+            .map(|index| {
+                pivot(
+                    "joint",
+                    if index == 0 { u32::MAX } else { index - 1 },
+                    [1.0, 0.0, 0.0],
+                )
+            })
+            .collect();
+        let pose = evaluate_pose(&hierarchy(pivots), None, 0.0).unwrap();
+        let x = pose.world_matrices[16_383].transform_point3(Vec3::ZERO).x;
+        assert!((x - 16_384.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn invalid_bind_quaternions_are_rejected() {
+        let mut root = pivot("root", u32::MAX, [0.0; 3]);
+        root.rotation = [0.0; 4];
+        assert_eq!(
+            evaluate_pose(&hierarchy(vec![root]), None, 0.0),
+            Err(PoseError::InvalidBindTransform)
         );
     }
 
