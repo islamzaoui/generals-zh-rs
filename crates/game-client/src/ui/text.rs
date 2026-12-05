@@ -106,7 +106,7 @@ impl GameClientUi {
             sprites::push_window_text(
                 &mut batches,
                 bounds,
-                text,
+                text.as_ref(),
                 &key,
                 fonts,
                 configuration,
