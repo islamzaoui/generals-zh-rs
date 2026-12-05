@@ -408,7 +408,7 @@ impl WindowManager {
             self.destroy_subtree(child);
         }
         self.clear_interaction_state_in_subtree(id);
-        let parent_id = {
+        let (parent_id, layout_id) = {
             let Some(window) = self.windows.get_mut(&id) else {
                 return;
             };
@@ -416,7 +416,7 @@ impl WindowManager {
                 return;
             }
             window.definition.status.insert(WindowStatus::DESTROYED);
-            window.parent
+            (window.parent, window.layout)
         };
         if let Some(parent_id) = parent_id {
             if let Some(parent) = self.windows.get_mut(&parent_id) {
@@ -424,6 +424,9 @@ impl WindowManager {
             }
         } else {
             self.roots.retain(|root| *root != id);
+            if let Some(layout) = self.layouts.get_mut(&layout_id) {
+                layout.roots.retain(|root| *root != id);
+            }
         }
         self.destroy_queue.push_back(id);
     }

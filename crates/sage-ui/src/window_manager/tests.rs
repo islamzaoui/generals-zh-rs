@@ -328,6 +328,22 @@ fn hiding_parent_releases_descendant_capture_and_enable_propagates() {
 }
 
 #[test]
+fn destroying_a_root_removes_it_from_layout_ownership() {
+    let first = definition("First", (0, 0, 20, 20), enabled(), vec![]);
+    let second = definition("Second", (20, 0, 20, 20), enabled(), vec![]);
+    let mut recorder = Recorder::default();
+    let mut manager = WindowManager::default();
+    let layout_id = manager.load_layout(&layout(vec![first, second]), &mut recorder);
+    let roots = manager.layout_roots(layout_id).expect("roots").to_vec();
+    let destroyed = roots[0];
+
+    manager.destroy_window(destroyed).expect("destroy root");
+    assert_eq!(manager.layout_roots(layout_id), Some(&roots[1..]));
+    manager.update(&mut recorder);
+    assert_eq!(manager.layout_roots(layout_id), Some(&roots[1..]));
+}
+
+#[test]
 fn unloading_layout_runs_shutdown_then_releases_all_windows() {
     let root = with_callbacks(
         definition("Root", (0, 0, 100, 100), enabled(), vec![]),
