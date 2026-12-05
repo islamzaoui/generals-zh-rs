@@ -24,6 +24,10 @@ pub enum GadgetKey {
     MoveUp,
     /// Move selection to the following list row.
     MoveDown,
+    /// Move selection to the preceding tab.
+    MoveLeft,
+    /// Move selection to the following tab.
+    MoveRight,
     /// A key not interpreted by this control.
     Other(u8),
 }
@@ -65,8 +69,12 @@ pub enum GadgetInput {
     RightButtonUp,
     /// Insert a character into the focused entry field.
     Character(char),
-    /// Commit the text currently held by an entry field.
+    /// Commit the text currently held by an entry field or editable combo box.
     CommitText,
+    /// Toggle a combo-box drop-down.
+    ToggleDropDown,
+    /// Select the indexed combo-box option.
+    SelectComboItem { index: usize },
     /// Keyboard action sent to the focused gadget.
     Key {
         /// Abstract key action.
@@ -119,6 +127,18 @@ pub enum GadgetMessage {
     ListSelectionChanged,
     /// A list-box item was activated with Enter/Space.
     ListDoubleClicked { index: usize },
+    /// A combo-box drop-down was opened.
+    DropDownOpened,
+    /// A combo-box drop-down was closed.
+    DropDownClosed,
+    /// The editable combo-box text changed.
+    ComboTextChanged,
+    /// The editable combo-box text was committed.
+    ComboTextCommitted,
+    /// A combo-box option was selected.
+    ComboSelectionChanged { index: usize },
+    /// The active tab pane changed.
+    TabChanged { index: usize },
 }
 
 impl Gadget {
@@ -136,16 +156,26 @@ impl Gadget {
             GadgetInput::LeftDrag { position } => left_drag(self, position, bounds),
             GadgetInput::RightButtonDown => right_button_down(self),
             GadgetInput::RightButtonUp => right_button_up(self),
-            GadgetInput::Character(character) => self
-                .append_entry_character(character)
-                .filter(|changed| *changed)
-                .map_or_else(Vec::new, |_| vec![GadgetMessage::TextChanged]),
+            GadgetInput::Character(character) => {
+                if let Some(messages) = self.combo_box_character(character) {
+                    return messages;
+                }
+                self.append_entry_character(character)
+                    .filter(|changed| *changed)
+                    .map_or_else(Vec::new, |_| vec![GadgetMessage::TextChanged])
+            }
             GadgetInput::CommitText => {
-                if matches!(&self.behavior, GadgetBehavior::EntryField(_)) {
+                if let Some(messages) = self.combo_box_commit() {
+                    messages
+                } else if matches!(&self.behavior, GadgetBehavior::EntryField(_)) {
                     vec![GadgetMessage::TextCommitted]
                 } else {
                     Vec::new()
                 }
+            }
+            GadgetInput::ToggleDropDown => self.toggle_combo_box_input(),
+            GadgetInput::SelectComboItem { index } => {
+                self.combo_box_choose(index).unwrap_or_default()
             }
             GadgetInput::Key { key, state } => {
                 if let Some(messages) = self.entry_key(key, state) {
@@ -154,10 +184,27 @@ impl Gadget {
                 if let Some(messages) = self.list_box_key(key, state) {
                     return messages;
                 }
+                if let Some(messages) = self.combo_box_key(key, state) {
+                    return messages;
+                }
+                if let Some(messages) = self.tab_control_key(key, state) {
+                    return messages;
+                }
                 let mut messages = Vec::new();
                 keyboard::handle_key(&mut self.behavior, key, state, &mut messages);
                 messages
             }
+        }
+    }
+
+    fn toggle_combo_box_input(&mut self) -> Vec<GadgetMessage> {
+        let Some(open) = self.combo_box_is_open() else {
+            return Vec::new();
+        };
+        match self.set_combo_box_open(!open) {
+            Ok(true) if open => vec![GadgetMessage::DropDownClosed],
+            Ok(true) => vec![GadgetMessage::DropDownOpened],
+            Ok(false) | Err(_) => Vec::new(),
         }
     }
 }
@@ -195,6 +242,9 @@ fn left_button_down(
     position: WindowPoint,
     bounds: WindowBounds,
 ) -> Vec<GadgetMessage> {
+    if let Some(messages) = gadget.tab_control_pointer_down(position, bounds) {
+        return messages;
+    }
     let mut messages = Vec::new();
     let mut update_slider = false;
     match &mut gadget.behavior {
@@ -257,6 +307,9 @@ fn left_button_up(
     position: WindowPoint,
     bounds: WindowBounds,
 ) -> Vec<GadgetMessage> {
+    if let Some(messages) = gadget.combo_box_pointer_up(position, bounds) {
+        return messages;
+    }
     if let Some(messages) = gadget.list_box_pointer_up(position, bounds) {
         return messages;
     }

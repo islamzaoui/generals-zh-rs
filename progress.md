@@ -85,3 +85,14 @@ List boxes expose item add/remove/clear operations, bounded capacity with option
 Tests cover entry filtering, length enforcement, secret masking, programmatic text replacement, backspace and commit messages; list capacity, purge, selection policy, pointer mapping, keyboard navigation, scrolling, and invalid indices. Configuration is explicit through typed APIs. The pinned source marks the historical parseData routine obsolete, so this work does not reintroduce an undocumented WND DATA grammar.
 
 ComboBox and TabControl remain the next gadget controls. Renderer integration, list row visual presentation, and game-shell translation of typed gadget notifications are also pending.
+
+
+### Phase 3.4 follow-on: combo boxes and tab controls
+
+The gadget runtime now models combo boxes and tab controls in addition to the core controls, entry fields, and scroll list boxes. Combo boxes keep an ordered set of options with packed display colors, a current selected index, an independent text value, editable/read-only configuration, a typed character filter/limit, and an explicit drop-down open state. Pointer release and explicit toggle input open/close the drop-down; option selection copies the option text into the value; keyboard Up/Down navigates options and Enter commits the current text.
+
+Tab controls model the upstream eight-pane limit, tab count, dimensions, orientation, edge, pane border, disabled slots, and active index. Pointer hit-testing computes the tab strip origin and per-tab slot for top, bottom, left, and right edges with centered/leading/trailing alignment. Keyboard arrows and explicit selection update the active index. WindowManager maps tab indices to child panes in WND definition order and updates their hidden state, keeping inactive panes out of hit-testing and draw traversal.
+
+Tests cover editable and read-only combo behavior, option add/clear/selection, text filtering and limits, pointer/drop-down behavior, keyboard navigation and commit, tab hit regions on each edge, disabled/all-disabled tabs, invalid configuration, and manager pane visibility updates.
+
+The controls are now state/input complete at the engine abstraction level, but not visually complete. Combo popup placement/size and list-row/cell rendering, tab-label drawing, button/checkbox/radio/slider draw-state visuals, and translation of typed GadgetMessage values into game-client callback messages remain follow-up work.

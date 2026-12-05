@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::{
-    gadget::Gadget,
+    gadget::{Gadget, GadgetError},
     window_style::{WindowStatus, WindowType},
     wnd::{LayoutDefaults, LayoutScript, WindowDefinition},
 };
@@ -213,6 +213,9 @@ pub enum WindowManagerError {
     /// Another window already owns mouse capture.
     #[error("mouse is already captured by window {0:?}")]
     MouseAlreadyCaptured(WindowId),
+    /// A typed gadget operation rejected its configuration or index.
+    #[error("gadget operation failed: {0}")]
+    Gadget(#[from] GadgetError),
 }
 
 /// Owns the active window tree, layout lifetimes, and input focus state.
