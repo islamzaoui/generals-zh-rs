@@ -2,10 +2,11 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+mod menus;
+pub use menus::{apply_main_menu_commands, load_main_menu_layout};
+
 use game_client::{GameClientUi, GameClientUiDispatcher};
-use sage_ui::{GameText, GadgetMessage, WindowDefinition, WindowStatus, WindowStyle};
-use sage_vfs::VirtualFileSystem;
-use winit::dpi::PhysicalSize;
+use sage_ui::GadgetMessage;
 use sage_ui::{
     GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, MouseEvent, WindowCallbackDispatcher,
     WindowCallbackResult, WindowId, WindowInputEvent, WindowPoint, WindowSystemMessage,
@@ -41,6 +42,8 @@ pub struct UiShellCallbacks {
     window_names: BTreeMap<WindowId, String>,
     commands: VecDeque<MainMenuCommand>,
     quit_requested: bool,
+    main_menu_root: Option<WindowId>,
+    pushed_layouts: Vec<sage_ui::WindowLayoutId>,
 }
 
 impl UiShellCallbacks {
@@ -305,131 +308,3 @@ fn physical_coordinate(value: f64) -> i32 {
 #[path = "ui_input_tests.rs"]
 mod tests;
 
-/// Parses and loads the installed Main Menu layout, including its tab order.
-pub fn load_main_menu_layout(
-    vfs: &VirtualFileSystem,
-    ui: &mut GameClientUi,
-    callbacks: &mut UiShellCallbacks,
-    size: PhysicalSize<u32>,
-    game_text: &GameText,
-) {
-    if !ui.window_manager().roots().is_empty() {
-        return;
-    }
-    let Some(path) = vfs.virtual_paths().find(|path| {
-        path.to_ascii_lowercase().ends_with("mainmenu.wnd")
-    }) else {
-        tracing::warn!("No MainMenu.wnd was found in the mounted game assets");
-        return;
-    };
-    let bytes = match vfs.read(path) {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => return,
-        Err(failure) => {
-            tracing::warn!(path, %failure, "Could not read MainMenu.wnd");
-            return;
-        }
-    };
-    let source = String::from_utf8_lossy(&bytes);
-    let width = i32::try_from(size.width).unwrap_or(i32::MAX).max(1);
-    let height = i32::try_from(size.height).unwrap_or(i32::MAX).max(1);
-    let layout = match sage_ui::parse_layout(&source, width, height) {
-        Ok(layout) => layout,
-        Err(failure) => {
-            tracing::warn!(path, %failure, "Could not parse MainMenu.wnd");
-            return;
-        }
-    };
-    let mut layout = layout;
-    resolve_window_labels(&mut layout.windows, game_text);
-    ui.load_layout(&layout, callbacks);
-    for id in ui.window_manager().draw_order() {
-        if let Some(window) = ui.window_manager().window(id) {
-            callbacks.bind_window(id, window.definition().name.clone());
-        }
-    }
-    for suffix in ["MapBorder", "MapBorder1", "MapBorder3", "MapBorder4"] {
-        set_menu_dropdown(ui, suffix, false);
-    }
-    set_menu_dropdown(ui, "MapBorder2", true);
-    let tab_order: Vec<_> = ui.window_manager().draw_order().into_iter().filter(|id| {
-        ui.window_manager().window(*id).is_some_and(|window| {
-            window.status().contains(WindowStatus::TABSTOP)
-                || window.definition().style.contains(WindowStyle::TABSTOP)
-        })
-    }).collect();
-    if let Err(failure) = ui.register_tab_order(&tab_order) {
-        tracing::warn!(%failure, "Could not register Main Menu keyboard traversal order");
-    } else if let Some(first) = tab_order.first() {
-        if let Err(failure) = ui.set_focus(Some(*first), callbacks) {
-            tracing::warn!(%failure, "Could not set initial Main Menu keyboard focus");
-        }
-    }
-    tracing::info!(path, windows = ui.window_manager().draw_order().len(), "Loaded MainMenu.wnd into the retained UI runtime");
-}
-
-
-fn resolve_window_labels(windows: &mut [WindowDefinition], game_text: &GameText) {
-    for window in windows {
-        if let Some(text) = game_text.lookup(&window.text_label) {
-            window.text_label = text.to_owned();
-        }
-        if let Some(text) = game_text.lookup(&window.tooltip_label) {
-            window.tooltip_label = text.to_owned();
-        }
-        resolve_window_labels(&mut window.children, game_text);
-    }
-}
-
-
-/// Applies queued Main Menu dropdown changes after input dispatch has completed.
-pub fn apply_main_menu_commands(
-    ui: &mut GameClientUi,
-    callbacks: &mut UiShellCallbacks,
-) {
-    for command in callbacks.take_commands() {
-        match command {
-            MainMenuCommand::ShowMain => {
-                set_menu_dropdown(ui, "MapBorder", false);
-                set_menu_dropdown(ui, "MapBorder1", false);
-                set_menu_dropdown(ui, "MapBorder3", false);
-                set_menu_dropdown(ui, "MapBorder4", false);
-                set_menu_dropdown(ui, "MapBorder2", true);
-            }
-            MainMenuCommand::ShowSinglePlayer => {
-                set_menu_dropdown(ui, "MapBorder2", false);
-                set_menu_dropdown(ui, "MapBorder1", false);
-                set_menu_dropdown(ui, "MapBorder", true);
-            }
-            MainMenuCommand::ShowMultiplayer => {
-                set_menu_dropdown(ui, "MapBorder2", false);
-                set_menu_dropdown(ui, "MapBorder", false);
-                set_menu_dropdown(ui, "MapBorder1", true);
-            }
-            MainMenuCommand::ShowReplay => {
-                set_menu_dropdown(ui, "MapBorder2", false);
-                set_menu_dropdown(ui, "MapBorder3", true);
-            }
-            MainMenuCommand::SelectOnline => {
-                tracing::info!("Online selected; Steam multiplayer is handled by the later networking phase");
-            }
-            MainMenuCommand::SelectNetwork => {
-                tracing::info!("Network selected; LAN lobby transport is outside the Phase 3 UI slice");
-            }
-            MainMenuCommand::Quit => {
-                tracing::info!("Main Menu Exit selected");
-            }
-        }
-    }
-}
-
-fn set_menu_dropdown(ui: &mut GameClientUi, suffix: &str, visible: bool) {
-    let name = format!("MainMenu.wnd:{suffix}");
-    let Some(id) = ui.window_manager().find_window(&name) else {
-        tracing::debug!(name, "Main Menu dropdown is absent from this WND asset");
-        return;
-    };
-    if let Err(failure) = ui.window_manager_mut().set_hidden(id, !visible) {
-        tracing::warn!(name, %failure, "Could not change Main Menu dropdown visibility");
-    }
-}
