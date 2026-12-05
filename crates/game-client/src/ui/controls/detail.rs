@@ -1,10 +1,10 @@
 //! Individual retained-control drawing primitives.
 
-use game_client::GameClientUi;
+use super::super::GameClientUi;
 use sage_render::RenderError;
 use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, WindowBounds};
 
-use super::{UiSpriteBatch, sprites};
+use super::super::{UiSpriteBatch, sprites};
 
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn draw_check_box(
@@ -124,7 +124,7 @@ pub(super) fn draw_slider(
             sprites::push_ui_rect(
                 batches,
                 [thumb_x, y + (height - 16.0) * 0.5],
-                [10.0, 16.0.min(height)],
+                [10.0, 16.0_f32.min(height)],
                 thumb,
             )?;
         }
@@ -143,7 +143,7 @@ pub(super) fn draw_slider(
             sprites::push_ui_rect(
                 batches,
                 [x + (width - 16.0) * 0.5, thumb_y],
-                [16.0.min(width), 10.0],
+                [16.0_f32.min(width), 10.0],
                 thumb,
             )?;
         }
