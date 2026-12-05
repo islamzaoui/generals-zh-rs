@@ -6,7 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod ui;
-pub use ui::{GameClientUi, GameClientUiDispatcher};
+pub use ui::{GameClientUi, GameClientUiDispatcher, UiSpriteBatch};
 
 use std::{collections::HashMap, sync::Arc};
 
