@@ -90,31 +90,80 @@ pub fn apply_main_menu_commands(
             MainMenuCommand::SelectOnline => {
                 tracing::info!("Online selected; the Steam-backed screens are scoped to Phase 6");
             }
-            MainMenuCommand::SelectNetwork => {
-                if let Some(layout) = load_layout_from_vfs(
-                    "Menus/LanLobbyMenu.wnd",
-                    vfs,
-                    ui,
-                    callbacks,
-                    size,
-                    game_text,
-                ) {
-                    callbacks.pushed_layouts.push(layout);
-                    if let Some(root) = callbacks.main_menu_root {
-                        if let Err(failure) = ui.window_manager_mut().set_hidden(root, true) {
-                            tracing::warn!(%failure, "Could not hide the Main Menu behind LAN");
-                        }
-                    }
-                    refresh_tab_order(ui, callbacks);
-                    tracing::info!("Opened LanLobbyMenu.wnd; LAN discovery/transport remain later-phase work");
-                } else {
-                    tracing::warn!("Menus/LanLobbyMenu.wnd is absent or invalid in the mounted assets");
-                }
-            }
+            MainMenuCommand::SelectNetwork => push_destination_layout(
+                "Menus/LanLobbyMenu.wnd",
+                vfs,
+                ui,
+                callbacks,
+                size,
+                game_text,
+            ),
+            MainMenuCommand::SelectSkirmish => push_destination_layout(
+                "Menus/SkirmishGameOptionsMenu.wnd",
+                vfs,
+                ui,
+                callbacks,
+                size,
+                game_text,
+            ),
+            MainMenuCommand::SelectReplay => push_destination_layout(
+                "Menus/ReplayMenu.wnd",
+                vfs,
+                ui,
+                callbacks,
+                size,
+                game_text,
+            ),
+            MainMenuCommand::SelectLoadGame => push_destination_layout(
+                "Menus/SaveLoad.wnd",
+                vfs,
+                ui,
+                callbacks,
+                size,
+                game_text,
+            ),
+            MainMenuCommand::SelectCredits => push_destination_layout(
+                "Menus/CreditsMenu.wnd",
+                vfs,
+                ui,
+                callbacks,
+                size,
+                game_text,
+            ),
+            MainMenuCommand::OpenOptions => push_destination_layout(
+                "Menus/OptionsMenu.wnd",
+                vfs,
+                ui,
+                callbacks,
+                size,
+                game_text,
+            ),
             MainMenuCommand::Quit => {
                 tracing::info!("Main Menu Exit selected");
             }
         }
+    }
+}
+
+fn push_destination_layout(
+    path: &str,
+    vfs: &VirtualFileSystem,
+    ui: &mut GameClientUi,
+    callbacks: &mut UiShellCallbacks,
+    size: PhysicalSize<u32>,
+    game_text: &GameText,
+) {
+    if let Some(layout) = load_layout_from_vfs(path, vfs, ui, callbacks, size, game_text) {
+        callbacks.pushed_layouts.push(layout);
+        if let Some(root) = callbacks.main_menu_root {
+            if let Err(failure) = ui.window_manager_mut().set_hidden(root, true) {
+                tracing::warn!(%failure, "Could not hide the Main Menu behind a destination layout");
+            }
+        }
+        refresh_tab_order(ui, callbacks);
+        tracing::info!(path, "Opened destination WND layout");
+    } else {
+        tracing::warn!(path, "Destination WND layout is absent or invalid in the mounted assets");
     }
 }
 
