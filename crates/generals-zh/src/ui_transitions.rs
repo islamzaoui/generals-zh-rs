@@ -99,8 +99,10 @@ fn parse_group(name: String, root: &NestedBlock) -> Result<UiTransitionGroupDefi
             .map_or(Ok(0), |value| {
                 value
                     .parse::<i32>()
-                    .map(|delay| delay.max(0) as u32)
-                    .map_err(|_| format!("Window {window_name:?} has invalid FrameDelay {value:?}"))
+                    .and_then(|delay| {
+                        u32::try_from(delay.max(0))
+                            .map_err(|_| format!("Window {window_name:?} has invalid FrameDelay {value:?}"))
+                    })
             })?;
         windows.push(UiTransitionWindowDefinition {
             window_name,
