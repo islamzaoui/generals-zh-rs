@@ -237,7 +237,7 @@ pub(crate) fn destination_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
     Some(match value {
         0 => wgpu::BlendFactor::Zero,
         1 => wgpu::BlendFactor::One,
-        2 | 6 => wgpu::BlendFactor::Src,
+        2 => wgpu::BlendFactor::Src,
         3 => wgpu::BlendFactor::OneMinusSrc,
         4 => wgpu::BlendFactor::SrcAlpha,
         5 => wgpu::BlendFactor::OneMinusSrcAlpha,
@@ -465,7 +465,8 @@ mod shader_state_tests {
         assert_eq!(source_blend_factor(3), Some(wgpu::BlendFactor::Dst));
         assert_eq!(source_blend_factor(4), None);
         assert_eq!(destination_blend_factor(2), Some(wgpu::BlendFactor::Src));
-        assert_eq!(destination_blend_factor(6), Some(wgpu::BlendFactor::Src));
+        assert_eq!(destination_blend_factor(5), Some(wgpu::BlendFactor::OneMinusSrcAlpha));
+        assert_eq!(destination_blend_factor(6), None);
         assert_eq!(destination_blend_factor(7), None);
     }
 
