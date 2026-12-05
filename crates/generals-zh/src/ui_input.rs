@@ -223,10 +223,12 @@ fn physical_coordinate(value: f64) -> i32 {
     if !value.is_finite() {
         return 0;
     }
-    #[allow(clippy::cast_possible_truncation)]
-    value
+    let rounded = value
         .round()
-        .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
+        .clamp(f64::from(i32::MIN), f64::from(i32::MAX));
+    #[allow(clippy::cast_possible_truncation)]
+    let coordinate = rounded as i32;
+    coordinate
 }
 
 #[cfg(test)]
