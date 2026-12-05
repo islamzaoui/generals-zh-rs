@@ -206,7 +206,8 @@ fn append_tooltips(
             [x as f32, y as f32],
             [width as f32, height as f32],
             ColorRgba::new(20, 25, 31, 242),
-        , transition.opacity)?;
+            transition.opacity,
+        )?;
         let border = ColorRgba::new(150, 164, 176, 255);
         sprites::push_ui_rect_with_opacity(batches, [x as f32, y as f32], [width as f32, 1.0], border, transition.opacity)?;
         sprites::push_ui_rect_with_opacity(
@@ -214,7 +215,8 @@ fn append_tooltips(
             [x as f32, (y + height - 1) as f32],
             [width as f32, 1.0],
             border,
-        , transition.opacity)?;
+            transition.opacity,
+        )?;
         sprites::push_ui_rect_with_opacity(batches, [x as f32, y as f32], [1.0, height as f32], border, transition.opacity)?;
         sprites::push_ui_rect_with_opacity(
             batches,
