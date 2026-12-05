@@ -113,7 +113,7 @@ GameClientUi::process_mouse now uses the same retained-window target as callback
 
 WindowManager exposes the resolved mouse target, current region, grab owner, and grab button for the client adapter. Mouse target calculation preserves modal restrictions, capture routing, active grabs, release bounds, and DRAGABLE behavior. The low-level mouse routing implementation is split into its own module to keep the retained manager input module focused.
 
-Regression coverage now drives a checkbox entirely through GameClientUi mouse events, verifying hover state and selection notifications without manually constructing GadgetInput. Existing mouse callback bubbling and grab tests remain in the full workspace run. Wheel-to-list scrolling and native winit event conversion remain follow-up integration tasks.
+Regression coverage now drives a checkbox entirely through GameClientUi mouse events, verifying hover state and selection notifications without manually constructing GadgetInput. Existing mouse callback bubbling and grab tests remain in the full workspace run. Wheel-to-list scrolling and native Winit mouse, wheel, keyboard, and committed-text conversion are now integrated in the launcher.
 
 
 ### Phase 3.4 client input completion: list-wheel and focused text/key routing
@@ -123,3 +123,10 @@ The retained client bridge now routes mouse-wheel events to the hit-tested gadge
 GameClientUi also exposes focus-bound abstract key, committed-character, and text-commit entry points. This keeps native key-code translation at the platform/application boundary while ensuring keyboard actions and typed text reach the retained gadget that owns focus. Regression tests cover wheel direction and bounds, callback coexistence, focus dispatch, Backspace, and text commit.
 
 The remaining Phase 3 work is still substantial: the OS font rasterizer and GPU UI drawing path, WND transition/message parity and tooltip/image/border rendering, native event adaptation in the launcher, full gadget visual rendering, cursor/model-cursor presentation, shell/menu callbacks, and the Main Menu vertical slice are not claimed complete.
+
+
+### Phase 3.4/3.5: native input, localized menu loading, and first retained draw pass
+
+The launcher now adapts native Winit pointer movement, button presses/releases, line and pixel wheel deltas, Tab/Shift+Tab, arrow/activation/backspace keys, and committed text into the platform-neutral GameClientUi input API. Fractional trackpad movement is accumulated instead of discarded. MainMenu.wnd is located in the mounted VFS, parsed at the live window resolution, localized through the already-loaded GameText table (window TEXT and TOOLTIPTEXT labels), and its TABSTOP windows are registered in file order with an initial focus candidate.
+
+The first renderer integration is in place for WND enabled/disabled/hilited fill colors and borders: GameClientUi builds ordered SpriteBatch geometry, the launcher uploads it to wgpu, and GameClientRenderer composites it after the world pass in the same presentation. Hidden and SEE_THRU windows are excluded. This is deliberately a first drawable slice: mapped-image texture bindings, font rasterization/glyph atlas rendering, tooltip presentation, control-specific visuals, shell actions/transitions, and cursor drawing are still incomplete and remain open Phase 3 requirements.
