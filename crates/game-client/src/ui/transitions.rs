@@ -18,6 +18,8 @@ struct WindowTransitionState {
     style: UiTransitionStyle,
     frame_delay: u32,
     frame_length: u32,
+    count_up_target: Option<u32>,
+    count_up_step: u32,
     visual: UiTransitionVisual,
     started: bool,
     finished: bool,
@@ -39,33 +41,54 @@ impl TransitionGroupState {
             .iter()
             .filter_map(|definition| {
                 manager.find_window(&definition.window_name).map(|window| {
-                    let frame_length = if definition.style == UiTransitionStyle::TextType {
-                        let text = manager
-                            .gadget(window)
-                            .map(|gadget| gadget.label())
-                            .filter(|text| !text.is_empty())
-                            .or_else(|| {
-                                manager
-                                    .window(window)
-                                    .map(|window| window.definition().text_label.as_str())
-                            })
-                            .unwrap_or_default();
-                        u32::try_from(text.chars().take(30).count().max(1)).unwrap_or(30)
-                    } else {
-                        definition.style.frame_length()
-                    };
+                    let label = manager
+                        .gadget(window)
+                        .map(|gadget| gadget.label())
+                        .filter(|text| !text.is_empty())
+                        .or_else(|| {
+                            manager
+                                .window(window)
+                                .map(|window| window.definition().text_label.as_str())
+                        })
+                        .unwrap_or_default();
+                    let (frame_length, count_up_target, count_up_step, valid) =
+                        match definition.style {
+                            UiTransitionStyle::TextType => (
+                                u32::try_from(label.chars().take(30).count().max(1)).unwrap_or(30),
+                                None,
+                                1,
+                                true,
+                            ),
+                            UiTransitionStyle::CountUp => {
+                                if let Ok(target) = label.trim().parse::<u32>() {
+                                    let (step, frames) = if target < 30 {
+                                        (1, target.max(1))
+                                    } else if target / 100 < 30 {
+                                        (100, (target / 100).max(1))
+                                    } else {
+                                        (1000, (target / 1000).clamp(1, 30))
+                                    };
+                                    (frames.min(30), Some(target), step, true)
+                                } else {
+                                    (1, None, 1, false)
+                                }
+                            }
+                            _ => (definition.style.frame_length(), None, 1, true),
+                        };
                     WindowTransitionState {
                         window,
                         style: definition.style,
                         frame_delay: definition.frame_delay,
                         frame_length,
-                        visual: if definition.frame_delay == 0 {
+                        count_up_target,
+                        count_up_step,
+                        visual: if definition.frame_delay == 0 && valid {
                             definition.style.visual(0)
                         } else {
                             UiTransitionVisual::default()
                         },
-                        started: definition.frame_delay == 0,
-                        finished: false,
+                        started: definition.frame_delay == 0 && valid,
+                        finished: !valid,
                     }
                 })
             })
@@ -139,7 +162,15 @@ impl TransitionGroupState {
                 if local < 0 || local > length {
                     continue;
                 }
-                window.visual = window.style.visual(u32::try_from(local).unwrap_or(0));
+                let local_frame = u32::try_from(local).unwrap_or(0);
+                window.visual = window.style.visual(local_frame);
+                if window.style == UiTransitionStyle::CountUp && local_frame > 0 {
+                    if let Some(target) = window.count_up_target {
+                        window.visual.count_up_value = Some(
+                            window.count_up_step.saturating_mul(local_frame).min(target),
+                        );
+                    }
+                }
                 window.started = true;
                 if self.direction > 0 && local >= length {
                     window.finished = true;
