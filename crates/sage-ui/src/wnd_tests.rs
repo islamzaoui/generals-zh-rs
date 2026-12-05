@@ -165,3 +165,10 @@ END
         Err(WndError::DuplicateName(_))
     ));
 }
+
+#[test]
+fn incomplete_draw_data_records_are_ignored() {
+    let source = "FILE_VERSION = 1;\nWINDOW\nWINDOWTYPE = USER;\nSCREENRECT = UPPERLEFT: 0 0, BOTTOMRIGHT: 20 20, CREATIONRESOLUTION: 20 20;\nENABLEDDRAWDATA = IMAGE: NoImage COLOR: 1 2 3 4 BORDERCOLOR: 5 6 7;\nEND\n";
+    let layout = parse_layout(source, 20, 20).expect("incomplete draw data is ignored");
+    assert!(layout.windows[0].enabled_draw.is_empty());
+}

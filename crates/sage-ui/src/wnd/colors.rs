@@ -48,7 +48,7 @@ pub(super) fn parse_draw_data(value: &str) -> Vec<DrawData> {
         .collect();
     let mut entries = Vec::new();
     let mut index = 0;
-    while index + 10 < pieces.len() && entries.len() < MAX_DRAW_DATA {
+    while index + 11 < pieces.len() && entries.len() < MAX_DRAW_DATA {
         if !pieces[index].eq_ignore_ascii_case("IMAGE") {
             break;
         }
