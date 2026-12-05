@@ -51,7 +51,7 @@ impl PlatformFontRasterizer {
             return Err("font face name is empty".to_owned());
         }
         let font = FontArc::try_from_vec(bytes)
-            .map_err(|error| format!("invalid font data for {face:?}: {error}"))?;
+            .map_err(|error| format!("invalid font data for {face:?}: {error:?}"))?;
         self.faces.insert((key, bold), font);
         Ok(())
     }
