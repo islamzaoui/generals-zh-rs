@@ -127,6 +127,19 @@ pub trait WindowCallbackDispatcher {
         WindowCallbackResult::Ignored
     }
 
+    /// Resolves a WND tooltip callback after its authored hover delay.
+    ///
+    /// Returning None suppresses the tooltip. The default leaves the static
+    /// TOOLTIPTEXT label as the fallback.
+    fn tooltip(
+        &mut self,
+        _window: WindowId,
+        _callback: &str,
+        _label: &str,
+    ) -> Option<String> {
+        None
+    }
+
     /// Dispatches a window draw callback.
     fn draw(&mut self, _window: WindowId, _callback: &str) {}
 
