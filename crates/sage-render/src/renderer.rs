@@ -11,6 +11,7 @@ use sage_w3d::W3dShader;
 struct CameraUniform {
     view_projection: [[f32; 4]; 4],
     view_position: [f32; 4],
+    world_to_view: [[f32; 4]; 4],
 }
 
 use crate::pipeline::{
@@ -196,6 +197,7 @@ impl WgpuRenderer {
         let camera_uniform = CameraUniform {
             view_projection: glam::Mat4::IDENTITY.to_cols_array_2d(),
             view_position: [0.0, 0.0, 0.0, 1.0],
+            world_to_view: glam::Mat4::IDENTITY.to_cols_array_2d(),
         };
         let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-camera-buffer"),
@@ -216,6 +218,7 @@ impl WgpuRenderer {
         let sprite_camera_uniform = CameraUniform {
             view_projection: glam::Mat4::IDENTITY.to_cols_array_2d(),
             view_position: [0.0, 0.0, 0.0, 1.0],
+            world_to_view: glam::Mat4::IDENTITY.to_cols_array_2d(),
         };
         let sprite_camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-sprite-camera-buffer"),
@@ -869,14 +872,34 @@ impl WgpuRenderer {
         view_projection: glam::Mat4,
         position: glam::Vec3,
     ) -> Result<(), RenderError> {
-        if !position.is_finite() {
+        self.set_camera_with_view(view_projection, glam::Mat4::IDENTITY, position)
+    }
+
+    /// Updates the camera with explicit world-to-view and view-projection matrices.
+    ///
+    /// The view matrix is retained for camera-space WW3D2 texture mappers.
+    ///
+    /// # Errors
+    /// Returns an error when any camera input is non-finite or the view matrix is singular.
+    pub fn set_camera_with_view(
+        &self,
+        view_projection: glam::Mat4,
+        world_to_view: glam::Mat4,
+        position: glam::Vec3,
+    ) -> Result<(), RenderError> {
+        if !position.is_finite()
+            || !view_projection.is_finite()
+            || !world_to_view.is_finite()
+            || world_to_view.determinant().abs() <= f32::EPSILON
+        {
             return Err(RenderError::InvalidBatch(
-                "camera position must be finite".into(),
+                "camera matrices and position must be finite and the view matrix invertible".into(),
             ));
         }
         let uniform = CameraUniform {
             view_projection: view_projection.to_cols_array_2d(),
             view_position: [position.x, position.y, position.z, 1.0],
+            world_to_view: world_to_view.to_cols_array_2d(),
         };
         self.queue
             .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
