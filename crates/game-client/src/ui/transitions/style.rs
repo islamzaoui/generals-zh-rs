@@ -111,6 +111,10 @@ impl UiTransitionStyle {
                 hide_window_content: true,
                 ..UiTransitionVisual::default()
             },
+            Self::CountUp => UiTransitionVisual {
+                hide_window_content: frame == 0,
+                ..UiTransitionVisual::default()
+            },
             Self::Flash => {
                 let (fill, border) = match frame {
                     1 => (33.0, 100.0),
@@ -153,8 +157,6 @@ impl UiTransitionStyle {
             }
             Self::ScreenFade
             | Self::FullFade
-            | Self::TextType
-            | Self::CountUp
             | Self::TextOnFrame
             | Self::ControlBarArrow
             | Self::ReverseSound => UiTransitionVisual::default(),
@@ -177,6 +179,8 @@ pub struct UiTransitionVisual {
     pub text_reveal_characters: Option<usize>,
     /// Whether normal WND fill, artwork, and gadget geometry are hidden.
     pub hide_window_content: bool,
+    /// Numeric value to render during a COUNTUP transition.
+    pub count_up_value: Option<u32>,
 }
 
 impl Default for UiTransitionVisual {
@@ -188,6 +192,7 @@ impl Default for UiTransitionVisual {
             flash_border_alpha: 0.0,
             text_reveal_characters: None,
             hide_window_content: false,
+            count_up_value: None,
         }
     }
 }
