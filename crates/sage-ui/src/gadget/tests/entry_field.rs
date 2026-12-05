@@ -1,10 +1,15 @@
 use super::super::*;
 use crate::{
+    window_manager::WindowBounds,
     window_style::{WindowCallbacks, WindowStatus, WindowStyle, WindowType},
     wnd::{ScreenRect, WindowDefinition},
 };
 
 fn entry_field() -> Gadget {
+    entry_field_with_label("")
+}
+
+fn entry_field_with_label(label: &str) -> Gadget {
     let definition = WindowDefinition {
         type_name: "ENTRYFIELD".to_owned(),
         window_type: Some(WindowType::EntryField),
@@ -19,7 +24,7 @@ fn entry_field() -> Gadget {
             creation_width: 800,
             creation_height: 600,
         },
-        text_label: "Initial label".to_owned(),
+        text_label: label.to_owned(),
         tooltip_label: String::new(),
         tooltip_delay: 0,
         font: None,
@@ -108,7 +113,7 @@ fn entry_field_supports_unicode_alphanumeric_and_ascii_only_filters() {
 
 #[test]
 fn entry_field_initial_text_comes_from_wnd_label_and_limits_only_typed_input() {
-    let mut gadget = entry_field();
+    let mut gadget = entry_field_with_label("Initial label");
     assert_eq!(gadget.entry_text(), Some("Initial label"));
     gadget.set_entry_field_config(EntryFieldConfig {
         max_chars: 1,
