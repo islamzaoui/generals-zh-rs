@@ -10,7 +10,7 @@ use sage_render::{
 use tracing::{error, warn};
 use winit::dpi::PhysicalSize;
 
-use crate::{LoadedAnimation, LoadedModel, ui_assets::UiImageAssets};
+use crate::{LoadedAnimation, LoadedModel, ui_assets::UiImageAssets, ui_fonts::UiFontAssets};
 
 struct UploadedUiBatch {
     mesh: GpuMesh,
@@ -22,8 +22,18 @@ fn upload_ui_meshes(
     renderer: &GameClientRenderer,
     size: PhysicalSize<u32>,
     assets: &UiImageAssets,
+    fonts: Option<&UiFontAssets>,
 ) -> Result<Vec<UploadedUiBatch>, sage_render::RenderError> {
-    let batches = ui.build_sprite_batches(assets.images())?;
+    let batches = if let Some(fonts) = fonts {
+        ui.build_sprite_batches_with_fonts(
+            assets.images(),
+            fonts.library(),
+            fonts.configuration(),
+            [size.width.max(1), size.height.max(1)],
+        )?
+    } else {
+        ui.build_sprite_batches(assets.images())?
+    };
     #[allow(clippy::cast_precision_loss)]
     let width = size.width.max(1) as f32;
     #[allow(clippy::cast_precision_loss)]
@@ -68,6 +78,7 @@ pub(super) fn render_model(
     size: PhysicalSize<u32>,
     elapsed: f32,
     assets: &UiImageAssets,
+    fonts: Option<&UiFontAssets>,
     failed: &AtomicBool,
 ) {
     if let Some(hierarchy) = model.hierarchy.as_ref() {
@@ -90,7 +101,7 @@ pub(super) fn render_model(
             }
         }
     }
-    let overlay_meshes = match upload_ui_meshes(ui, renderer, size, assets) {
+    let overlay_meshes = match upload_ui_meshes(ui, renderer, size, assets, fonts) {
         Ok(meshes) => meshes,
         Err(failure) => {
             error!(%failure, "Could not upload retained WND draw data");
