@@ -1,6 +1,8 @@
 //! Input events and control transitions for SAGE gadgets.
 
 use super::{Gadget, GadgetBehavior, SliderAxis};
+
+mod keyboard;
 use crate::window_manager::{WindowBounds, WindowPoint};
 
 /// A platform-neutral key action understood by interactive gadgets.
@@ -16,6 +18,12 @@ pub enum GadgetKey {
     Increase,
     /// Decrease a slider value.
     Decrease,
+    /// Remove the previous character from an entry field.
+    Backspace,
+    /// Move selection to the preceding list row.
+    MoveUp,
+    /// Move selection to the following list row.
+    MoveDown,
     /// A key not interpreted by this control.
     Other(u8),
 }
@@ -55,6 +63,10 @@ pub enum GadgetInput {
     RightButtonDown,
     /// Secondary button released.
     RightButtonUp,
+    /// Insert a character into the focused entry field.
+    Character(char),
+    /// Commit the text currently held by an entry field.
+    CommitText,
     /// Keyboard action sent to the focused gadget.
     Key {
         /// Abstract key action.
@@ -99,6 +111,14 @@ pub enum GadgetMessage {
     FocusNext,
     /// Control requests the previous item in the registered tab order.
     FocusPrevious,
+    /// Entry-field text changed after typed input or deletion.
+    TextChanged,
+    /// Entry-field text was committed by the shell input layer.
+    TextCommitted,
+    /// A list-box selection changed.
+    ListSelectionChanged,
+    /// A list-box item was activated with Enter/Space.
+    ListDoubleClicked { index: usize },
 }
 
 impl Gadget {
@@ -116,9 +136,26 @@ impl Gadget {
             GadgetInput::LeftDrag { position } => left_drag(self, position, bounds),
             GadgetInput::RightButtonDown => right_button_down(self),
             GadgetInput::RightButtonUp => right_button_up(self),
+            GadgetInput::Character(character) => self
+                .append_entry_character(character)
+                .filter(|changed| *changed)
+                .map_or_else(Vec::new, |_| vec![GadgetMessage::TextChanged]),
+            GadgetInput::CommitText => {
+                if matches!(&self.behavior, GadgetBehavior::EntryField(_)) {
+                    vec![GadgetMessage::TextCommitted]
+                } else {
+                    Vec::new()
+                }
+            }
             GadgetInput::Key { key, state } => {
+                if let Some(messages) = self.entry_key(key, state) {
+                    return messages;
+                }
+                if let Some(messages) = self.list_box_key(key, state) {
+                    return messages;
+                }
                 let mut messages = Vec::new();
-                handle_key(&mut self.behavior, key, state, &mut messages);
+                keyboard::handle_key(&mut self.behavior, key, state, &mut messages);
                 messages
             }
         }
@@ -220,6 +257,9 @@ fn left_button_up(
     position: WindowPoint,
     bounds: WindowBounds,
 ) -> Vec<GadgetMessage> {
+    if let Some(messages) = gadget.list_box_pointer_up(position, bounds) {
+        return messages;
+    }
     if matches!(
         &gadget.behavior,
         GadgetBehavior::Slider { dragging: true, .. }
@@ -301,111 +341,6 @@ fn right_button_up(gadget: &mut Gadget) -> Vec<GadgetMessage> {
     }
 }
 
-fn handle_key(
-    behavior: &mut GadgetBehavior,
-    key: GadgetKey,
-    state: GadgetKeyState,
-    messages: &mut Vec<GadgetMessage>,
-) {
-    match (key, state) {
-        (GadgetKey::FocusNext, GadgetKeyState::Down) => {
-            messages.push(GadgetMessage::FocusNext);
-        }
-        (GadgetKey::FocusPrevious, GadgetKeyState::Down) => {
-            messages.push(GadgetMessage::FocusPrevious);
-        }
-        (GadgetKey::Activate, GadgetKeyState::Down) => match behavior {
-            GadgetBehavior::PushButton {
-                check_like: true,
-                selected,
-                ..
-            } => {
-                *selected = !*selected;
-                messages.push(GadgetMessage::Selected);
-            }
-            GadgetBehavior::PushButton {
-                check_like: false,
-                on_mouse_down,
-                pressed,
-                ..
-            } => {
-                *pressed = true;
-                if *on_mouse_down {
-                    messages.push(GadgetMessage::Selected);
-                }
-            }
-            GadgetBehavior::CheckBox { checked } => {
-                *checked = !*checked;
-                messages.push(GadgetMessage::Selected);
-            }
-            GadgetBehavior::RadioButton { selected, .. } if !*selected => {
-                *selected = true;
-                messages.push(GadgetMessage::Selected);
-            }
-            _ => {}
-        },
-        (GadgetKey::Activate, GadgetKeyState::Up) => {
-            if let GadgetBehavior::PushButton {
-                check_like: false,
-                on_mouse_down: false,
-                pressed,
-                ..
-            } = behavior
-            {
-                if *pressed {
-                    *pressed = false;
-                    messages.push(GadgetMessage::Selected);
-                }
-            }
-        }
-        (GadgetKey::Increase | GadgetKey::Decrease, GadgetKeyState::Down) => {
-            if let GadgetBehavior::Slider {
-                min,
-                max,
-                value,
-                keyboard_adjusting,
-                ..
-            } = behavior
-            {
-                let next = if key == GadgetKey::Increase {
-                    value.saturating_add(1)
-                } else {
-                    value.saturating_sub(1)
-                }
-                .clamp(*min, *max);
-                if next != *value {
-                    *value = next;
-                    *keyboard_adjusting = true;
-                    messages.push(GadgetMessage::SliderTrack {
-                        min: *min,
-                        max: *max,
-                        position: *value,
-                    });
-                }
-            }
-        }
-        (GadgetKey::Increase | GadgetKey::Decrease, GadgetKeyState::Up) => {
-            if let GadgetBehavior::Slider {
-                min,
-                max,
-                value,
-                keyboard_adjusting,
-                ..
-            } = behavior
-            {
-                if *keyboard_adjusting {
-                    *keyboard_adjusting = false;
-                    messages.push(GadgetMessage::SliderDone {
-                        min: *min,
-                        max: *max,
-                        position: *value,
-                    });
-                }
-            }
-        }
-        _ => {}
-    }
-}
 
 fn push_slider_track(
     behavior: &mut GadgetBehavior,

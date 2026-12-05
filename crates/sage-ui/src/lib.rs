@@ -12,6 +12,7 @@
 
 pub mod csf;
 pub mod gadget;
+pub mod gadget;
 pub mod cursor;
 pub mod font;
 pub mod gametext;
@@ -34,6 +35,10 @@ pub use image::{
 };
 pub use gadget::{
     Gadget, GadgetError, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType,
+};
+pub use gadget::{
+    EntryFieldConfig, EntryFilter, Gadget, GadgetError, GadgetInput, GadgetKey,
+    GadgetKeyState, GadgetMessage, GadgetType, ListBoxConfig,
 };
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
