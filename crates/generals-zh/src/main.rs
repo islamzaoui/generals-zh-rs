@@ -385,7 +385,7 @@ fn main() {
         .init();
 
     info!(
-        "Starting generals-zh (1:1 port baseline: TheSuperHackers/GeneralsGameCode weekly-2026-11-27)"
+        "Starting generals-zh (1:1 port baseline: TheSuperHackers/GeneralsGameCode weekly-2026-11-20)"
     );
 
     let (command_line, global_data, preferences) = configure_launch();
