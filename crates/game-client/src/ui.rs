@@ -5,7 +5,8 @@
 //! manager and forwards callback/message traffic to the game shell.
 
 use sage_ui::{
-    GadgetInput, GadgetMessage, LayoutScript, MouseEvent, WindowCallbackDispatcher,
+    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript, MouseEvent,
+    WindowCallbackDispatcher,
     WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint,
     WindowStatus,
 };
