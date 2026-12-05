@@ -113,7 +113,10 @@ impl ComboBoxState {
                 .saturating_add_signed(delta)
                 .min(self.items.len() - 1),
         };
-        self.select(Some(next)).unwrap_or(false)
+        let changed = self.selected != Some(next);
+        self.selected = Some(next);
+        self.text.clone_from(&self.items[next].text);
+        changed
     }
 }
 
