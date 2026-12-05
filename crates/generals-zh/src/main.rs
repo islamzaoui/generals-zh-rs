@@ -23,7 +23,7 @@ use launch_config::configure_launch;
 use media::start_media;
 use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
-use sage_render::{RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose};
+use sage_render::{GpuMesh, MeshDraw, RenderLighting, RenderPassKind, RenderScene, W3dAnimationRef, evaluate_pose};
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use sage_video::VideoPlayer;
 use ui_input::{UiEventAdapter, UiShellCallbacks};
@@ -227,7 +227,7 @@ impl ClientApplication {
         None
     }
 
-    fn render_model(&mut self) {
+    fn render_model(&mut self, size: PhysicalSize<u32>) {
         let (Some(renderer), Some(model)) = (self.renderer.as_mut(), self.model.as_ref()) else {
             return;
         };
@@ -252,6 +252,25 @@ impl ClientApplication {
                 }
             }
         }
+        let overlay_mesh = match upload_ui_mesh(&self.ui, renderer, size) {
+            Ok(mesh) => mesh,
+            Err(failure) => {
+                error!(%failure, "Could not upload retained WND draw data");
+                self.failed.store(true, Ordering::Release);
+                return;
+            }
+        };
+        let overlay_draws: Vec<_> = overlay_mesh
+            .as_ref()
+            .map(|mesh| MeshDraw {
+                mesh,
+                texture: None,
+                texture_set: None,
+                shader: None,
+                stage_count: 0,
+            })
+            .into_iter()
+            .collect();
         let lighting = RenderLighting {
             direction_to_light: [0.35, -0.45, 0.82],
             directional_color: [0.85, 0.82, 0.76],
@@ -261,7 +280,7 @@ impl ClientApplication {
             fog_end: model.radius * 30.0,
             fog_enabled: false,
         };
-        if let Err(failure) = renderer.render_prepared_scene(
+        if let Err(failure) = renderer.render_prepared_scene_with_overlay(
             [0.025, 0.035, 0.055, 1.0],
             &[PreparedMeshSubmission {
                 mesh: &model.mesh,
@@ -269,6 +288,7 @@ impl ClientApplication {
             }],
             elapsed,
             lighting,
+            &overlay_draws,
         ) {
             error!(%failure, "Game-client W3D frame submission failed");
             self.failed.store(true, Ordering::Release);
@@ -331,23 +351,43 @@ impl PlatformEventHandler for ClientApplication {
         }
     }
 
-    fn redraw_requested(&mut self, _window: &Window) {
+    fn redraw_requested(&mut self, window: &Window) {
         self.tick_media();
+        let size = window.inner_size();
         if self.model.is_some() {
-            self.render_model();
+            self.render_model(size);
             return;
         }
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
+        let overlay_mesh = match upload_ui_mesh(&self.ui, renderer, size) {
+            Ok(mesh) => mesh,
+            Err(failure) => {
+                error!(%failure, "Could not upload retained WND draw data");
+                self.failed.store(true, Ordering::Release);
+                return;
+            }
+        };
+        let sprites: Vec<_> = overlay_mesh
+            .as_ref()
+            .map(|mesh| MeshDraw {
+                mesh,
+                texture: None,
+                texture_set: None,
+                shader: None,
+                stage_count: 0,
+            })
+            .into_iter()
+            .collect();
         if let Err(failure) = renderer.render(
             [0.025, 0.035, 0.055, 1.0],
-            &sage_render::RenderScene {
+            &RenderScene {
                 opaque: &[],
                 terrain: &[],
                 shadows: &[],
                 water: &[],
-                sprites: &[],
+                sprites: &sprites,
                 time_seconds: self.started_at.elapsed().as_secs_f32(),
                 lighting: RenderLighting::default(),
             },
@@ -379,6 +419,22 @@ impl PlatformEventHandler for ClientApplication {
     fn exit_requested(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
+}
+
+fn upload_ui_mesh(
+    ui: &GameClientUi,
+    renderer: &GameClientRenderer,
+    size: PhysicalSize<u32>,
+) -> Result<Option<GpuMesh>, sage_render::RenderError> {
+    let batch = ui.build_sprite_batch()?;
+    if batch.quad_count() == 0 {
+        return Ok(None);
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let width = size.width.max(1) as f32;
+    #[allow(clippy::cast_precision_loss)]
+    let height = size.height.max(1) as f32;
+    batch.upload(renderer.renderer(), width, height).map(Some)
 }
 
 fn main() {
