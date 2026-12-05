@@ -42,6 +42,26 @@ pub enum MainMenuCommand {
     SelectCredits,
     /// Open the options layout when the asset exists.
     OpenOptions,
+    /// Start the training faction-hover transition.
+    HoverTraining,
+    /// Reverse the training faction-hover transition.
+    LeaveTraining,
+    /// Start the skirmish faction-hover transition.
+    HoverSkirmish,
+    /// Reverse the skirmish faction-hover transition.
+    LeaveSkirmish,
+    /// Start the USA faction-hover transition.
+    HoverUsa,
+    /// Reverse the USA faction-hover transition.
+    LeaveUsa,
+    /// Start the GLA faction-hover transition.
+    HoverGla,
+    /// Reverse the GLA faction-hover transition.
+    LeaveGla,
+    /// Start the China faction-hover transition.
+    HoverChina,
+    /// Reverse the China faction-hover transition.
+    LeaveChina,
     /// Exit the application.
     Quit,
 }
@@ -71,6 +91,34 @@ impl UiShellCallbacks {
     #[must_use]
     pub const fn quit_requested(&self) -> bool {
         self.quit_requested
+    }
+
+    fn enqueue_hover_transition(&mut self, window: WindowId, message: WindowSystemMessage) {
+        let transition = match message {
+            WindowSystemMessage::MouseEntered => true,
+            WindowSystemMessage::MouseLeft => false,
+            _ => return,
+        };
+        let Some(name) = self.window_names.get(&window) else {
+            return;
+        };
+        let Some(control) = name.rsplit(':').next() else {
+            return;
+        };
+        let command = match (control, transition) {
+            ("ButtonChallenge" | "ButtonTraining", true) => MainMenuCommand::HoverTraining,
+            ("ButtonChallenge" | "ButtonTraining", false) => MainMenuCommand::LeaveTraining,
+            ("ButtonSkirmish", true) => MainMenuCommand::HoverSkirmish,
+            ("ButtonSkirmish", false) => MainMenuCommand::LeaveSkirmish,
+            ("ButtonUSA" | "ButtonUsa", true) => MainMenuCommand::HoverUsa,
+            ("ButtonUSA" | "ButtonUsa", false) => MainMenuCommand::LeaveUsa,
+            ("ButtonGLA" | "ButtonGla", true) => MainMenuCommand::HoverGla,
+            ("ButtonGLA" | "ButtonGla", false) => MainMenuCommand::LeaveGla,
+            ("ButtonChina", true) => MainMenuCommand::HoverChina,
+            ("ButtonChina", false) => MainMenuCommand::LeaveChina,
+            _ => return,
+        };
+        self.commands.push_back(command);
     }
 
     fn enqueue_for_window(&mut self, window: WindowId, message: GadgetMessage) {
@@ -107,10 +155,11 @@ impl UiShellCallbacks {
 impl WindowCallbackDispatcher for UiShellCallbacks {
     fn system(
         &mut self,
-        _window: WindowId,
+        window: WindowId,
         _callback: &str,
         message: WindowSystemMessage,
     ) -> WindowCallbackResult {
+        self.enqueue_hover_transition(window, message);
         match message {
             WindowSystemMessage::FocusChanged(true) => WindowCallbackResult::WantsFocus(true),
             _ => WindowCallbackResult::Handled,
