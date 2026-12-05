@@ -33,7 +33,7 @@ impl WindowManager {
             layout.roots = roots;
         }
 
-        self.dispatch_layout(layout_id, &script.init, LayoutCallbackPhase::Initialize, dispatcher);
+        Self::dispatch_layout(layout_id, &script.init, LayoutCallbackPhase::Initialize, dispatcher);
         layout_id
     }
 
@@ -345,7 +345,6 @@ impl WindowManager {
     }
 
     fn dispatch_layout<D: WindowCallbackDispatcher>(
-        &self,
         id: WindowLayoutId,
         callback: &str,
         phase: LayoutCallbackPhase,
