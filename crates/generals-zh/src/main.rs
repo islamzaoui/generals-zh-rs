@@ -31,7 +31,7 @@ use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use sage_video::VideoPlayer;
 use ui_assets::UiImageAssets;
-use ui_input::{UiEventAdapter, UiShellCallbacks};
+use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
 use ui_fonts::UiFontAssets;
 use ui_cursors::UiCursorAssets;
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
@@ -294,6 +294,7 @@ impl PlatformEventHandler for ClientApplication {
         if let Err(failure) = self.ui_events.route(&mut self.ui, &mut self.ui_callbacks, event) {
             warn!(%failure, "Could not route native input to retained UI");
         }
+        apply_main_menu_commands(&mut self.ui, &mut self.ui_callbacks);
     }
 
     fn window_event_with_loop(
@@ -380,7 +381,7 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn exit_requested(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+        self.failed.load(Ordering::Acquire) || self.ui_callbacks.quit_requested()
     }
 }
 
@@ -451,7 +452,7 @@ fn main() {
         focused: true,
         ui: GameClientUi::new(),
         ui_events: UiEventAdapter::default(),
-        ui_callbacks: UiShellCallbacks,
+        ui_callbacks: UiShellCallbacks::default(),
         game_text,
         ui_images,
         ui_fonts: None,
