@@ -107,6 +107,12 @@ pub trait PlatformEventHandler {
 
     /// Called when the application is suspended.
     fn suspended(&mut self) {}
+
+    /// Called once when the event loop is about to exit, before the handler is dropped.
+    ///
+    /// Upstream releases the audio and video devices from `GameEngine::shutdown`; this is the
+    /// port's equivalent hook, so subsystems do not rely on `Drop` order to stop playing.
+    fn exiting(&mut self) {}
 }
 
 /// Owns the desktop event loop and dispatches events to a game-facing handler.
@@ -279,6 +285,10 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.handler.suspended();
         self.window = None;
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.handler.exiting();
     }
 }
 
