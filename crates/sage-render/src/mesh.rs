@@ -1163,6 +1163,28 @@ mod mapper_tests {
     }
 
     #[test]
+    fn mapper_config_preserves_world_axes_grid_defaults_and_bump_offsets() {
+        let world_x = material(14 << 16, "Axis=X", "");
+        let world_y_grid = material(21 << 16, "FPS=2 Log2Width=2 Last=0 Offset=3 Axis=Y", "");
+        let bump = material(
+            20 << 16,
+            "BumpRotation=0.25 BumpScale=0.5 UPerSec=1.5 VPerSec=-2 UOffset=0.3 VOffset=0.4 ClampFix=true",
+            "",
+        );
+
+        let world_x_config = mapper_config(Some(&world_x), 0).unwrap();
+        let grid_config = mapper_config(Some(&world_y_grid), 0).unwrap();
+        let bump_config = mapper_config(Some(&bump), 0).unwrap();
+
+        assert_eq!(world_x_config.extra[2], 0.0);
+        assert_eq!(grid_config.params, [2.0, 4.0, 16.0, 3.0]);
+        assert_eq!(grid_config.extra[2], 1.0);
+        assert_eq!(bump_config.params, [0.25, 0.5, 1.5, -2.0]);
+        assert_eq!(bump_config.extra, [1.0, 1.0, 0.3, 0.4]);
+        assert_eq!(bump_config.flags, 1);
+    }
+
+    #[test]
     fn mapper_arguments_accept_comma_and_whitespace_separated_pairs() {
         let args = parse_mapper_arguments(Some("UScale=2,VScale=3; UPerSec=0.5"));
         assert_eq!(args.get("uscale"), Some(&2.0));
