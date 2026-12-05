@@ -444,10 +444,11 @@ mod shader_state_tests {
     }
 
     #[test]
-    fn rejects_unknown_live_material_functions() {
+    fn rejects_unknown_live_material_functions_but_ignores_legacy_fog_byte() {
         let mut invalid = shader();
         invalid.fog_function = 4;
-        assert!(validate_shader_state(invalid).is_err());
+        assert!(validate_shader_state(invalid).is_ok());
+
         invalid = shader();
         invalid.detail_color_function = 13;
         assert!(validate_shader_state(invalid).is_err());
