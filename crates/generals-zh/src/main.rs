@@ -55,7 +55,7 @@ impl ClientApplication {
             (radius * 0.005).max(0.001),
             radius * 40.0,
         );
-        if let Err(failure) = renderer.set_camera(projection * view, eye) {
+        if let Err(failure) = renderer.set_camera_with_view(view, projection * view, eye) {
             error!(%failure, "Could not update the W3D scene camera");
             self.failed.store(true, Ordering::Release);
         }
