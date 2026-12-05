@@ -64,3 +64,13 @@ The 2D cursor reader follows the pinned Zero Hour source: Mouse.ini provides Tex
 MappedImage stores normalized UVs and logical dimensions from the authored texture rectangle, applies the upstream clockwise-rotation size swap, and emits per-corner UVs that undo packed rotation. sage-render::SpriteBatch now accepts independent UVs at all four displayed corners while preserving the existing axis-aligned push API.
 
 Synthetic tests cover atlas packing/overflow/fallbacks, text measurement/wrapping/scaling, DisplayString edits and reset, font registration/rasterizer loading, cursor frame selection and limits, mapped-image validation/rotation, and renderer sprite UV orientation. Remaining work is an actual platform font rasterizer implementation, GPU font-atlas upload/draw integration, W3D model/animation cursor rendering, and wiring these resources into the shell/gadgets.
+
+## Phase 3.4: Core UI gadget state and input transitions (in progress)
+
+The new sage-ui::gadget module adds mutable control state to each retained GameWindow without coupling the core to platform input, the renderer, or shell callbacks. A typed GadgetInput surface covers pointer enter/leave, primary and secondary pointer buttons, dragging, and abstract key actions. Controls return GadgetMessage values for mouse tracking, selection, slider tracking/completion, and tab-order navigation; the game-client layer remains responsible for translating those messages into the upstream callback/message system.
+
+The first control set includes momentary and check-like push buttons, checkboxes, radio buttons, horizontal and vertical sliders, static text labels, and percentage progress bars. The retained manager gates input for hidden, disabled, NOINPUT, and NOT_READY windows and enforces radio exclusivity for matching nonzero (group, screen) pairs across loaded layouts. Programmatic setters validate slider ranges and progress percentages while clamping slider values into their configured range.
+
+Regression tests cover button press timing, check-like toggles, checkbox keyboard/mouse activation, radio selection and group exclusivity, slider pointer mapping and completion on both axes, slider validation/clamping, progress bounds, mutable labels, and disabled-window input suppression.
+
+This is the behavior/state foundation, not a complete gadget port. The parser currently skips gadget-specific DATA blocks, so controls use documented engine defaults until that parsing layer is added. ListBox, TextEntry, ComboBox, and TabControl are not implemented in this slice. Actual draw data/state rendering and translation of GadgetMessage notifications into game-client callbacks remain follow-up integration work.

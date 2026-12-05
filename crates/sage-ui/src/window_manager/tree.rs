@@ -301,6 +301,7 @@ impl WindowManager {
                 parent,
                 children: Vec::new(),
                 layout,
+                gadget: Gadget::from_definition(definition),
                 definition: runtime_definition,
             },
         );
