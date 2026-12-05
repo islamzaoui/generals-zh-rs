@@ -12,9 +12,8 @@ pub(super) fn draw_check_box(
     bounds: WindowBounds,
     checked: bool,
     enabled: bool,
-    hovered: bool,
-,
-    opacity: f32
+    hovered: bool,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let edge = 13.0_f32.min(bounds.height.saturating_sub(4).max(8) as f32);
     let x = bounds.x as f32 + 4.0;
@@ -34,14 +33,14 @@ pub(super) fn draw_check_box(
         } else {
             ColorRgba::new(217, 221, 224, 255)
         },
-    , opacity)?;
+    opacity)?;
     if checked {
         sprites::push_ui_rect_with_opacity(
             batches,
             [x + 3.0, y + 3.0],
             [edge - 6.0, edge - 6.0],
             ColorRgba::new(35, 68, 96, 255),
-        , opacity)?;
+        opacity)?;
     }
     Ok(())
 }
@@ -52,9 +51,8 @@ pub(super) fn draw_radio_button(
     bounds: WindowBounds,
     selected: bool,
     enabled: bool,
-    hovered: bool,
-,
-    opacity: f32
+    hovered: bool,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let edge = 13.0_f32.min(bounds.height.saturating_sub(4).max(8) as f32);
     let x = bounds.x as f32 + 4.0;
@@ -68,7 +66,7 @@ pub(super) fn draw_radio_button(
         } else {
             ColorRgba::new(90, 90, 90, 255)
         },
-    , opacity)?;
+    opacity)?;
     sprites::push_ui_rect_with_opacity(
         batches,
         [x + 2.0, y + 2.0],
@@ -78,14 +76,14 @@ pub(super) fn draw_radio_button(
         } else {
             ColorRgba::new(230, 232, 234, 255)
         },
-    , opacity)?;
+    opacity)?;
     if selected {
         sprites::push_ui_rect_with_opacity(
             batches,
             [x + 4.0, y + 4.0],
             [edge - 8.0, edge - 8.0],
             ColorRgba::new(35, 82, 124, 255),
-        , opacity)?;
+        opacity)?;
     }
     Ok(())
 }
@@ -95,9 +93,8 @@ pub(super) fn draw_slider(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
     kind: GadgetType,
-    values: Option<(i32, i32, i32)>,
-,
-    opacity: f32
+    values: Option<(i32, i32, i32)>,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let Some((min, max, value)) = values else {
         return Ok(());
@@ -125,14 +122,14 @@ pub(super) fn draw_slider(
                 [track_x, track_y],
                 [track_width * fraction, 4.0],
                 fill,
-            , opacity)?;
+            opacity)?;
             let thumb_x = track_x + (track_width - 10.0).max(0.0) * fraction;
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [thumb_x, y + (height - 16.0) * 0.5],
                 [10.0, 16.0_f32.min(height)],
                 thumb,
-            , opacity)?;
+            opacity)?;
         }
         GadgetType::VerticalSlider => {
             let track_height = (height - 16.0).max(1.0);
@@ -144,14 +141,14 @@ pub(super) fn draw_slider(
                 [track_x, track_y + track_height * (1.0 - fraction)],
                 [4.0, track_height * fraction],
                 fill,
-            , opacity)?;
+            opacity)?;
             let thumb_y = track_y + (track_height - 10.0).max(0.0) * (1.0 - fraction);
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [x + (width - 16.0) * 0.5, thumb_y],
                 [16.0_f32.min(width), 10.0],
                 thumb,
-            , opacity)?;
+            opacity)?;
         }
         _ => {}
     }
@@ -162,9 +159,8 @@ pub(super) fn draw_slider(
 pub(super) fn draw_progress(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
-    progress: u8,
-,
-    opacity: f32
+    progress: u8,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let x = bounds.x as f32;
     let y = bounds.y as f32;
@@ -175,7 +171,7 @@ pub(super) fn draw_progress(
         [x + 1.0, y + 1.0],
         [width, height],
         ColorRgba::new(32, 42, 51, 255),
-    , opacity)?;
+    opacity)?;
     sprites::push_ui_rect_with_opacity(
         batches,
         [x + 1.0, y + 1.0],
@@ -195,9 +191,8 @@ pub(super) fn draw_list_box(
     key: Option<&FontKey>,
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
-    text_color: ColorRgba,
-,
-    opacity: f32
+    text_color: ColorRgba,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let visible_rows = config.map_or(0, |value| value.visible_rows);
     let row_height = config.map_or(20, |value| value.row_height).max(1);
@@ -219,7 +214,7 @@ pub(super) fn draw_list_box(
                 [row_bounds.x as f32, row_bounds.y as f32],
                 [row_bounds.width as f32, row_bounds.height as f32],
                 ColorRgba::new(51, 91, 126, 230),
-            , opacity)?;
+            opacity)?;
         }
         if let Some(key) = key {
             sprites::push_window_text(
@@ -249,9 +244,8 @@ pub(super) fn draw_combo_box(
     key: Option<&FontKey>,
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
-    text_color: ColorRgba,
-,
-    opacity: f32
+    text_color: ColorRgba,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let arrow_width = 14.0_f32.min(bounds.width as f32);
     let arrow_x = bounds.x as f32 + bounds.width as f32 - arrow_width;
@@ -261,7 +255,7 @@ pub(super) fn draw_combo_box(
         [arrow_x, arrow_y],
         [arrow_width, 5.0],
         ColorRgba::new(93, 105, 116, 255),
-    , opacity)?;
+    opacity)?;
     if !open {
         return Ok(());
     }
@@ -285,7 +279,7 @@ pub(super) fn draw_combo_box(
             } else {
                 ColorRgba::new(29, 37, 46, 245)
             },
-        , opacity)?;
+        opacity)?;
         if let Some(key) = key {
             sprites::push_window_text(
                 batches,
@@ -314,9 +308,8 @@ pub(super) fn draw_tab_control(
     key: Option<&FontKey>,
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
-    text_color: ColorRgba,
-,
-    opacity: f32
+    text_color: ColorRgba,,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let Some(config) = config else {
         return Ok(());
@@ -380,7 +373,7 @@ pub(super) fn draw_tab_control(
             } else {
                 ColorRgba::new(36, 47, 58, 255)
             },
-        , opacity)?;
+        opacity)?;
         if let (Some(child), Some(key)) = (child, key) {
             let label = ui
                 .window_manager()
