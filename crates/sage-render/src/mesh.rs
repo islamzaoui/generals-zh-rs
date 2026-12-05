@@ -1180,8 +1180,11 @@ impl GpuMesh {
 
 #[cfg(test)]
 mod visibility_tests {
-    use super::{indices_for_visibility, validate_skin_palette};
+    use super::{
+        indices_for_visibility, material_vertex_colors, validate_skin_palette, MaterialColorUsage,
+    };
     use crate::RenderError;
+    use sage_w3d::W3dVertexMaterialInfo;
 
     #[test]
     fn hidden_pivots_remove_only_their_triangles_and_restore_source_indices() {
@@ -1352,9 +1355,7 @@ mod visibility_tests {
 
 #[cfg(test)]
 mod mapper_tests {
-    use super::{
-        mapper_config, material_vertex_colors, parse_mapper_arguments, MaterialColorUsage,
-    };
+    use super::{mapper_config, parse_mapper_arguments};
     use sage_w3d::{W3dVertexMaterial, W3dVertexMaterialInfo};
 
     fn material(attributes: u32, args0: &str, args1: &str) -> W3dVertexMaterial {
