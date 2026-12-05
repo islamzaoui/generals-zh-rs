@@ -85,8 +85,9 @@ impl UiTransitionStyle {
         }
     }
 
+    /// Evaluates this style at one logical frame of its transition sequence.
     #[allow(clippy::cast_precision_loss)]
-    pub(super) fn visual(self, frame: u32) -> UiTransitionVisual {
+    pub fn visual(self, frame: u32) -> UiTransitionVisual {
         let progress = frame as f32 / self.frame_length().max(1) as f32;
         let progress = progress.clamp(0.0, 1.0);
         match self {
