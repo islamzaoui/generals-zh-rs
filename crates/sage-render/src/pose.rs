@@ -87,6 +87,14 @@ pub fn evaluate_pose(
         !pivot.translation.iter().all(|value| value.is_finite())
             || !pivot.euler_angles.iter().all(|value| value.is_finite())
             || !pivot.rotation.iter().all(|value| value.is_finite())
+            || !Quat::from_xyzw(
+                pivot.rotation[0],
+                pivot.rotation[1],
+                pivot.rotation[2],
+                pivot.rotation[3],
+            )
+            .length_squared()
+            .is_finite()
             || Quat::from_xyzw(
                 pivot.rotation[0],
                 pivot.rotation[1],
@@ -242,6 +250,13 @@ pub fn evaluate_pose(
                 )
             }
         };
+        if !translation_delta.is_finite()
+            || !rotation_delta.to_array().iter().all(|value| value.is_finite())
+            || !rotation_delta.length_squared().is_finite()
+            || rotation_delta.length_squared() <= 1.0e-12
+        {
+            return Err(PoseError::InvalidQuaternion);
+        }
         let bind_rotation = Quat::from_xyzw(
             pivot.rotation[0],
             pivot.rotation[1],
@@ -251,6 +266,11 @@ pub fn evaluate_pose(
         .normalize();
         let animated_rotation = (bind_rotation * rotation_delta).normalize();
         let translation = Vec3::from_array(pivot.translation) + translation_delta;
+        if !animated_rotation.to_array().iter().all(|value| value.is_finite())
+            || !translation.is_finite()
+        {
+            return Err(PoseError::InvalidBindTransform);
+        }
         let local = Mat4::from_rotation_translation(animated_rotation, translation);
         locals.push(local);
         visible[index] = is_visible;
@@ -644,7 +664,7 @@ mod tests {
             chunks: Vec::new(),
         };
         let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&animation)), 0.0).unwrap();
-        assert_eq!(pose.visible, [false, false, false]);
+        assert_eq!(pose.visible, vec![false, false, false]);
     }
 
     #[test]

@@ -239,6 +239,15 @@ fn mapper_config(
     })
 }
 
+fn validate_skin_palette(vertex_bones: &[u32], bone_count: usize) -> Result<(), RenderError> {
+    if vertex_bones.iter().any(|bone| *bone as usize >= bone_count) {
+        return Err(RenderError::InvalidMesh(format!(
+            "vertex references a bone outside the {bone_count}-entry skinning palette"
+        )));
+    }
+    Ok(())
+}
+
 fn indices_for_visibility(
     source_indices: &[u32],
     vertex_bones: &[u32],
@@ -937,6 +946,7 @@ impl GpuMesh {
                 matrices.len()
             )));
         }
+        validate_skin_palette(&self.vertex_bones, matrices.len())?;
         let mut palette = [Mat4::IDENTITY.to_cols_array_2d(); MAX_SKIN_BONES];
         for (target, matrix) in palette.iter_mut().zip(matrices) {
             *target = matrix.to_cols_array_2d();
@@ -994,7 +1004,8 @@ impl GpuMesh {
 
 #[cfg(test)]
 mod visibility_tests {
-    use super::indices_for_visibility;
+    use super::{indices_for_visibility, validate_skin_palette};
+    use crate::RenderError;
 
     #[test]
     fn hidden_pivots_remove_only_their_triangles_and_restore_source_indices() {
@@ -1004,11 +1015,22 @@ mod visibility_tests {
 
         assert_eq!(
             indices_for_visibility(&indices, &vertex_bones, &visible),
-            [0, 0, 0, 3, 4, 5]
+            vec![0, 0, 0, 3, 4, 5]
         );
         assert_eq!(
             indices_for_visibility(&indices, &vertex_bones, &[true, true, true, true]),
             indices
+        );
+    }
+
+    #[test]
+    fn missing_bone_palette_entries_are_rejected() {
+        assert!(validate_skin_palette(&[0, 1], 2).is_ok());
+        assert_eq!(
+            validate_skin_palette(&[0, 2], 2),
+            Err(RenderError::InvalidMesh(
+                "vertex references a bone outside the 2-entry skinning palette".into()
+            ))
         );
     }
 }
@@ -1049,6 +1071,24 @@ mod mapper_tests {
         assert_eq!(stage0.params, [2.0, 3.0, 0.5, 0.0]);
         assert_eq!(stage1.code, 6);
         assert_eq!(stage1.params, [4.0, 5.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn every_w3d_mapper_code_is_accepted_and_grid_arguments_are_shared() {
+        for code in 0..=20 {
+            let material = material(code << 16, "FPS=2 Log2Width=2 Last=8 Offset=3", "");
+            assert_eq!(mapper_config(Some(&material), 0).unwrap().code, code);
+        }
+        for code in [7, 14, 15, 19, 20] {
+            let material = material(code << 16, "FPS=2 Log2Width=2 Last=8 Offset=3", "");
+            assert_eq!(mapper_config(Some(&material), 0).unwrap().params, [2.0, 4.0, 8.0, 3.0]);
+        }
+    }
+
+    #[test]
+    fn mapper_codes_outside_the_w3d_format_are_rejected() {
+        let material = material(21 << 16, "", "");
+        assert!(mapper_config(Some(&material), 0).is_err());
     }
 
     #[test]

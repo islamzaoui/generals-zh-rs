@@ -33,5 +33,8 @@ jobs:
       # Clippy warnings remain visible but do not block compiler/test failures.
       # --no-deps avoids unrelated parser lint debt; --all-targets includes tests.
       # Formatting and Cargo.lock synchronization are intentionally not CI gates.
-      - name: Check renderer and client errors
-        run: cargo clippy --no-deps --package sage-render --package game-client --all-targets
+      - name: Check renderer, client, and executable errors
+        run: cargo clippy --no-deps --package sage-render --package game-client --package generals-zh --all-targets
+
+      - name: Run renderer, client, and executable tests
+        run: cargo test --package sage-render --package game-client --package generals-zh --no-fail-fast

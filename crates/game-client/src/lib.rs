@@ -225,10 +225,10 @@ impl GameClientRenderer {
     ) -> Result<(), RenderError> {
         let white = self.renderer.white_texture();
         let mut texture_sets = Vec::<GpuTextureSet>::new();
-        let mut texture_set_cache = HashMap::<Vec<Option<String>>, usize>::new();
         let mut queued = Vec::new();
 
         for submission in submissions {
+            let mut texture_set_cache = HashMap::<Vec<Option<String>>, usize>::new();
             for batch in &submission.mesh.batches {
                 let texture_set_index = if batch.stage_count > 0 {
                     let stage_names: Vec<Option<String>> = (0..4)
