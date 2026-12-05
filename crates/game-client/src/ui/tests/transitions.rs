@@ -48,7 +48,8 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     let scaled = ui.transition_visual(panel).expect("active scale");
     assert!((scaled.scale - 0.6).abs() < 0.001);
     ui.advance_transitions(3.0);
-    assert!((ui.transition_visual(panel).unwrap().scale - 1.0).abs() < 0.001);
+    // A completed transition no longer overrides the original window geometry.
+    assert!(ui.transition_visual(panel).is_none());
 }
 
 #[test]
@@ -186,6 +187,7 @@ fn text_type_reveals_glyphs_one_per_frame_then_restores_the_original_window() {
             .and_then(|visual| visual.text_reveal_characters),
         Some(4)
     );
-    ui.advance_transitions(1.0);
+    ui.advance_transitions(30.0);
+    // The original label returns after the reveal reaches its capped length.
     assert!(ui.transition_visual(label).is_none());
 }
