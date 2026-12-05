@@ -65,39 +65,44 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 
 ## Phase 3: SAGE UI & Localization (`sage-ui`) — vertical slice to the Main Menu
 
-In mission scope after Phase 2; `3.1` is done, `3.2` parser and retained manager core are implemented; exact upstream behavior and shell integration continue, and `3.3`–`3.5` are outstanding.
+In mission scope after Phase 2; localization, the retained WND core, resource-backed 2D UI rendering, native input, and the first Main Menu destination flow are implemented. The full upstream transition/callback surface and retail shell-map boot path remain.
 
 Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md). Depends on Phase 1.5 (typed INI loaders for `MappedImage`/`Language`/`Mouse`/`Video`).
 
 - [x] **3.1 Localization (`generals.csf`)**: Port the CSF binary string table parser (UTF-16LE + label lookup) and `GameText` manager (`Core/GameEngine/Source/GameClient/GameText.cpp`). Landed in `sage-ui`: `csf.rs` reads the six-word header (`'CSF '`, version, label/string counts, reserved, language), `LBL ` label records, and `STR `/`STRW` records with bitwise-complemented UTF-16 text plus wave names, keeps the first string and first wave name per label, applies `stripSpaces`, and reports typed errors for bad signatures, non-ASCII labels, truncated records, and invalid UTF-16. `strfile.rs` parses the plain-text `.str` table (`//` comments, quoted strings with the upstream escape set, `END` terminators, wave-name extraction). `gametext.rs` is the `GameTextManager`: case-insensitive label lookup over a global and a map table (first definition wins), `fetch`/`fetch_or`/`fetch_format`/`fetch_or_format` with a printf-style formatter (`%d %i %u %x %X %f %s %c %%`, flags, width, precision), the upstream `MISSING: '<label>'` fallback with one log entry per label, the `***FATAL***` text for an uninitialized manager, `getStringsWithLabelPrefix`, `reset`, and `load_from_vfs` (`Data/Generals.str` first, then `Data/<language>/Generals.csf`, then `Data/Generals.csf`). The launcher loads the table at startup (`generals-zh::localization`), logs the label index, and titles its window from the table, so the lookups run in the real startup path; the `.wnd` window manager consumes the same instance in 3.2.
-- [ ] **3.2 `.wnd` Layout & Runtime Manager**: The parser and retained manager core are implemented and tested. The parser exports the versioned definition tree, resolves gadget base styles, scales parent-relative rectangles, and validates names. The runtime manager owns layouts and window trees, dispatches named callbacks, handles deferred destruction, visibility/enabled propagation, z-order drawing, hit-testing, focus negotiation, tab traversal, modal roots, pointer capture, and input bubbling. Remaining follow-on work: exact coverage of the full upstream GWM message surface, transition handling, tooltip/image/border rendering, and shell integration.
+- [ ] **3.2 `.wnd` Layout & Runtime Manager**: The parser and retained manager core are implemented and tested. The parser exports the versioned definition tree, resolves gadget base styles, scales parent-relative rectangles, and validates names. The runtime manager owns layouts and window trees, dispatches named callbacks, handles deferred destruction, visibility/enabled propagation, z-order drawing, hit-testing, focus negotiation, tab traversal, modal roots, pointer capture, and input bubbling. Remaining follow-on work: exact coverage of the full upstream GWM message/transition surface and callback semantics. Basic WND fill/border, mapped-image atlas, glyph text, static tooltip, and gadget visuals are implemented.
   - [x] Versioned WND parsing, retained definitions, parent-relative geometry, and recursive validation.
   - [x] Runtime ownership, lifecycle callbacks, name lookup, deferred subtree destruction, and per-layout init/update/shutdown.
   - [x] Hit-testing, z-order draw traversal, modal restrictions, focus/tab navigation, mouse capture/grab, and parent-bubbling input dispatch.
-  - [ ] Remaining upstream message and transition behavior plus renderer-facing visuals.
-  - [x] Basic WND enabled/disabled/hilited fill and border colors now emit retained sprite geometry and are composited after the 3D scene.
-  - [ ] Full mapped-image, text, tooltip, and transition rendering remains pending.
-- [ ] **3.3 Fonts, Cursors & Images**: Port `DisplayString` / `GameFont` / `GlobalLanguage` onto a platform-supplied glyph rasterizer and the `sage-render` atlas path; implement `Mouse.ini` 2D cursor texture sequences and `MappedImage` atlas quads. Core CPU-side font metrics/layout, font scaling, atlas packing, cursor timing, and mapped-image UV handling are implemented; actual OS font rasterizer implementations, W3D model-cursor rendering, and shell integration remain.
+  - [ ] Exact upstream GWM message parity, transition groups, and callback side-effects.
+  - [x] Enabled/disabled/hilited fills and borders, mapped-image atlases, localized glyph text, and delayed static tooltips are emitted as retained sprite batches and composited after the 3D scene.
+- [ ] **3.3 Fonts, Cursors & Images**: CPU-side font metrics/layout, GlobalLanguage scaling, OpenType rasterization, GPU glyph-atlas upload/draw, Language.ini discovery, Mouse.ini 2D TGA cursor animation, and MappedImage atlas decoding/UV rendering are integrated into the launcher. W3D model/animation cursors and retail visual comparison remain.
   - [x] Font cache keys, four resolution scaling modes, grayscale glyph atlas packing, measurement, wrapping, and `DisplayString` edit state.
   - [x] `Mouse.ini` cursor definitions with upstream frame limits, TGA sequence naming, FPS, looping, and hot spots.
   - [x] `MappedImage` UV regions, case-insensitive collection, rotated-image orientation, and arbitrary-corner sprite UVs.
   - [x] Platform OpenType font-file registration and glyph rasterization through `ab_glyph`, returning the renderer-neutral glyph metrics and grayscale bitmaps expected by `FontLibrary`.
-  - [ ] Launcher font discovery from `Language.ini`/local font resources, GPU atlas upload/draw integration, and W3D model/animation cursor path.
-- [ ] **3.4 UI Gadgets**: Typed runtime state and input now cover push buttons, check boxes, radio buttons, horizontal/vertical sliders, static text, progress bars, entry fields, scroll list boxes, combo boxes, and tab controls. Gadget draw-state rendering, shell callback translation, and full row/cell list rendering remain.
+  - [x] Launcher font discovery from Language.ini, local/VFS fonts and host fallbacks, GPU atlas upload, and WND glyph rendering.
+  - [x] Mouse.ini 2D TGA frame sequences are decoded and applied as animated native Winit custom cursors.
+  - [x] Mapped-image definitions and TGA/DDS atlas textures are loaded from the VFS and drawn with rotated-corner UVs.
+  - [ ] W3D model/animation cursor path and retail visual comparison.
+- [ ] **3.4 UI Gadgets**: Typed runtime state and native input cover all core controls, entry fields, lists, combos and tabs. Basic checkbox/radio, slider, progress, list-row, combo-popup and tab-strip visuals now render from retained state; full retail skins, column/cell parity, and the complete upstream callback/message surface remain.
   - [x] Shared typed input, state accessors, label setters, and game-facing selection/slider/focus messages.
   - [x] Push-button, checkbox, radio, slider, static-text, and progress-bar behavior with validation tests.
   - [x] Entry-field filtering, length limits, secret display, text update/commit events, and backspace.
   - [x] Scroll-list item lifecycle, bounded capacity/auto-purge, scrolling, single/multi-selection, pointer selection, and keyboard navigation.
   - [x] Combo-box editable/read-only behavior, option lifecycle, selection, text editing, dropdown visibility, and keyboard navigation.
   - [x] Tab-strip geometry on all four edges, alignment, disabled tabs, keyboard/pointer selection, and retained child-pane visibility.
-  - [x] Basic retained WND fill/border draw-state geometry and 3D-scene overlay compositing.
-  - [ ] Full mapped-image/text rendering, game-client shell callback translation, list cells/columns, and combo-box popup rendering.
+  - [x] State-driven checkbox/radio markers, slider tracks/thumbs, progress fills, list selection rows, combo dropdown rows, and tab strips.
+  - [x] Delayed static TOOLTIPTEXT display with tooltip-font atlas and hover-reset tracking.
+  - [ ] Full upstream custom button/gadget skins, list columns/cell formatting, dynamic TOOLTIPCALLBACK/DRAWCALLBACK behavior.
   - [x] Native mouse routing through GameClientUi drives gadget hover, button transitions, right-click, slider dragging, and wheel scrolling for retained list boxes.
   - [x] Focus-bound typed key, character, and text-commit entry points complement the named WND keyboard callback path.
 - [x] Game-client retained UI runtime facade: owns WindowManager; forwards WND lifecycle, draw, mouse, and key routing; delivers typed gadget messages to a shell dispatcher and applies focus traversal requests.
-- [ ] **3.5 Minimum Viable Boot (vertical slice)**: Boot the standalone `generals-zh` binary to the Zero Hour Main Menu (shell, `MainMenu.wnd`, menu transitions, background scene, cursor). The audio manager and video player from 2.4/2.5 are already live in the launcher; this milestone connects the shell's intro/briefing playback to them.
+- [ ] **3.5 Minimum Viable Boot (vertical slice)**: The launcher loads/localizes MainMenu.wnd, displays mapped artwork and text, drives native input, presents the 2D cursor, applies dropdown state changes, and pushes mounted destination layouts. The full retail shell-map scene, transition groups, options-shell integration, gameplay start flow, and intro video presentation are still required.
   - [x] Launcher adapts native Winit pointer, button, wheel, keyboard, and committed-text events into GameClientUi; it loads MainMenu.wnd from VFS and resolves localized TEXT/TOOLTIP labels using GameText.
-  - [ ] Main Menu actions, dropdowns/transitions, mapped images, text glyphs, background shell scene, and cursor remain.
+  - [x] Main/single-player/multiplayer/replay dropdown routing and mounted Skirmish, Replay, SaveLoad, Credits, and LAN Lobby WND destinations are wired; Online remains a distinct Phase 6 entry point.
+  - [x] Mapped-image backgrounds, localized glyph labels, delayed static tooltips, native mouse/keyboard/text, and animated 2D cursor presentation are connected.
+  - [ ] Retail shell-map/background scene, transition-handler semantics, dynamic options layout, full shell callbacks, W3D cursor, and intro movie presentation remain.
 
 ---
 
