@@ -1,7 +1,7 @@
 //! Mapped-image and solid-color sprite construction for retained WND windows.
 
 use sage_render::{RenderError, SpriteBatch, SpriteQuad};
-use sage_ui::{DrawData, MappedImageCollection};
+use sage_ui::{DrawData, FontKey, MappedImageCollection};
 
 /// One contiguous set of WND sprites sharing a single texture binding.
 #[derive(Debug, Default)]
@@ -115,4 +115,15 @@ fn rgba_color(color: sage_ui::ColorRgba) -> [f32; 4] {
         f32::from(color.b) / 255.0,
         f32::from(color.a) / 255.0,
     ]
+}
+
+/// Stable virtual texture key used for one grayscale glyph atlas.
+#[must_use]
+pub fn font_texture_key(key: &FontKey) -> String {
+    format!(
+        "__ui_fonts/{}/{}/{}",
+        key.face,
+        key.point_size,
+        if key.bold { "bold" } else { "regular" }
+    )
 }
