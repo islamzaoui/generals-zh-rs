@@ -24,6 +24,7 @@ use launch_config::configure_launch;
 use media::start_media;
 use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
+use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use sage_video::VideoPlayer;
 use ui_input::{UiEventAdapter, UiShellCallbacks};
@@ -57,6 +58,7 @@ struct ClientApplication {
     ui: GameClientUi,
     ui_events: UiEventAdapter,
     ui_callbacks: UiShellCallbacks,
+    game_text: GameText,
 }
 
 impl ClientApplication {
@@ -235,7 +237,13 @@ impl PlatformEventHandler for ClientApplication {
             self.audio.resume();
             self.video.regain_focus();
         }
-        ui_input::load_main_menu_layout(&self.vfs, &mut self.ui, &mut self.ui_callbacks, window.inner_size());
+        ui_input::load_main_menu_layout(
+            &self.vfs,
+            &mut self.ui,
+            &mut self.ui_callbacks,
+            window.inner_size(),
+            &self.game_text,
+        );
         match pollster::block_on(GameClientRenderer::new(window.clone())) {
             Ok(renderer) => {
                 info!("WGPU renderer initialized for the live game client");
@@ -400,6 +408,7 @@ fn main() {
         ui: GameClientUi::new(),
         ui_events: UiEventAdapter::default(),
         ui_callbacks: UiShellCallbacks,
+        game_text,
     };
     let window = WindowConfig {
         title: localization::window_title(&game_text, &WindowConfig::default().title),
