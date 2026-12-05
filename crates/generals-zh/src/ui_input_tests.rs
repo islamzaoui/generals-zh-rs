@@ -1,0 +1,157 @@
+use super::*;
+use sage_ui::{
+    LayoutDefaults, LayoutScript, ScreenRect, WindowCallbacks, WindowStatus, WindowStyle,
+    WindowType, WindowDefinition,
+};
+
+fn definition(name: &str, kind: WindowType) -> WindowDefinition {
+    WindowDefinition {
+        type_name: kind.name().to_owned(),
+        window_type: Some(kind),
+        name: name.to_owned(),
+        status: WindowStatus::ACTIVE | WindowStatus::ENABLED,
+        style: kind.base_style(),
+        rect: ScreenRect {
+            x: 0,
+            y: 0,
+            width: 160,
+            height: 32,
+            creation_width: 800,
+            creation_height: 600,
+        },
+        text_label: String::new(),
+        tooltip_label: String::new(),
+        tooltip_delay: 0,
+        font: None,
+        text_colors: None,
+        enabled_draw: Vec::new(),
+        disabled_draw: Vec::new(),
+        hilite_draw: Vec::new(),
+        callbacks: WindowCallbacks::default(),
+        children: Vec::new(),
+    }
+}
+
+fn menu_ui() -> (GameClientUi, UiShellCallbacks) {
+    let definitions = [
+        definition("MainMenu.wnd:MapBorder", WindowType::User),
+        definition("MainMenu.wnd:MapBorder1", WindowType::User),
+        definition("MainMenu.wnd:MapBorder2", WindowType::User),
+        definition("MainMenu.wnd:MapBorder3", WindowType::User),
+        definition("MainMenu.wnd:MapBorder4", WindowType::User),
+        definition("MainMenu.wnd:ButtonMultiplayer", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonMultiBack", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonExit", WindowType::PushButton),
+    ];
+    let script = LayoutScript {
+        version: 1,
+        init: String::new(),
+        update: String::new(),
+        shutdown: String::new(),
+        defaults: LayoutDefaults::default(),
+        windows: definitions.into(),
+    };
+    let mut ui = GameClientUi::new();
+    let mut callbacks = UiShellCallbacks::default();
+    ui.load_layout(&script, &mut callbacks);
+    for id in ui.window_manager().draw_order() {
+        if let Some(window) = ui.window_manager().window(id) {
+            callbacks.bind_window(id, window.definition().name.clone());
+        }
+    }
+    (ui, callbacks)
+}
+
+#[test]
+fn multiplayer_and_back_buttons_toggle_separate_dropdowns() {
+    let (mut ui, mut callbacks) = menu_ui();
+    let multiplayer = ui
+        .window_manager()
+        .find_window("MainMenu.wnd:ButtonMultiplayer")
+        .unwrap();
+    callbacks.enqueue_for_window(multiplayer, GadgetMessage::Selected);
+    apply_main_menu_commands(&mut ui, &mut callbacks);
+
+    assert!(ui.window_manager().is_hidden(
+        ui.window_manager()
+            .find_window("MainMenu.wnd:MapBorder2")
+            .unwrap()
+    ));
+    assert!(!ui.window_manager().is_hidden(
+        ui.window_manager()
+            .find_window("MainMenu.wnd:MapBorder1")
+            .unwrap()
+    ));
+
+    let back = ui
+        .window_manager()
+        .find_window("MainMenu.wnd:ButtonMultiBack")
+        .unwrap();
+    callbacks.enqueue_for_window(back, GadgetMessage::Selected);
+    apply_main_menu_commands(&mut ui, &mut callbacks);
+
+    assert!(!ui.window_manager().is_hidden(
+        ui.window_manager()
+            .find_window("MainMenu.wnd:MapBorder2")
+            .unwrap()
+    ));
+    assert!(ui.window_manager().is_hidden(
+        ui.window_manager()
+            .find_window("MainMenu.wnd:MapBorder1")
+            .unwrap()
+    ));
+}
+
+#[test]
+fn selecting_exit_sets_the_application_quit_flag() {
+    let (_ui, mut callbacks) = menu_ui();
+    let exit = callbacks
+        .window_names
+        .iter()
+        .find_map(|(id, name)| name.ends_with(":ButtonExit").then_some(*id))
+        .unwrap();
+    callbacks.enqueue_for_window(exit, GadgetMessage::Selected);
+    apply_main_menu_commands(&mut GameClientUi::new(), &mut callbacks);
+    assert!(callbacks.quit_requested());
+}
+
+#[test]
+fn native_mouse_buttons_and_keyboard_shortcuts_map_to_gadgets() {
+    assert_eq!(translate_mouse_button(WinitMouseButton::Left), Some(MouseButton::Left));
+    assert_eq!(translate_mouse_button(WinitMouseButton::Other(4)), None);
+    assert_eq!(
+        translate_key(PhysicalKey::Code(KeyCode::Tab), false),
+        Some(GadgetKey::FocusNext)
+    );
+    assert_eq!(
+        translate_key(PhysicalKey::Code(KeyCode::Tab), true),
+        Some(GadgetKey::FocusPrevious)
+    );
+    assert_eq!(
+        translate_key(PhysicalKey::Code(KeyCode::ArrowDown), false),
+        Some(GadgetKey::MoveDown)
+    );
+    assert_eq!(
+        translate_key(PhysicalKey::Code(KeyCode::Backspace), false),
+        Some(GadgetKey::Backspace)
+    );
+}
+
+#[test]
+fn wheel_accumulator_preserves_fractional_pixel_motion_and_sign() {
+    let mut wheel = WheelAccumulator::default();
+    assert_eq!(wheel.push_pixels(15.0), 0);
+    assert_eq!(wheel.push_pixels(15.0), 0);
+    assert_eq!(wheel.push_pixels(15.0), 1);
+    assert_eq!(wheel.push_lines(-2.0), -1);
+    assert_eq!(wheel.push_lines(f64::NAN), 0);
+}
+
+#[test]
+fn physical_pointer_coordinates_are_finite_rounded_and_saturated() {
+    assert_eq!(physical_coordinate(12.6), 13);
+    assert_eq!(physical_coordinate(-2.4), -2);
+    assert_eq!(physical_coordinate(f64::NAN), 0);
+    assert_eq!(physical_coordinate(f64::INFINITY), 0);
+    assert_eq!(physical_coordinate(f64::MAX), i32::MAX);
+}
