@@ -162,9 +162,6 @@ fn append_tooltips(
         ) {
             continue;
         }
-        let Some(window) = ui.windows.window(id) else {
-            continue;
-        };
         let Some(tooltip) = ui.tooltip_text(id) else {
             continue;
         };
