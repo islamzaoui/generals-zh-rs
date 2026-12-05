@@ -1,4 +1,5 @@
 use super::*;
+use game_client::{UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionWindowDefinition};
 use sage_ui::{
     GameText, LayoutDefaults, LayoutScript, ScreenRect, WindowCallbacks, WindowStatus,
     WindowType, WindowDefinition,
@@ -229,4 +230,49 @@ fn MainMenu_faction_hover_starts_and_reverses_configured_transitions() {
         callbacks.system(id, "", WindowSystemMessage::MouseLeft);
         assert_eq!(callbacks.take_commands(), vec![leaving]);
     }
+}
+
+
+#[test]
+fn faction_hover_activates_the_registered_transition_group() {
+    let (mut ui, mut callbacks) = menu_ui();
+    let name = "MainMenu.wnd:ButtonSkirmish";
+    let id = callbacks
+        .window_names
+        .iter()
+        .find_map(|(id, value)| (value == name).then_some(*id))
+        .expect("skirmish control");
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "MainMenuFactionSkirmish".to_owned(),
+        fire_once: false,
+        windows: vec![UiTransitionWindowDefinition {
+            window_name: name.to_owned(),
+            style: UiTransitionStyle::Flash,
+            frame_delay: 0,
+        }],
+    });
+
+    callbacks.system(id, "", WindowSystemMessage::MouseEntered);
+    apply_main_menu_commands(
+        &mut ui,
+        &mut callbacks,
+        &VirtualFileSystem::default(),
+        PhysicalSize::new(800, 600),
+        &GameText::new(),
+    );
+    ui.advance_transitions(1.0);
+    let visual = ui.transition_visual(id).expect("active faction flash");
+    assert!(visual.flash_fill_alpha > 0.0);
+    assert!(visual.flash_border_alpha > 0.0);
+
+    callbacks.system(id, "", WindowSystemMessage::MouseLeft);
+    apply_main_menu_commands(
+        &mut ui,
+        &mut callbacks,
+        &VirtualFileSystem::default(),
+        PhysicalSize::new(800, 600),
+        &GameText::new(),
+    );
+    ui.advance_transitions(1.0);
+    assert!(ui.transition_visual(id).is_some());
 }
