@@ -1,0 +1,215 @@
+//! Mounted mapped-image definitions and their CPU/GPU texture resources.
+
+use std::collections::BTreeMap;
+
+use game_client::GameClientRenderer;
+use game_logic::ini::{
+    block::parse_document,
+    tables::mapped_image::MappedImage as MappedImageDefinition,
+};
+use sage_render::{GpuTexture, TextureImage, decode_dds, decode_tga};
+use sage_ui::{
+    ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
+};
+use sage_ini::{IniPreprocessor, parse_preprocessed};
+use sage_vfs::{VirtualFileSystem, normalize_vfs_path};
+use tracing::{debug, warn};
+
+/// Image collection and decoded/uploaded texture resources for the UI runtime.
+#[derive(Default)]
+pub struct UiImageAssets {
+    images: MappedImageCollection,
+    decoded_textures: BTreeMap<String, TextureImage>,
+    gpu_textures: BTreeMap<String, GpuTexture>,
+}
+
+impl UiImageAssets {
+    /// Loads every mounted `MappedImages/*.ini` definition and its referenced textures.
+    ///
+    /// Invalid individual files, definitions, or textures are logged and skipped so a
+    /// missing optional UI resource does not prevent the game window from opening.
+    #[must_use]
+    pub fn load(vfs: &VirtualFileSystem) -> Self {
+        let mut assets = Self::default();
+        let files = vfs
+            .virtual_paths()
+            .filter(|path| {
+                path.ends_with(".ini")
+                    && path
+                        .split('/')
+                        .any(|component| component.eq_ignore_ascii_case("mappedimages"))
+            })
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+
+        for file in files {
+            if let Err(failure) = assets.load_definition_file(vfs, &file) {
+                warn!(path = file, %failure, "Could not load mapped-image definitions");
+            }
+        }
+        info_image_assets(assets.images.len(), assets.decoded_textures.len());
+        assets
+    }
+
+    /// Returns the case-insensitive mapped-image collection consumed by GameClientUi.
+    #[must_use]
+    pub const fn images(&self) -> &MappedImageCollection {
+        &self.images
+    }
+
+    /// Uploads decoded atlas textures for the current renderer/device.
+    ///
+    /// Call after each renderer initialization because GPU resources are device-owned.
+    pub fn upload_gpu(&mut self, renderer: &GameClientRenderer) {
+        self.gpu_textures.clear();
+        for (path, image) in &self.decoded_textures {
+            match renderer.renderer().upload_texture(image) {
+                Ok(texture) => {
+                    self.gpu_textures.insert(path.clone(), texture);
+                }
+                Err(failure) => {
+                    warn!(path, %failure, "Could not upload UI atlas texture");
+                }
+            }
+        }
+        debug!(
+            uploaded = self.gpu_textures.len(),
+            decoded = self.decoded_textures.len(),
+            "UI atlas textures uploaded"
+        );
+    }
+
+    /// Looks up an uploaded texture by its normalized virtual path.
+    #[must_use]
+    pub fn texture(&self, path: &str) -> Option<&GpuTexture> {
+        self.gpu_textures.get(&normalize_vfs_path(path))
+    }
+
+    fn load_definition_file(
+        &mut self,
+        vfs: &VirtualFileSystem,
+        path: &str,
+    ) -> Result<(), String> {
+        let bytes = vfs
+            .read(path)
+            .map_err(|failure| failure.to_string())?
+            .ok_or_else(|| "mapped-image file disappeared from the VFS".to_owned())?;
+        let source = String::from_utf8_lossy(&bytes);
+        let expanded = IniPreprocessor::default()
+            .preprocess_with_loader(path, &source, |include| {
+                vfs.read(include)
+                    .map(|bytes| bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+                    .map_err(|failure| failure.to_string())
+            })
+            .map_err(|failure| failure.to_string())?;
+        let document = parse_preprocessed(&expanded).map_err(|failure| failure.to_string())?;
+        let definitions =
+            parse_document::<MappedImageDefinition>(&document).map_err(|failure| failure.to_string())?;
+
+        for definition in definitions {
+            let Some(name) = definition.name else {
+                warn!(path, "Skipping unnamed MappedImage definition");
+                continue;
+            };
+            self.register_definition(vfs, path, name, definition.value)?;
+        }
+        Ok(())
+    }
+
+    fn register_definition(
+        &mut self,
+        vfs: &VirtualFileSystem,
+        source: &str,
+        name: String,
+        definition: MappedImageDefinition,
+    ) -> Result<(), String> {
+        let texture_path = resolve_texture_path(vfs, &definition.texture)
+            .unwrap_or_else(|| normalize_vfs_path(&definition.texture));
+        if !self.decoded_textures.contains_key(&texture_path) {
+            if let Some(bytes) = vfs
+                .read(&texture_path)
+                .map_err(|failure| failure.to_string())?
+            {
+                let decoded = decode_texture(&texture_path, &bytes)?;
+                self.decoded_textures.insert(texture_path.clone(), decoded);
+            } else {
+                warn!(
+                    image = name,
+                    texture = definition.texture,
+                    "MappedImage references a texture that is not mounted"
+                );
+            }
+        }
+        let texture_size = [
+            u32::try_from(definition.texture_width)
+                .map_err(|_| "TextureWidth must be positive".to_owned())?,
+            u32::try_from(definition.texture_height)
+                .map_err(|_| "TextureHeight must be positive".to_owned())?,
+        ];
+        let image = MappedImage::new(
+            name.clone(),
+            texture_path,
+            texture_size,
+            ImageRect {
+                left: definition.coords[0],
+                top: definition.coords[1],
+                right: definition.coords[2],
+                bottom: definition.coords[3],
+            },
+            MappedImageStatus::from_names(&definition.status),
+        )
+        .map_err(|failure| failure.to_string())?;
+        self.images
+            .insert(image)
+            .map_err(|failure| format!("{source}: {failure}"))?;
+        Ok(())
+    }
+}
+
+fn resolve_texture_path(vfs: &VirtualFileSystem, texture: &str) -> Option<String> {
+    let requested = normalize_vfs_path(texture);
+    if requested.is_empty() {
+        return None;
+    }
+    let mut candidates = vec![requested.clone()];
+    let has_extension = requested.rsplit('/').next().is_some_and(|name| name.contains('.'));
+    if !has_extension {
+        candidates.push(format!("{requested}.tga"));
+        candidates.push(format!("{requested}.dds"));
+    }
+    if let Some(path) = candidates.iter().find(|candidate| vfs.exists(candidate)) {
+        return Some(path.clone());
+    }
+
+    let filename = requested.rsplit('/').next()?;
+    let extensions = if has_extension {
+        vec![filename.to_owned()]
+    } else {
+        vec![format!("{filename}.tga"), format!("{filename}.dds")]
+    };
+    vfs.virtual_paths()
+        .find(|path| {
+            extensions.iter().any(|name| {
+                path.rsplit('/').next().is_some_and(|entry| entry.eq_ignore_ascii_case(name))
+            })
+        })
+        .map(str::to_owned)
+}
+
+fn decode_texture(path: &str, bytes: &[u8]) -> Result<TextureImage, String> {
+    if path.ends_with(".dds") {
+        decode_dds(bytes).map_err(|failure| failure.to_string())
+    } else {
+        decode_tga(bytes)
+            .or_else(|_| decode_dds(bytes))
+            .map_err(|failure| failure.to_string())
+    }
+}
+
+fn info_image_assets(image_count: usize, texture_count: usize) {
+    tracing::info!(
+        mapped_images = image_count,
+        decoded_textures = texture_count,
+        "Mapped-image resources loaded"
+    );
+}
