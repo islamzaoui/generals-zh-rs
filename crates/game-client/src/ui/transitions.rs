@@ -142,7 +142,7 @@ impl UiTransitionVisual {
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn transform_bounds(self, bounds: WindowBounds) -> WindowBounds {
-        if self.scale == 1.0 {
+        if (self.scale - 1.0).abs() <= f32::EPSILON {
             return bounds;
         }
         let scale = self.scale.clamp(0.0, 4.0);
@@ -208,8 +208,12 @@ impl TransitionGroupState {
                     window,
                     style: definition.style,
                     frame_delay: definition.frame_delay,
-                    visual: UiTransitionVisual::default(),
-                    started: false,
+                    visual: if definition.frame_delay == 0 {
+                        definition.style.visual(0)
+                    } else {
+                        UiTransitionVisual::default()
+                    },
+                    started: definition.frame_delay == 0,
                     finished: false,
                 })
             })
