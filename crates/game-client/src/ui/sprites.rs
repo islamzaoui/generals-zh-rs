@@ -38,6 +38,7 @@ pub(super) fn push_window_draw_data(
     draw: &DrawData,
     draw_border: bool,
     images: &MappedImageCollection,
+    opacity: f32,
 ) -> Result<(), RenderError> {
     let x = bounds.x as f32;
     let y = bounds.y as f32;
@@ -45,7 +46,8 @@ pub(super) fn push_window_draw_data(
     let height = bounds.height as f32;
 
     let mapped_image = images.get(&draw.image);
-    let color = rgba_color(draw.color);
+    let mut color = rgba_color(draw.color);
+    color[3] *= opacity.clamp(0.0, 1.0);
     if let Some(image) = mapped_image {
         let command = image.draw_command(x, y, color);
         let texture_batch = batch_for_texture(batches, Some(&command.texture));
@@ -69,11 +71,12 @@ pub(super) fn push_window_draw_data(
         })?;
     }
 
-    let border = if draw_border {
+    let mut border = if draw_border {
         rgba_color(draw.border_color)
     } else {
         [0.0; 4]
     };
+    border[3] *= opacity.clamp(0.0, 1.0);
     if border[3] == 0.0 {
         return Ok(());
     }
@@ -128,6 +131,15 @@ fn push_solid_quad(
         uv_max: [1.0, 1.0],
         color,
     })
+}
+
+pub(super) fn with_opacity(mut color: ColorRgba, opacity: f32) -> ColorRgba {
+    let alpha = (f32::from(color.a) * opacity.clamp(0.0, 1.0)).round();
+    #[allow(clippy::cast_possible_truncation)]
+    {
+        color.a = alpha as u8;
+    }
+    color
 }
 
 fn rgba_color(color: sage_ui::ColorRgba) -> [f32; 4] {
