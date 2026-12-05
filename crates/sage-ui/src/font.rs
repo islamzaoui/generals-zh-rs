@@ -265,11 +265,11 @@ impl FontLibrary {
         if self.fonts.contains_key(&key) {
             return Err(FontError::DuplicateFont(key));
         }
-        let rasterized = rasterizer
+        let glyph_data = rasterizer
             .rasterize(&key, characters)
             .map_err(FontError::RasterizerFailure)?;
         let atlas = GlyphAtlasBuilder::new(atlas_width, atlas_height, padding)
-            .build(key.clone(), rasterized.metrics, &rasterized.glyphs)?;
+            .build(key.clone(), glyph_data.metrics, &glyph_data.glyphs)?;
         self.register(atlas)?;
         self.get(&key).ok_or(FontError::MissingFont(key))
     }
