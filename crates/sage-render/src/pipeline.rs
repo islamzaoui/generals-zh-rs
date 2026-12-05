@@ -1,4 +1,7 @@
 //! Shared render-pipeline construction and W3D material blend-state mapping.
+//!
+//! Fixed-function shader, blend, and fog semantics are ported from
+//! `external/generals-game-code/Core/Libraries/Source/WWVegas/WW3D2/shader.cpp`.
 
 use crate::RenderError;
 use sage_w3d::W3dShader;

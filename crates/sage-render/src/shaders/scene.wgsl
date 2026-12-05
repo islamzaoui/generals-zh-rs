@@ -1,3 +1,5 @@
+// Ported from WW3D2/mapper.cpp and shader.cpp at the pinned GeneralsGameCode revision.
+// mapper codes here are runtime Mapper_ID values; mesh.rs translates the separate W3D wire enum.
 struct CameraBlock {
     view_projection: mat4x4<f32>,
     view_position: vec4<f32>,
@@ -99,6 +101,15 @@ fn environment_uv_axis(direction: vec3<f32>, axis: u32) -> vec2<f32> {
     }
 }
 
+fn environment_direction_axis(direction: vec3<f32>, axis: u32) -> vec2<f32> {
+    // Grid WSEnv mappers apply a half-cell scale directly to the selected direction.
+    switch axis {
+        case 0u: { return vec2<f32>(direction.y, direction.z); }
+        case 1u: { return vec2<f32>(direction.x, direction.z); }
+        default: { return direction.xy; }
+    }
+}
+
 fn inverse_transpose_3x3(matrix: mat3x3<f32>) -> mat3x3<f32> {
     let column0 = matrix[0];
     let column1 = matrix[1];
@@ -185,28 +196,30 @@ fn map_uv(
             );
             let x = frame - floor(frame / width) * width;
             let y = floor(frame / width);
-            var base_uv = uv;
+            var base_direction = vec2<f32>(0.0);
             var environment_grid = false;
             if mapper == 16u {
-                base_uv = environment_uv(camera_normal);
+                base_direction = camera_normal.xy;
                 environment_grid = true;
             } else if mapper == 17u {
-                base_uv = environment_uv(camera_reflection);
+                base_direction = camera_reflection.xy;
                 environment_grid = true;
             } else if mapper == 21u {
-                base_uv = environment_uv_axis(normalize(normal), u32(extra.z));
+                base_direction = environment_direction_axis(normalize(normal), u32(extra.z));
                 environment_grid = true;
             } else if mapper == 22u {
-                base_uv = environment_uv_axis(normalize(reflection), u32(extra.z));
+                base_direction = environment_direction_axis(normalize(reflection), u32(extra.z));
                 environment_grid = true;
             }
             if environment_grid {
-                // WW3D2 environment-grid mappers center a half-cell-sized
-                // environment projection inside the selected animation tile.
+                // WW3D2 maps the raw normal/reflection into a half-sized tile
+                // and biases it to the center of the selected grid cell.
                 let half_cell = 0.5 / width;
-                return base_uv * half_cell + vec2<f32>(x, y) / width + vec2<f32>(half_cell);
+                return base_direction * half_cell
+                    + vec2<f32>(x, y) / width
+                    + vec2<f32>(half_cell);
             }
-            return base_uv / width + vec2<f32>(x, y) / width;
+            return uv / width + vec2<f32>(x, y) / width;
         }
         // 10: ROTATE.
         case 10u: {

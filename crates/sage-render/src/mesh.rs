@@ -1,4 +1,8 @@
 //! GPU-ready vertex formats and W3D mesh buffer upload.
+//!
+//! Vertex-material mapper decoding is ported from
+//! `external/generals-game-code/Core/Libraries/Source/WWVegas/WW3D2/vertmaterial.cpp`
+//! and mapper parameter semantics from `.../WW3D2/mapper.cpp` at the pinned upstream revision.
 
 use std::collections::BTreeMap;
 
@@ -41,7 +45,7 @@ pub struct RenderVertex {
     pub splat_weights: [f32; 4],
     /// Single W3D bone index; defaults to identity bone zero.
     pub bone_index: u32,
-    /// W3D mapper codes for stages zero and one; lane three stores shininess bits.
+    /// Runtime mapper IDs for stages zero and one; lane two stores mapper flags and lane three stores shininess bits.
     pub mapper_codes: [u32; 4],
     /// Mapper parameters for texture stage zero.
     pub mapper_params0: [f32; 4],
@@ -117,6 +121,35 @@ fn mapper_axis(arguments: Option<&str>) -> f32 {
     2.0
 }
 
+fn runtime_mapper_code(wire_code: u32) -> Option<u32> {
+    // W3DVERTMAT_STAGE*_MAPPING_* values in w3d_file.h are a separate
+    // enumeration from TextureMapperClass::MAPPER_ID_* in mapper.h.
+    Some(match wire_code {
+        0 => 0,   // UV -> unknown/static passthrough
+        1 => 3,   // ENVIRONMENT
+        2 => 2,   // CHEAP_ENVIRONMENT -> CLASSIC_ENVIRONMENT
+        3 => 4,   // SCREEN
+        4 => 1,   // LINEAR_OFFSET
+        5 => 7,   // SILHOUETTE (obsolete passthrough)
+        6 => 8,   // SCALE
+        7 => 9,   // GRID
+        8 => 10,  // ROTATE
+        9 => 11,  // SINE_LINEAR_OFFSET
+        10 => 12, // STEP_LINEAR_OFFSET
+        11 => 13, // ZIGZAG_LINEAR_OFFSET
+        12 => 14, // WS_CLASSIC_ENVIRONMENT
+        13 => 15, // WS_ENVIRONMENT
+        14 => 16, // GRID_CLASSIC_ENVIRONMENT
+        15 => 17, // GRID_ENVIRONMENT
+        16 => 18, // RANDOM
+        17 => 19, // EDGE
+        18 => 20, // BUMPENV
+        19 => 21, // GRID_WS_CLASSIC_ENVIRONMENT
+        20 => 22, // GRID_WS_ENVIRONMENT
+        _ => return None,
+    })
+}
+
 fn mapper_config(
     material: Option<&W3dVertexMaterial>,
     stage: usize,
@@ -127,7 +160,7 @@ fn mapper_config(
     let Some(info) = material.info else {
         return Ok(MapperConfig::default());
     };
-    let (code, arguments) = match stage {
+    let (wire_code, arguments) = match stage {
         0 => (
             (info.attributes & 0x00ff_0000) >> 16,
             material.mapper_args0.as_deref(),
@@ -138,11 +171,11 @@ fn mapper_config(
         ),
         _ => return Ok(MapperConfig::default()),
     };
-    if code > 22 {
-        return Err(RenderError::InvalidMesh(format!(
-            "W3D texture stage {stage} uses unknown mapper type {code}"
-        )));
-    }
+    let code = runtime_mapper_code(wire_code).ok_or_else(|| {
+        RenderError::InvalidMesh(format!(
+            "W3D texture stage {stage} uses unknown on-disk mapper type {wire_code}"
+        ))
+    })?;
     let args = parse_mapper_arguments(arguments);
     let value = |name: &str, default: f32| {
         args.get(&name.to_ascii_lowercase())
@@ -1114,60 +1147,79 @@ mod mapper_tests {
     }
 
     #[test]
-    fn mapper_flags_use_upstream_stage_zero_and_stage_one_bit_ranges() {
-        let material = material(
-            (1 << 16) | (8 << 8),
-            "UScale=2 VScale=3 UPerSec=0.5 VPerSec=0.25 UOffset=0.1 VOffset=0.2 ClampFix=true",
-            "UScale=4 VScale=5",
-        );
-        let stage0 = mapper_config(Some(&material), 0).unwrap();
-        let stage1 = mapper_config(Some(&material), 1).unwrap();
-        assert_eq!(stage0.code, 1);
-        assert_eq!(stage0.params, [2.0, 3.0, 0.5, 0.25]);
-        assert_eq!(stage0.extra, [0.1, 0.2, 1.0, 0.0]);
-        assert_eq!(stage1.code, 8);
-        assert_eq!(stage1.params, [4.0, 5.0, 0.0, 0.0]);
-    }
-
-    #[test]
-    fn every_w3d_mapper_code_is_accepted_and_grid_arguments_are_shared() {
-        for code in 0..=22 {
-            let material = material(code << 16, "FPS=2 Log2Width=2 Last=8 Offset=3", "");
-            assert_eq!(mapper_config(Some(&material), 0).unwrap().code, code);
-        }
-        for code in [9, 16, 17, 21, 22] {
-            let material = material(code << 16, "FPS=2 Log2Width=2 Last=8 Offset=3", "");
+    fn serialized_mapper_codes_translate_to_ww3d2_runtime_ids() {
+        let expected_runtime_codes = [
+            0, 3, 2, 4, 1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+        ];
+        for (wire_code, runtime_code) in expected_runtime_codes.into_iter().enumerate() {
+            let material = material((wire_code as u32) << 16, "", "");
             assert_eq!(
-                mapper_config(Some(&material), 0).unwrap().params,
-                [2.0, 4.0, 8.0, 3.0]
+                mapper_config(Some(&material), 0).unwrap().code,
+                runtime_code,
+                "wrong runtime mapper for W3D wire mapper {wire_code}"
             );
         }
     }
 
     #[test]
-    fn mapper_codes_outside_the_w3d_format_are_rejected() {
-        let material = material(23 << 16, "", "");
+    fn mapper_flags_use_w3d_stage_zero_and_stage_one_wire_ranges() {
+        let material = material(
+            (4 << 16) | (6 << 8),
+            "UScale=2 VScale=3 UPerSec=0.5 VPerSec=0.25 UOffset=0.1 VOffset=0.2 ClampFix=true",
+            "UScale=4 VScale=5",
+        );
+        let stage0 = mapper_config(Some(&material), 0).unwrap();
+        let stage1 = mapper_config(Some(&material), 1).unwrap();
+        assert_eq!(stage0.code, 1); // W3D LINEAR_OFFSET -> runtime LINEAR_OFFSET
+        assert_eq!(stage0.params, [2.0, 3.0, 0.5, 0.25]);
+        assert_eq!(stage0.extra, [0.1, 0.2, 1.0, 0.0]);
+        assert_eq!(stage1.code, 8); // W3D SCALE -> runtime SCALE
+        assert_eq!(stage1.params, [4.0, 5.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn grid_wire_mappers_decode_their_shared_arguments() {
+        for (wire_code, runtime_code) in [(7, 9), (14, 16), (15, 17), (19, 21), (20, 22)] {
+            let material = material(
+                wire_code << 16,
+                "FPS=2 Log2Width=2 Last=8 Offset=3 Axis=Y",
+                "",
+            );
+            let config = mapper_config(Some(&material), 0).unwrap();
+            assert_eq!(config.code, runtime_code);
+            assert_eq!(config.params, [2.0, 4.0, 8.0, 3.0]);
+            if wire_code >= 19 {
+                assert_eq!(config.extra[2], 1.0);
+            }
+        }
+    }
+
+    #[test]
+    fn mapper_codes_outside_the_w3d_wire_format_are_rejected() {
+        let material = material(21 << 16, "", "");
         assert!(mapper_config(Some(&material), 0).is_err());
     }
 
     #[test]
     fn mapper_config_uses_retail_rotate_and_edge_arguments() {
-        let rotate = material(10 << 16, "Speed=0.25 UCenter=0.2 VCenter=0.3 UScale=2 VScale=3", "");
-        let edge = material(19 << 16, "VPerSec=0.5 VStart=0.25 UseReflect=true", "");
+        let rotate = material(8 << 16, "Speed=0.25 UCenter=0.2 VCenter=0.3 UScale=2 VScale=3", "");
+        let edge = material(17 << 16, "VPerSec=0.5 VStart=0.25 UseReflect=true", "");
         let rotate_config = mapper_config(Some(&rotate), 0).unwrap();
         let edge_config = mapper_config(Some(&edge), 0).unwrap();
 
+        assert_eq!(rotate_config.code, 10);
         assert_eq!(rotate_config.params, [0.25, 0.2, 0.3, 2.0]);
         assert_eq!(rotate_config.extra[0], 3.0);
+        assert_eq!(edge_config.code, 19);
         assert_eq!(edge_config.params, [0.5, 0.25, 1.0, 0.0]);
     }
 
     #[test]
     fn mapper_config_preserves_world_axes_grid_defaults_and_bump_offsets() {
-        let world_x = material(14 << 16, "Axis=X", "");
-        let world_y_grid = material(21 << 16, "FPS=2 Log2Width=2 Last=0 Offset=3 Axis=Y", "");
+        let world_x = material(12 << 16, "Axis=X", "");
+        let world_y_grid = material(19 << 16, "FPS=2 Log2Width=2 Last=0 Offset=3 Axis=Y", "");
         let bump = material(
-            20 << 16,
+            18 << 16,
             "BumpRotation=0.25 BumpScale=0.5 UPerSec=1.5 VPerSec=-2 UOffset=0.3 VOffset=0.4 ClampFix=true",
             "",
         );
