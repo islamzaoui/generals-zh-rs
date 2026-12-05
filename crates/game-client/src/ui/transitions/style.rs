@@ -106,6 +106,11 @@ impl UiTransitionStyle {
                 scale: 1.0 - 0.35 * progress,
                 ..UiTransitionVisual::default()
             },
+            Self::TextType => UiTransitionVisual {
+                text_reveal_characters: Some(frame as usize),
+                hide_window_content: true,
+                ..UiTransitionVisual::default()
+            },
             Self::Flash => {
                 let (fill, border) = match frame {
                     1 => (33.0, 100.0),
@@ -168,6 +173,10 @@ pub struct UiTransitionVisual {
     pub flash_fill_alpha: f32,
     /// White flash outline alpha in the inclusive range 0..=1.
     pub flash_border_alpha: f32,
+    /// Character count to reveal for a TEXTTYPE transition.
+    pub text_reveal_characters: Option<usize>,
+    /// Whether normal WND fill, artwork, and gadget geometry are hidden.
+    pub hide_window_content: bool,
 }
 
 impl Default for UiTransitionVisual {
@@ -177,6 +186,8 @@ impl Default for UiTransitionVisual {
             scale: 1.0,
             flash_fill_alpha: 0.0,
             flash_border_alpha: 0.0,
+            text_reveal_characters: None,
+            hide_window_content: false,
         }
     }
 }
