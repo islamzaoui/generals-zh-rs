@@ -394,6 +394,7 @@ fn main() {
         return;
     }
 
+    let window_title = localization::window_title(&game_text, &WindowConfig::default().title);
     let failed = Arc::new(AtomicBool::new(false));
     let handler = ClientApplication {
         renderer: None,
@@ -411,7 +412,7 @@ fn main() {
         game_text,
     };
     let window = WindowConfig {
-        title: localization::window_title(&game_text, &WindowConfig::default().title),
+        title: window_title,
         width: f64::from(resolution.width),
         height: f64::from(resolution.height),
         frame_interval: global_data
