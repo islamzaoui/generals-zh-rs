@@ -60,11 +60,11 @@ pub fn load_and_register(vfs: &VirtualFileSystem, ui: &mut GameClientUi) -> usiz
             if !root.kind.eq_ignore_ascii_case("WindowTransitions") {
                 continue;
             }
-            let Some(name) = root.name else {
+            let Some(name) = root.name.as_ref() else {
                 warn!(path, line = root.line, "Skipping unnamed WindowTransitions group");
                 continue;
             };
-            match parse_group(name, &root) {
+            match parse_group(name.clone(), &root) {
                 Ok(group) => {
                     ui.register_transition_group(group);
                     registered += 1;
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn parses_window_transition_groups_with_delay_and_fire_once() {
-        let source = r#"
+        let source = r"
 WindowTransitions MainMenuOpen
     FireOnce = yes
     Window
@@ -157,7 +157,7 @@ WindowTransitions MainMenuOpen
         FrameDelay = 0
     End
 End
-"#;
+";
         let roots = parse_nested(source).expect("nested transition INI");
         assert_eq!(roots.len(), 1);
         let group = parse_group("MainMenuOpen".to_owned(), &roots[0]).expect("transition group");
@@ -171,14 +171,14 @@ End
 
     #[test]
     fn skips_unknown_transition_style_instead_of_silently_misrendering() {
-        let source = r#"
+        let source = r"
 WindowTransitions Unsupported
     Window
         WinName = Menu:Panel
         Style = NOT_A_REAL_STYLE
     End
 End
-"#;
+";
         let roots = parse_nested(source).expect("nested transition INI");
         assert!(parse_group("Unsupported".to_owned(), &roots[0]).is_err());
     }
