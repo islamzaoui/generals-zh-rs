@@ -132,15 +132,6 @@ pub(super) fn push_window_draw_data(
     Ok(())
 }
 
-pub(super) fn push_ui_rect(
-    batches: &mut Vec<UiSpriteBatch>,
-    position: [f32; 2],
-    size: [f32; 2],
-    color: ColorRgba,
-) -> Result<(), RenderError> {
-    push_ui_rect_with_opacity(batches, position, size, color, 1.0)
-}
-
 pub(super) fn push_ui_rect_with_opacity(
     batches: &mut Vec<UiSpriteBatch>,
     position: [f32; 2],
