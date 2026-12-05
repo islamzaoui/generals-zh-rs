@@ -2,14 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use game_client::GameClientRenderer;
+use game_client::{GameClientRenderer, font_texture_key};
 use game_logic::ini::{
     block::parse_document,
     tables::mapped_image::MappedImage as MappedImageDefinition,
 };
 use sage_render::{GpuTexture, TextureImage, decode_dds, decode_tga};
 use sage_ui::{
-    ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
+    FontKey, GlyphAtlas, ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
 };
 use sage_ini::{IniPreprocessor, parse_preprocessed};
 use sage_vfs::{VirtualFileSystem, normalize_vfs_path};
@@ -83,6 +83,28 @@ impl UiImageAssets {
     #[must_use]
     pub fn texture(&self, path: &str) -> Option<&GpuTexture> {
         self.gpu_textures.get(&normalize_vfs_path(path))
+    }
+
+    /// Uploads one CPU glyph atlas and stores it under its stable font texture key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the atlas pixel buffer is invalid or GPU upload fails.
+    pub fn upload_font_atlas(
+        &mut self,
+        renderer: &GameClientRenderer,
+        key: &FontKey,
+        atlas: &GlyphAtlas,
+    ) -> Result<(), String> {
+        let pixels = atlas.rgba8_pixels();
+        let image = TextureImage::rgba8(atlas.width(), atlas.height(), pixels)
+            .map_err(|failure| failure.to_string())?;
+        let texture = renderer
+            .renderer()
+            .upload_texture(&image)
+            .map_err(|failure| failure.to_string())?;
+        self.gpu_textures.insert(font_texture_key(key), texture);
+        Ok(())
     }
 
     fn load_definition_file(
