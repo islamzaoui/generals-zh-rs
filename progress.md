@@ -145,4 +145,13 @@ GameClientUi now builds visible state-driven gadget visuals for checkboxes, radi
 
 The Main Menu loader localizes TEXT/TOOLTIPTEXT IDs, registers TABSTOP controls, and adapts native mouse/keyboard/text input. Button selection now routes main/single-player/multiplayer/replay dropdowns and attempts to push the mounted Skirmish, Replay, SaveLoad, Credits, Options, and LAN Lobby WND destinations. Online remains a separate Phase 6 Steamworks destination; LAN lobby network discovery/transport itself is not claimed. Back/Cancel destroys the pushed layout, restores the Main Menu, and refreshes its tab order.
 
-The remaining Phase 3 blockers are the exact upstream WindowTransitions groups/message semantics, dynamic tooltip/draw callbacks and complete retail gadget skins, the dynamic options-layout integration, W3D model cursors, the actual Shell::showShellMap game-scene startup path, and presentation of intro video frames (retail Bink decode remains unavailable).
+The remaining Phase 3 blockers are the specialized WindowTransitions effects (text reveal/count-up, grow-window variants, control-bar arrow, reverse-sound), exact upstream message/callback semantics, dynamic draw callbacks and complete retail gadget skins, the dynamic options-layout integration, W3D model cursors, the actual Shell::showShellMap game-scene startup path, and presentation of intro video frames (retail Bink decode remains unavailable).
+
+
+### Phase 3.2/3.5 update: WindowTransitions groups and Main Menu animation routing
+
+The launcher now scans the mounted `Data/INI/WindowTransitions` tree, preprocesses each INI, parses nested `WindowTransitions` / `Window` blocks (`FireOnce`, `WinName`, `Style`, `FrameDelay`), and registers the resulting named groups against the retained Main Menu windows. `GameClientUi` has a 30-Hz frame-clock scheduler for per-window delays, current/pending group handoff, `FireOnce`, reverse, skip, and remove behavior.
+
+The retained 2D renderer applies per-window fade and scale transforms and draws the upstream Zero Hour `FLASH` overlay alpha sequence plus the supported `BUTTONFLASH` highlight/gradient alpha envelope. ButtonFlash uses its 17-frame upstream boundary. Main Menu callbacks now start/reverse the configured default, single-player, multiplayer, replay, credits/destination, and faction-hover transition groups, when those groups are present in the mounted INI data.
+
+This is a partial transition port, not full parity. TextType/CountUp/TextOnFrame, MainMenu grow-window image swaps, ControlBarArrow, ReverseSound, and any remaining style-specific callback/audio/image side effects still need dedicated paths and in-game comparison.
