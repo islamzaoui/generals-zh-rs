@@ -76,9 +76,8 @@ impl UiShellCallbacks {
         let command = match control {
             "ButtonSinglePlayer" => MainMenuCommand::ShowSinglePlayer,
             "ButtonMultiplayer" => MainMenuCommand::ShowMultiplayer,
-            "ButtonSingleBack" | "ButtonMultiBack" | "ButtonLoadReplayBack" => {
-                MainMenuCommand::ShowMain
-            }
+            "ButtonSingleBack" | "ButtonMultiBack" | "ButtonLoadReplayBack"
+            | "ButtonBack" | "ButtonCancel" => MainMenuCommand::ShowMain
             "ButtonLoadReplay" => MainMenuCommand::ShowReplay,
             "ButtonOnline" => MainMenuCommand::SelectOnline,
             "ButtonNetwork" => MainMenuCommand::SelectNetwork,
