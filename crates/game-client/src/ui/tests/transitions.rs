@@ -1,4 +1,5 @@
 use super::*;
+use sage_ui::WindowBounds;
 
 fn transition(name: &str, style: UiTransitionStyle, delay: u32) -> UiTransitionWindowDefinition {
     UiTransitionWindowDefinition {
