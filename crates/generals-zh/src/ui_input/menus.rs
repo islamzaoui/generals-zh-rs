@@ -179,6 +179,36 @@ pub fn apply_main_menu_commands(
                 size,
                 game_text,
             ),
+            MainMenuCommand::HoverTraining => {
+                transition_set(ui, "MainMenuFactionTraining", false);
+            }
+            MainMenuCommand::LeaveTraining => {
+                transition_reverse(ui, "MainMenuFactionTraining");
+            }
+            MainMenuCommand::HoverSkirmish => {
+                transition_set(ui, "MainMenuFactionSkirmish", false);
+            }
+            MainMenuCommand::LeaveSkirmish => {
+                transition_reverse(ui, "MainMenuFactionSkirmish");
+            }
+            MainMenuCommand::HoverUsa => {
+                transition_set(ui, "MainMenuFactionUS", false);
+            }
+            MainMenuCommand::LeaveUsa => {
+                transition_reverse(ui, "MainMenuFactionUS");
+            }
+            MainMenuCommand::HoverGla => {
+                transition_set(ui, "MainMenuFactionGLA", false);
+            }
+            MainMenuCommand::LeaveGla => {
+                transition_reverse(ui, "MainMenuFactionGLA");
+            }
+            MainMenuCommand::HoverChina => {
+                transition_set(ui, "MainMenuFactionChina", false);
+            }
+            MainMenuCommand::LeaveChina => {
+                transition_reverse(ui, "MainMenuFactionChina");
+            }
             MainMenuCommand::Quit => {
                 tracing::info!("Main Menu Exit selected");
             }
