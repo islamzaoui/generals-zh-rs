@@ -582,7 +582,12 @@ mod lighting_tests {
         assert_eq!(uniform.flags1[0], 3);
         assert_eq!(
             uniform.flags2,
-            [1, RenderPassKind::Terrain as u32, retail_fog_function(shader()), 0]
+            [
+                1,
+                RenderPassKind::Terrain as u32,
+                u32::from(retail_fog_function(shader())),
+                0
+            ]
         );
         assert_eq!(uniform.mapper_time[0], 12.5);
         assert_eq!(uniform.light_color, [0.5, 0.6, 0.7, 1.0]);
