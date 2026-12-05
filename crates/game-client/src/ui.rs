@@ -4,9 +4,10 @@
 //! MouseEvent and GadgetInput values in sage-ui. This layer owns the UI
 //! manager and forwards callback/message traffic to the game shell.
 
+use sage_render::{RenderError, SpriteBatch, SpriteQuad};
 use sage_ui::{
-    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript, MouseEvent,
-    WindowCallbackDispatcher,
+    ColorRgba, DrawData, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
+    MouseEvent, WindowCallbackDispatcher,
     WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint,
     WindowStatus,
 };
@@ -78,6 +79,59 @@ impl GameClientUi {
     /// Dispatches draw callbacks using the retained manager's WND z-order.
     pub fn draw<D: WindowCallbackDispatcher>(&self, dispatcher: &mut D) {
         self.windows.draw(dispatcher);
+    }
+
+    /// Builds solid-color window quads in retained WND z-order.
+    ///
+    /// The initial renderer slice handles fill and one-pixel border colors from
+    /// enabled, disabled, and hilited draw states. Mapped-image textures and text
+    /// glyphs are intentionally emitted by their separate resource-backed paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a WND rectangle cannot be represented as a valid
+    /// finite sprite quad.
+    pub fn build_sprite_batch(&self) -> Result<SpriteBatch, RenderError> {
+        let mut batch = SpriteBatch::default();
+        for id in self.windows.draw_order() {
+            if self.windows.is_hidden(id) {
+                continue;
+            }
+            let Some(window) = self.windows.window(id) else {
+                continue;
+            };
+            let status = window.status();
+            if status.contains(WindowStatus::SEE_THRU) {
+                continue;
+            }
+            let Some(bounds) = self.windows.bounds(id) else {
+                continue;
+            };
+            if bounds.width <= 0 || bounds.height <= 0 {
+                continue;
+            }
+            let draw_data = if !self.windows.is_enabled(id) {
+                &window.definition().disabled_draw
+            } else if self
+                .windows
+                .gadget(id)
+                .is_some_and(|gadget| gadget.is_hovered())
+                && !window.definition().hilite_draw.is_empty()
+            {
+                &window.definition().hilite_draw
+            } else {
+                &window.definition().enabled_draw
+            };
+            for draw in draw_data {
+                push_window_draw_data(
+                    &mut batch,
+                    bounds,
+                    draw,
+                    status.contains(WindowStatus::BORDER),
+                )?;
+            }
+        }
+        Ok(batch)
     }
 
     /// Routes one platform-neutral mouse event through the retained window tree
@@ -332,4 +386,76 @@ impl GameClientUi {
     ) -> Result<bool, WindowManagerError> {
         self.windows.select_tab(window, index)
     }
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn push_window_draw_data(
+    batch: &mut SpriteBatch,
+    bounds: sage_ui::WindowBounds,
+    draw: &DrawData,
+    draw_border: bool,
+) -> Result<(), RenderError> {
+    let x = bounds.x as f32;
+    let y = bounds.y as f32;
+    let width = bounds.width as f32;
+    let height = bounds.height as f32;
+    let color = rgba_color(draw.color);
+    if color[3] > 0.0 {
+        batch.push(SpriteQuad {
+            position: [x, y],
+            size: [width, height],
+            uv_min: [0.0, 0.0],
+            uv_max: [1.0, 1.0],
+            color,
+        })?;
+    }
+
+    let border = if draw_border {
+        rgba_color(draw.border_color)
+    } else {
+        [0.0; 4]
+    };
+    if border[3] == 0.0 {
+        return Ok(());
+    }
+    push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], border)?;
+    if height > 1.0 {
+        push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], border)?;
+    }
+    if height > 2.0 {
+        push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], border)?;
+        if width > 1.0 {
+            push_solid_quad(
+                batch,
+                [x + width - 1.0, y + 1.0],
+                [1.0, height - 2.0],
+                border,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn push_solid_quad(
+    batch: &mut SpriteBatch,
+    position: [f32; 2],
+    size: [f32; 2],
+    color: [f32; 4],
+) -> Result<(), RenderError> {
+    batch.push(SpriteQuad {
+        position,
+        size,
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        color,
+    })
+}
+
+fn rgba_color(color: ColorRgba) -> [f32; 4] {
+    [
+        f32::from(color.r) / 255.0,
+        f32::from(color.g) / 255.0,
+        f32::from(color.b) / 255.0,
+        f32::from(color.a) / 255.0,
+    ]
 }
