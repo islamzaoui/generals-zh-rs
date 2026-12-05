@@ -90,6 +90,15 @@ fn environment_uv(direction: vec3<f32>) -> vec2<f32> {
     return direction.xy * 0.5 + vec2<f32>(0.5);
 }
 
+fn environment_uv_axis(direction: vec3<f32>, axis: u32) -> vec2<f32> {
+    // WSEnvMapperClass selects the two coordinates orthogonal to its configured axis.
+    switch axis {
+        case 0u: { return vec2<f32>(direction.y, direction.z) * 0.5 + vec2<f32>(0.5); }
+        case 1u: { return vec2<f32>(direction.x, direction.z) * 0.5 + vec2<f32>(0.5); }
+        default: { return environment_uv(direction); }
+    }
+}
+
 fn inverse_transpose_3x3(matrix: mat3x3<f32>) -> mat3x3<f32> {
     let column0 = matrix[0];
     let column1 = matrix[1];
@@ -123,6 +132,7 @@ fn map_uv(
     time_seconds: f32,
     params: vec4<f32>,
     extra: vec4<f32>,
+    mapper_flags: u32,
 ) -> vec2<f32> {
     let reflection = reflect(-normalize(view_direction), normalize(normal));
     let camera_normal = normalize((camera.world_to_view * vec4<f32>(normal, 0.0)).xyz);
@@ -145,8 +155,8 @@ fn map_uv(
         // carries world-space directions for both environment paths.
         case 2u: { return environment_uv(camera_normal); }
         case 3u: { return environment_uv(camera_reflection); }
-        case 14u: { return environment_uv(normalize(normal)); }
-        case 15u: { return environment_uv(normalize(reflection)); }
+        case 14u: { return environment_uv_axis(normalize(normal), u32(extra.z)); }
+        case 15u: { return environment_uv_axis(normalize(reflection), u32(extra.z)); }
         // 4: SCREEN, sharing the linear offset parameters with mapper 1.
         case 4u: {
             let ndc = clip_position.xy / max(abs(clip_position.w), 0.00001);
@@ -184,10 +194,10 @@ fn map_uv(
                 base_uv = environment_uv(camera_reflection);
                 environment_grid = true;
             } else if mapper == 21u {
-                base_uv = environment_uv(normalize(normal));
+                base_uv = environment_uv_axis(normalize(normal), u32(extra.z));
                 environment_grid = true;
             } else if mapper == 22u {
-                base_uv = environment_uv(normalize(reflection));
+                base_uv = environment_uv_axis(normalize(reflection), u32(extra.z));
                 environment_grid = true;
             }
             if environment_grid {
@@ -273,7 +283,13 @@ fn map_uv(
         // 20: BUMPENV uses the inherited linear-offset UV matrix; the
         // bump-environment matrix itself is a separate fixed-function stage state.
         case 20u: {
-            return uv * extra.xy - time_seconds * params.zw;
+            var offset = -time_seconds * params.zw + extra.zw;
+            if (mapper_flags & 1u) != 0u {
+                offset = clamp(offset, -extra.xy, extra.xy);
+            } else {
+                offset = fract(offset);
+            }
+            return uv * extra.xy + offset;
         }
         // 5/6/7 are legacy mapper IDs with no active WW3D2 implementation.
         default: { return uv; }
@@ -297,9 +313,11 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     let time_seconds = material.mapper_time.x;
     let view_direction = camera.view_position.xyz - world_position.xyz;
     output.uv0 = map_uv(input.mapper_codes.x, input.uv0, normal, view_direction, world_position.xyz,
-        output.clip_position, time_seconds, input.mapper_params0, input.mapper_extra_params0);
+        output.clip_position, time_seconds, input.mapper_params0, input.mapper_extra_params0,
+        input.mapper_codes.z & 1u);
     output.uv1 = map_uv(input.mapper_codes.y, input.uv1, normal, view_direction, world_position.xyz,
-        output.clip_position, time_seconds, input.mapper_params1, input.mapper_extra_params1);
+        output.clip_position, time_seconds, input.mapper_params1, input.mapper_extra_params1,
+        (input.mapper_codes.z >> 1u) & 1u);
     output.uv2 = input.uv2;
     output.uv3 = input.uv3;
     output.mapper_codes = input.mapper_codes;
