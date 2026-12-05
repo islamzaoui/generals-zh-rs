@@ -17,8 +17,14 @@ fn input_bubbles_from_child_to_parent_until_handled() {
         "",
     );
     let mut recorder = Recorder::default();
-    let (manager, _, root_id) = load_one(root, &mut recorder);
-    let child_id = manager.window(root_id).expect("root").children()[0];
+    let (mut manager, _, root_id) = load_one(root, &mut recorder);
+    let child_id = manager
+        .window(root_id)
+        .expect("root")
+        .children()
+        .first()
+        .copied()
+        .expect("child window");
     recorder.events.clear();
     recorder.input_handled = Some(root_id);
 
