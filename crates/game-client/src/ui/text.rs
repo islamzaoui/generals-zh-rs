@@ -33,7 +33,9 @@ impl GameClientUi {
             let Some(bounds) = self.windows.bounds(id) else {
                 continue;
             };
-            if bounds.width <= 0 || bounds.height <= 0 {
+            let transition = self.transition_visual(id).unwrap_or_default();
+            let bounds = transition.transform_bounds(bounds);
+            if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
                 continue;
             }
             let Some(gadget) = self.windows.gadget(id) else {
@@ -103,6 +105,7 @@ impl GameClientUi {
                     colors.enabled
                 }
             });
+            let color = sprites::with_opacity(color, transition.opacity);
             sprites::push_window_text(
                 &mut batches,
                 bounds,
@@ -169,6 +172,11 @@ fn append_tooltips(
         let Some(bounds) = ui.windows.bounds(id) else {
             continue;
         };
+        let transition = ui.transition_visual(id).unwrap_or_default();
+        if transition.opacity <= 0.0 {
+            continue;
+        }
+        let bounds = transition.transform_bounds(bounds);
         let layout = atlas
             .layout_text(
                 tooltip,
@@ -227,7 +235,7 @@ fn append_tooltips(
             key,
             fonts,
             configuration,
-            ColorRgba::new(248, 248, 248, 255),
+            sprites::with_opacity(ColorRgba::new(248, 248, 248, 255), transition.opacity),
             false,
             false,
         )?;
