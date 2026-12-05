@@ -403,10 +403,24 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     if primary == 1u {
         color = albedo * input.color;
     } else if primary == 2u {
-        color = vec4<f32>(albedo.rgb + input.color.rgb, input.color.a);
+        // WW3D2's additive primary gradient adds RGB and multiplies alpha.
+        color = vec4<f32>(albedo.rgb + input.color.rgb, albedo.a * input.color.a);
     } else if primary == 3u || primary == 4u {
-        let env_uv = normalize(input.normal).xy * 0.5 + vec2<f32>(0.5);
-        let bump_offset = (albedo.rg - vec2<f32>(0.5)) * 0.08;
+        // Stage zero supplies the bump vector; a BUMPENV mapper optionally
+        // rotates and scales it before offsetting the environment stage.
+        var bump_rotation = 0.0;
+        var bump_scale = 1.0;
+        if input.mapper_codes.x == 20u {
+            bump_rotation = 6.28318530718 * input.mapper_params0.x * material.mapper_time.x;
+            bump_scale = input.mapper_params0.y;
+        }
+        let c = cos(bump_rotation) * bump_scale;
+        let s = sin(bump_rotation) * bump_scale;
+        let bump = albedo.rg - vec2<f32>(0.5);
+        let bump_offset = vec2<f32>(
+            c * bump.x - s * bump.y,
+            s * bump.x + c * bump.y
+        );
         let environment_uv = input.uv1 + bump_offset;
         let environment = textureSample(texture_stage1, sampler_stage1, environment_uv);
         let luminance = dot(albedo.rgb, vec3<f32>(0.299, 0.587, 0.114));
