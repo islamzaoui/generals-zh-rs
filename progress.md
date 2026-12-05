@@ -114,3 +114,12 @@ GameClientUi::process_mouse now uses the same retained-window target as callback
 WindowManager exposes the resolved mouse target, current region, grab owner, and grab button for the client adapter. Mouse target calculation preserves modal restrictions, capture routing, active grabs, release bounds, and DRAGABLE behavior. The low-level mouse routing implementation is split into its own module to keep the retained manager input module focused.
 
 Regression coverage now drives a checkbox entirely through GameClientUi mouse events, verifying hover state and selection notifications without manually constructing GadgetInput. Existing mouse callback bubbling and grab tests remain in the full workspace run. Wheel-to-list scrolling and native winit event conversion remain follow-up integration tasks.
+
+
+### Phase 3.4 client input completion: list-wheel and focused text/key routing
+
+The retained client bridge now routes mouse-wheel events to the hit-tested gadget after preserving the normal named WND input callback. Scroll-list wheel movement changes the first visible row, clamps to the rows that can actually be displayed, and emits a typed ListScrolled notification only when the offset changes. The scroll-offset setter uses the same visible-range clamp.
+
+GameClientUi also exposes focus-bound abstract key, committed-character, and text-commit entry points. This keeps native key-code translation at the platform/application boundary while ensuring keyboard actions and typed text reach the retained gadget that owns focus. Regression tests cover wheel direction and bounds, callback coexistence, focus dispatch, Backspace, and text commit.
+
+The remaining Phase 3 work is still substantial: the OS font rasterizer and GPU UI drawing path, WND transition/message parity and tooltip/image/border rendering, native event adaptation in the launcher, full gadget visual rendering, cursor/model-cursor presentation, shell/menu callbacks, and the Main Menu vertical slice are not claimed complete.
