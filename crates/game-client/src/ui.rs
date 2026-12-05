@@ -8,7 +8,7 @@ use sage_render::{RenderError, SpriteBatch};
 use sage_ui::MappedImageCollection;
 
 mod sprites;
-pub use sprites::UiSpriteBatch;
+pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
     GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
     MouseEvent, WindowCallbackDispatcher,
