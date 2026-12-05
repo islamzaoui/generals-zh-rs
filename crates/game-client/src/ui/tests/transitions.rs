@@ -191,3 +191,38 @@ fn text_type_reveals_glyphs_one_per_frame_then_restores_the_original_window() {
     // The original label returns after the reveal reaches its capped length.
     assert!(ui.transition_visual(label).is_none());
 }
+
+
+#[test]
+fn count_up_transition_renders_bounded_numeric_values_and_restores_original_label() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window("Score", WindowType::StaticText, "2500", "", "")]),
+        &mut recorder,
+    );
+    let score = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "ScoreCountUp".to_owned(),
+        fire_once: true,
+        windows: vec![transition("Score", UiTransitionStyle::CountUp, 0)],
+    });
+
+    ui.set_transition_group("ScoreCountUp", true);
+    let initial = ui.transition_visual(score).expect("count-up starts hidden");
+    assert!(initial.hide_window_content);
+    assert_eq!(initial.count_up_value, None);
+
+    ui.advance_transitions(1.0);
+    assert_eq!(
+        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        Some(100)
+    );
+    ui.advance_transitions(4.0);
+    assert_eq!(
+        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        Some(500)
+    );
+    ui.advance_transitions(20.0);
+    assert!(ui.transition_visual(score).is_none());
+}
