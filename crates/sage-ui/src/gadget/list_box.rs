@@ -315,11 +315,40 @@ impl Gadget {
     pub fn set_list_box_scroll_offset(&mut self, offset: usize) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ListBox(state) => {
-                state.scroll_offset = offset.min(state.items.len().saturating_sub(1));
+                state.scroll_offset = offset.min(
+                    state.items.len().saturating_sub(state.config.visible_rows),
+                );
                 Ok(())
             }
             _ => Err(GadgetError::WrongType),
         }
+    }
+
+    /// Scrolls the list by signed wheel steps; positive values move toward the first row.
+    ///
+    /// Returns a notification only when the visible row actually changes.
+    pub(super) fn list_box_wheel(&mut self, delta: i32) -> Option<Vec<GadgetMessage>> {
+        let GadgetBehavior::ListBox(state) = &mut self.behavior else {
+            return None;
+        };
+        if delta == 0 {
+            return Some(Vec::new());
+        }
+        let previous = state.scroll_offset;
+        let maximum = state.items.len().saturating_sub(state.config.visible_rows);
+        let steps = usize::try_from(delta.unsigned_abs()).unwrap_or(usize::MAX);
+        state.scroll_offset = if delta > 0 {
+            state.scroll_offset.saturating_sub(steps)
+        } else {
+            state.scroll_offset.saturating_add(steps).min(maximum)
+        };
+        Some(if state.scroll_offset == previous {
+            Vec::new()
+        } else {
+            vec![GadgetMessage::ListScrolled {
+                offset: state.scroll_offset,
+            }]
+        })
     }
 
     pub(super) fn list_box_pointer_up(
