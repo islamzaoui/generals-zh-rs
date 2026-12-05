@@ -10,6 +10,7 @@ mod ui_assets;
 mod ui_input;
 mod ui_render;
 mod ui_fonts;
+mod ui_cursors;
 
 use std::{
     path::Path,
@@ -32,9 +33,10 @@ use sage_video::VideoPlayer;
 use ui_assets::UiImageAssets;
 use ui_input::{UiEventAdapter, UiShellCallbacks};
 use ui_fonts::UiFontAssets;
+use ui_cursors::UiCursorAssets;
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
-use winit::{dpi::PhysicalSize, window::Window};
+use winit::{dpi::PhysicalSize, event_loop::ActiveEventLoop, window::Window};
 
 pub(crate) enum LoadedAnimation {
     Classic(W3dAnimation),
@@ -65,6 +67,7 @@ struct ClientApplication {
     game_text: GameText,
     ui_images: UiImageAssets,
     ui_fonts: Option<UiFontAssets>,
+    ui_cursors: UiCursorAssets,
 }
 
 impl ClientApplication {
@@ -293,6 +296,22 @@ impl PlatformEventHandler for ClientApplication {
         }
     }
 
+    fn window_event_with_loop(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window: &Window,
+        event: &winit::event::WindowEvent,
+    ) {
+        self.window_event(window, event);
+        self.ui_cursors
+            .apply(event_loop, window, self.started_at.elapsed());
+    }
+
+    fn about_to_wait_with_loop(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
+        self.ui_cursors
+            .apply(event_loop, window, self.started_at.elapsed());
+    }
+
     fn resized(&mut self, _window: &Window, size: PhysicalSize<u32>) {
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size);
@@ -417,6 +436,7 @@ fn main() {
     }
 
     let ui_images = UiImageAssets::load(&vfs);
+    let ui_cursors = UiCursorAssets::load(&vfs);
     let window_title = localization::window_title(&game_text, &WindowConfig::default().title);
     let failed = Arc::new(AtomicBool::new(false));
     let handler = ClientApplication {
@@ -435,6 +455,7 @@ fn main() {
         game_text,
         ui_images,
         ui_fonts: None,
+        ui_cursors,
     };
     let window = WindowConfig {
         title: window_title,
