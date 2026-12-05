@@ -1,6 +1,6 @@
 //! Retained-window integration for typed gadget state.
 
-use super::*;
+use super::{GameWindow, WindowId, WindowManager, WindowManagerError, WindowStatus};
 use crate::gadget::{Gadget, GadgetInput, GadgetMessage};
 
 impl GameWindow {
@@ -22,7 +22,7 @@ impl WindowManager {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow when the ID is not owned by this manager.
+    /// Returns \`UnknownWindow\` when the ID is not owned by this manager.
     pub fn gadget_mut(&mut self, id: WindowId) -> Result<&mut Gadget, WindowManagerError> {
         self.windows
             .get_mut(&id)
@@ -32,13 +32,13 @@ impl WindowManager {
 
     /// Applies one typed input event to a gadget.
     ///
-    /// Hidden, disabled, NOINPUT, and NOT_READY windows ignore gadget input.
+    /// Hidden, disabled, \`NOINPUT\`, and \`NOT_READY\` windows ignore gadget input.
     /// Selection clears all other radio buttons sharing the same nonzero group
     /// and screen pair, including controls in other layouts.
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow when the ID is not live.
+    /// Returns \`UnknownWindow\` when the ID is not live.
     pub fn process_gadget_input(
         &mut self,
         id: WindowId,
@@ -57,7 +57,9 @@ impl WindowManager {
 
         let bounds = self.bounds(id).unwrap_or_default();
         let (messages, radio_identity) = {
-            let window = self.windows.get_mut(&id).expect("window checked above");
+            let Some(window) = self.windows.get_mut(&id) else {
+                return Err(WindowManagerError::UnknownWindow(id));
+            };
             let messages = window.gadget.handle_input(input, bounds);
             let radio_identity = if messages.contains(&GadgetMessage::Selected) {
                 window.gadget.radio_identity()

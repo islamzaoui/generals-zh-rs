@@ -1,6 +1,6 @@
 //! Input events and control transitions for SAGE gadgets.
 
-use super::*;
+use super::{Gadget, GadgetBehavior, SliderAxis};
 use crate::window_manager::{WindowBounds, WindowPoint};
 
 /// A platform-neutral key action understood by interactive gadgets.
@@ -37,11 +37,20 @@ pub enum GadgetInput {
     /// Pointer left the gadget's hit region.
     PointerLeave,
     /// Primary button pressed.
-    LeftButtonDown { position: WindowPoint },
+    LeftButtonDown {
+        /// Pointer position in display pixels.
+        position: WindowPoint,
+    },
     /// Primary button released.
-    LeftButtonUp { position: WindowPoint },
+    LeftButtonUp {
+        /// Pointer position in display pixels.
+        position: WindowPoint,
+    },
     /// Pointer moved while the primary button is held.
-    LeftDrag { position: WindowPoint },
+    LeftDrag {
+        /// Pointer position in display pixels.
+        position: WindowPoint,
+    },
     /// Secondary button pressed.
     RightButtonDown,
     /// Secondary button released.
@@ -99,157 +108,196 @@ impl Gadget {
         input: GadgetInput,
         bounds: WindowBounds,
     ) -> Vec<GadgetMessage> {
-        let mut messages = Vec::new();
         match input {
-            GadgetInput::PointerEnter => {
-                self.hovered = true;
-                if self.mouse_track {
-                    messages.push(GadgetMessage::MouseEntering);
-                }
-            }
-            GadgetInput::PointerLeave => {
-                self.hovered = false;
-                if let GadgetBehavior::PushButton {
-                    check_like: false,
-                    pressed,
-                    right_pressed,
-                    ..
-                } = &mut self.behavior
-                {
-                    *pressed = false;
-                    *right_pressed = false;
-                }
-                if self.mouse_track {
-                    messages.push(GadgetMessage::MouseLeaving);
-                }
-            }
-            GadgetInput::LeftButtonDown { position } => {
-                let mut update_slider = false;
-                match &mut self.behavior {
-                    GadgetBehavior::PushButton {
-                        check_like,
-                        on_mouse_down,
-                        selected,
-                        pressed,
-                        ..
-                    } => {
-                        if *check_like {
-                            *selected = !*selected;
-                            messages.push(GadgetMessage::Selected);
-                        } else {
-                            *pressed = true;
-                            if *on_mouse_down {
-                                messages.push(GadgetMessage::Selected);
-                            }
-                        }
-                    }
-                    GadgetBehavior::Slider { dragging, .. } => {
-                        *dragging = true;
-                        update_slider = true;
-                    }
-                    _ => {}
-                }
-                if update_slider {
-                    push_slider_track(&mut self.behavior, position, bounds, &mut messages);
-                }
-            }
-            GadgetInput::LeftDrag { position } => {
-                let slider_dragging = matches!(
-                    &self.behavior,
-                    GadgetBehavior::Slider { dragging: true, .. }
-                );
-                if slider_dragging {
-                    push_slider_track(&mut self.behavior, position, bounds, &mut messages);
-                } else if matches!(
-                    &self.behavior,
-                    GadgetBehavior::PushButton { pressed: true, .. }
-                        | GadgetBehavior::CheckBox { .. }
-                        | GadgetBehavior::RadioButton { .. }
-                ) {
-                    messages.push(GadgetMessage::LeftDrag);
-                }
-            }
-            GadgetInput::LeftButtonUp { position } => {
-                if matches!(
-                    &self.behavior,
-                    GadgetBehavior::Slider { dragging: true, .. }
-                ) {
-                    update_slider_position(&mut self.behavior, position, bounds);
-                    if let GadgetBehavior::Slider {
-                        min,
-                        max,
-                        value,
-                        dragging,
-                        ..
-                    } = &mut self.behavior
-                    {
-                        *dragging = false;
-                        messages.push(GadgetMessage::SliderDone {
-                            min: *min,
-                            max: *max,
-                            position: *value,
-                        });
-                    }
-                } else {
-                    match &mut self.behavior {
-                        GadgetBehavior::PushButton {
-                            check_like: false,
-                            on_mouse_down,
-                            pressed,
-                            ..
-                        } => {
-                            if *pressed {
-                                *pressed = false;
-                                if !*on_mouse_down && bounds.contains(position) {
-                                    messages.push(GadgetMessage::Selected);
-                                }
-                            }
-                        }
-                        GadgetBehavior::CheckBox { checked } => {
-                            if self.hovered && bounds.contains(position) {
-                                *checked = !*checked;
-                                messages.push(GadgetMessage::Selected);
-                            }
-                        }
-                        GadgetBehavior::RadioButton { selected, .. } => {
-                            if !*selected && bounds.contains(position) {
-                                *selected = true;
-                                messages.push(GadgetMessage::Selected);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            GadgetInput::RightButtonDown => {
-                if self.right_click {
-                    if let GadgetBehavior::PushButton { right_pressed, .. } = &mut self.behavior {
-                        *right_pressed = true;
-                    }
-                }
-            }
-            GadgetInput::RightButtonUp => {
-                if self.right_click {
-                    match &mut self.behavior {
-                        GadgetBehavior::PushButton {
-                            right_pressed, ..
-                        } if *right_pressed => {
-                            *right_pressed = false;
-                            messages.push(GadgetMessage::SelectedRight);
-                        }
-                        GadgetBehavior::CheckBox { checked } if *checked => {
-                            *checked = false;
-                            messages.push(GadgetMessage::SelectedRight);
-                        }
-                        _ => {}
-                    }
-                }
-            }
+            GadgetInput::PointerEnter => pointer_enter(self),
+            GadgetInput::PointerLeave => pointer_leave(self),
+            GadgetInput::LeftButtonDown { position } => left_button_down(self, position, bounds),
+            GadgetInput::LeftButtonUp { position } => left_button_up(self, position, bounds),
+            GadgetInput::LeftDrag { position } => left_drag(self, position, bounds),
+            GadgetInput::RightButtonDown => right_button_down(self),
+            GadgetInput::RightButtonUp => right_button_up(self),
             GadgetInput::Key { key, state } => {
+                let mut messages = Vec::new();
                 handle_key(&mut self.behavior, key, state, &mut messages);
+                messages
             }
         }
-        messages
+    }
+}
+
+fn pointer_enter(gadget: &mut Gadget) -> Vec<GadgetMessage> {
+    gadget.hovered = true;
+    if gadget.mouse_track {
+        vec![GadgetMessage::MouseEntering]
+    } else {
+        Vec::new()
+    }
+}
+
+fn pointer_leave(gadget: &mut Gadget) -> Vec<GadgetMessage> {
+    gadget.hovered = false;
+    if let GadgetBehavior::PushButton {
+        check_like: false,
+        pressed,
+        right_pressed,
+        ..
+    } = &mut gadget.behavior
+    {
+        *pressed = false;
+        *right_pressed = false;
+    }
+    if gadget.mouse_track {
+        vec![GadgetMessage::MouseLeaving]
+    } else {
+        Vec::new()
+    }
+}
+
+fn left_button_down(
+    gadget: &mut Gadget,
+    position: WindowPoint,
+    bounds: WindowBounds,
+) -> Vec<GadgetMessage> {
+    let mut messages = Vec::new();
+    let mut update_slider = false;
+    match &mut gadget.behavior {
+        GadgetBehavior::PushButton {
+            check_like,
+            on_mouse_down,
+            selected,
+            pressed,
+            ..
+        } => {
+            if *check_like {
+                *selected = !*selected;
+                messages.push(GadgetMessage::Selected);
+            } else {
+                *pressed = true;
+                if *on_mouse_down {
+                    messages.push(GadgetMessage::Selected);
+                }
+            }
+        }
+        GadgetBehavior::Slider { dragging, .. } => {
+            *dragging = true;
+            update_slider = true;
+        }
+        _ => {}
+    }
+    if update_slider {
+        push_slider_track(&mut gadget.behavior, position, bounds, &mut messages);
+    }
+    messages
+}
+
+fn left_drag(
+    gadget: &mut Gadget,
+    position: WindowPoint,
+    bounds: WindowBounds,
+) -> Vec<GadgetMessage> {
+    if matches!(
+        &gadget.behavior,
+        GadgetBehavior::Slider { dragging: true, .. }
+    ) {
+        let mut messages = Vec::new();
+        push_slider_track(&mut gadget.behavior, position, bounds, &mut messages);
+        return messages;
+    }
+    if matches!(
+        &gadget.behavior,
+        GadgetBehavior::PushButton { pressed: true, .. }
+            | GadgetBehavior::CheckBox { .. }
+            | GadgetBehavior::RadioButton { .. }
+    ) {
+        vec![GadgetMessage::LeftDrag]
+    } else {
+        Vec::new()
+    }
+}
+
+fn left_button_up(
+    gadget: &mut Gadget,
+    position: WindowPoint,
+    bounds: WindowBounds,
+) -> Vec<GadgetMessage> {
+    if matches!(
+        &gadget.behavior,
+        GadgetBehavior::Slider { dragging: true, .. }
+    ) {
+        update_slider_position(&mut gadget.behavior, position, bounds);
+        if let GadgetBehavior::Slider {
+            min,
+            max,
+            value,
+            dragging,
+            ..
+        } = &mut gadget.behavior
+        {
+            *dragging = false;
+            return vec![GadgetMessage::SliderDone {
+                min: *min,
+                max: *max,
+                position: *value,
+            }];
+        }
+        return Vec::new();
+    }
+
+    let mut messages = Vec::new();
+    match &mut gadget.behavior {
+        GadgetBehavior::PushButton {
+            check_like: false,
+            on_mouse_down,
+            pressed,
+            ..
+        } if *pressed => {
+            *pressed = false;
+            if !*on_mouse_down && bounds.contains(position) {
+                messages.push(GadgetMessage::Selected);
+            }
+        }
+        GadgetBehavior::CheckBox { checked }
+            if gadget.hovered && bounds.contains(position) =>
+        {
+            *checked = !*checked;
+            messages.push(GadgetMessage::Selected);
+        }
+        GadgetBehavior::RadioButton { selected, .. }
+            if !*selected && bounds.contains(position) =>
+        {
+            *selected = true;
+            messages.push(GadgetMessage::Selected);
+        }
+        _ => {}
+    }
+    messages
+}
+
+fn right_button_down(gadget: &mut Gadget) -> Vec<GadgetMessage> {
+    if gadget.right_click {
+        if let GadgetBehavior::PushButton { right_pressed, .. } = &mut gadget.behavior {
+            *right_pressed = true;
+        }
+    }
+    Vec::new()
+}
+
+fn right_button_up(gadget: &mut Gadget) -> Vec<GadgetMessage> {
+    if !gadget.right_click {
+        return Vec::new();
+    }
+    match &mut gadget.behavior {
+        GadgetBehavior::PushButton {
+            right_pressed, ..
+        } if *right_pressed => {
+            *right_pressed = false;
+            vec![GadgetMessage::SelectedRight]
+        }
+        GadgetBehavior::CheckBox { checked } if *checked => {
+            *checked = false;
+            vec![GadgetMessage::SelectedRight]
+        }
+        _ => Vec::new(),
     }
 }
 

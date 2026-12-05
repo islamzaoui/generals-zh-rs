@@ -58,14 +58,14 @@ fn push_button_selects_on_release_by_default_and_on_down_when_configured() {
         enabled(),
         WindowStyle::empty(),
     ));
-    assert!(button
+    assert_eq!(button
         .handle_input(
             GadgetInput::LeftButtonDown {
                 position: WindowPoint::new(20, 20),
             },
             bounds,
         )
-        .is_empty());
+        , Vec::<GadgetMessage>::new());
     assert_eq!(
         button.handle_input(
             GadgetInput::LeftButtonUp {
@@ -90,14 +90,14 @@ fn push_button_selects_on_release_by_default_and_on_down_when_configured() {
         ),
         vec![GadgetMessage::Selected]
     );
-    assert!(on_down
+    assert_eq!(on_down
         .handle_input(
             GadgetInput::LeftButtonUp {
                 position: WindowPoint::new(20, 20),
             },
             bounds,
         )
-        .is_empty());
+        , Vec::<GadgetMessage>::new());
 }
 
 #[test]
@@ -193,14 +193,14 @@ fn radio_button_selects_once_and_requires_explicit_group_for_exclusivity() {
         vec![GadgetMessage::Selected]
     );
     assert_eq!(gadget.is_radio_selected(), Some(true));
-    assert!(gadget
+    assert_eq!(gadget
         .handle_input(
             GadgetInput::LeftButtonUp {
                 position: WindowPoint::new(20, 20),
             },
             bounds,
         )
-        .is_empty());
+        , Vec::<GadgetMessage>::new());
 }
 
 #[test]
@@ -367,7 +367,7 @@ fn disabled_windows_ignore_input_but_allow_programmatic_state_updates() {
     let layout_id = manager.load_layout(&layout(vec![window]), &mut NoopDispatcher);
     let id = manager.layout_roots(layout_id).expect("layout roots")[0];
 
-    assert!(manager
+    assert_eq!(manager
         .process_gadget_input(
             id,
             GadgetInput::Key {
@@ -376,7 +376,7 @@ fn disabled_windows_ignore_input_but_allow_programmatic_state_updates() {
             },
         )
         .expect("ignored key")
-        .is_empty());
+        , Vec::<GadgetMessage>::new());
     manager
         .gadget_mut(id)
         .expect("checkbox")

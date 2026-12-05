@@ -210,6 +210,10 @@ impl Gadget {
     }
 
     /// Sets a checkbox or check-like button state without emitting a selection message.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GadgetError::WrongType`] when this is not a checkbox or check-like button.
     pub fn set_checked(&mut self, checked: bool) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::CheckBox { checked: current } => *current = checked,
@@ -224,6 +228,10 @@ impl Gadget {
     }
 
     /// Configures the exclusive-selection group and screen for a radio button.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GadgetError::WrongType`] when this is not a radio button.
     pub fn set_radio_group(&mut self, group: i32, screen: i32) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::RadioButton {
@@ -249,6 +257,10 @@ impl Gadget {
     }
 
     /// Sets radio selection without emitting a selection message.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GadgetError::WrongType`] when this is not a radio button.
     pub fn set_radio_selected(&mut self, selected: bool) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::RadioButton {
@@ -262,6 +274,11 @@ impl Gadget {
     }
 
     /// Sets an inclusive slider range and clamps its existing position into it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GadgetError::InvalidSliderRange`] when the minimum exceeds the maximum,
+    /// or [`GadgetError::WrongType`] when this is not a slider.
     pub fn set_slider_range(&mut self, min: i32, max: i32) -> Result<(), GadgetError> {
         if min > max {
             return Err(GadgetError::InvalidSliderRange { min, max });
@@ -283,6 +300,10 @@ impl Gadget {
     }
 
     /// Sets a slider position, clamped to its configured range.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GadgetError::WrongType`] when this is not a slider.
     pub fn set_slider_position(&mut self, position: i32) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::Slider {
@@ -307,13 +328,20 @@ impl Gadget {
     }
 
     /// Sets progress using the upstream percentage range of 0 through 100.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GadgetError::InvalidProgress`] outside the inclusive range 0..=100,
+    /// or [`GadgetError::WrongType`] when this is not a progress bar.
     pub fn set_progress(&mut self, progress: i32) -> Result<(), GadgetError> {
         if !(0..=100).contains(&progress) {
             return Err(GadgetError::InvalidProgress(progress));
         }
+        let progress =
+            u8::try_from(progress).map_err(|_| GadgetError::InvalidProgress(progress))?;
         match &mut self.behavior {
             GadgetBehavior::ProgressBar { progress: current } => {
-                *current = u8::try_from(progress).expect("progress range checked");
+                *current = progress;
                 Ok(())
             }
             _ => Err(GadgetError::WrongType),
