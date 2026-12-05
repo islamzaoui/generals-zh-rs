@@ -150,7 +150,7 @@ fn mapper_config(
         }
         // CLASSIC_ENVIRONMENT, ENVIRONMENT, AXIAL, ANIMATING_1D and the
         // obsolete SILHOUETTE mapper have no numeric arguments in WW3D2.
-        0 | 2 | 3 | 5 | 6 | 7 | 14 | 15 | 21 | 22 => {}
+        0 | 2 | 3 | 5 | 6 | 7 | 14 | 15 => {}
         // SCALE.
         8 => {}
         // GRID and the four animated environment-grid variants.
