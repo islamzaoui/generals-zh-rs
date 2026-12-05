@@ -142,15 +142,6 @@ pub(super) fn with_opacity(mut color: ColorRgba, opacity: f32) -> ColorRgba {
     color
 }
 
-pub(super) fn with_opacity(mut color: sage_ui::ColorRgba, opacity: f32) -> sage_ui::ColorRgba {
-    let alpha = (f32::from(color.a) * opacity.clamp(0.0, 1.0)).round();
-    #[allow(clippy::cast_possible_truncation)]
-    {
-        color.a = alpha as u8;
-    }
-    color
-}
-
 fn rgba_color(color: sage_ui::ColorRgba) -> [f32; 4] {
     [
         f32::from(color.r) / 255.0,
