@@ -14,9 +14,9 @@ use game_logic::ini::{
 use sage_ini::{IniPreprocessor, parse_preprocessed};
 use sage_platform::PlatformFontRasterizer;
 use sage_ui::{
-    FontConfiguration, FontKey, FontLibrary, FontSpec, GlyphRasterizer,
-    ResolutionFontSizeMethod, VirtualFileSystem,
+    FontConfiguration, FontKey, FontLibrary, FontSpec, ResolutionFontSizeMethod,
 };
+use sage_vfs::VirtualFileSystem;
 use tracing::{debug, warn};
 
 use crate::ui_assets::UiImageAssets;
