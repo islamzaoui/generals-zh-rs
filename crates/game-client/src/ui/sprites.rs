@@ -187,11 +187,3 @@ pub(super) fn push_window_text(
     Ok(())
 }
 
-fn rgba_color(color: ColorRgba) -> [f32; 4] {
-    [
-        f32::from(color.r) / 255.0,
-        f32::from(color.g) / 255.0,
-        f32::from(color.b) / 255.0,
-        f32::from(color.a) / 255.0,
-    ]
-}
