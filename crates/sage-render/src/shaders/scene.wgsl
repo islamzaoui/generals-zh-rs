@@ -176,14 +176,25 @@ fn map_uv(
             let x = frame - floor(frame / width) * width;
             let y = floor(frame / width);
             var base_uv = uv;
+            var environment_grid = false;
             if mapper == 16u {
                 base_uv = environment_uv(camera_normal);
+                environment_grid = true;
             } else if mapper == 17u {
                 base_uv = environment_uv(camera_reflection);
+                environment_grid = true;
             } else if mapper == 21u {
                 base_uv = environment_uv(normalize(normal));
+                environment_grid = true;
             } else if mapper == 22u {
                 base_uv = environment_uv(normalize(reflection));
+                environment_grid = true;
+            }
+            if environment_grid {
+                // WW3D2 environment-grid mappers center a half-cell-sized
+                // environment projection inside the selected animation tile.
+                let half_cell = 0.5 / width;
+                return base_uv * half_cell + vec2<f32>(x, y) / width + vec2<f32>(half_cell);
             }
             return base_uv / width + vec2<f32>(x, y) / width;
         }
@@ -219,7 +230,7 @@ fn map_uv(
             if extra.z > 0.5 {
                 return uv * extra.xy + clamp(offset, -extra.xy, extra.xy);
             }
-            return fract(uv * extra.xy + offset);
+            return uv * extra.xy + fract(offset);
         }
         // 13: ZIGZAG_LINEAR_OFFSET.
         case 13u: {
