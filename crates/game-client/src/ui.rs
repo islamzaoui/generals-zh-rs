@@ -217,10 +217,15 @@ impl GameClientUi {
                     status.contains(WindowStatus::BORDER),
                     images,
                     transition.opacity,
-                    transition.flash_fill_alpha,
-                    transition.flash_border_alpha,
                 )?;
             }
+            sprites::push_transition_flash(
+                &mut batches,
+                bounds,
+                transition.opacity,
+                transition.flash_fill_alpha,
+                transition.flash_border_alpha,
+            )?;
         }
         Ok(batches)
     }
