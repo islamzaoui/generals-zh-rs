@@ -142,3 +142,10 @@ fn button_flash_transition_matches_upstream_frame_boundaries() {
         UiTransitionVisual::default()
     );
 }
+
+
+#[test]
+fn full_screen_fade_styles_are_not_misrendered_as_window_fades() {
+    assert_eq!(UiTransitionStyle::ScreenFade.visual(15), UiTransitionVisual::default());
+    assert_eq!(UiTransitionStyle::FullFade.visual(5), UiTransitionVisual::default());
+}
