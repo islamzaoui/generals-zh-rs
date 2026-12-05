@@ -6,7 +6,10 @@
 #![forbid(unsafe_code)]
 
 mod ui;
-pub use ui::{GameClientUi, GameClientUiDispatcher, UiSpriteBatch, font_texture_key};
+pub use ui::{
+    GameClientUi, GameClientUiDispatcher, UiSpriteBatch, UiTransitionGroupDefinition,
+    UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition, font_texture_key,
+};
 
 use std::{collections::HashMap, sync::Arc};
 
