@@ -93,6 +93,7 @@ fn transition_bounds_scale_around_the_original_window_center() {
     let transformed = UiTransitionVisual {
         opacity: 0.5,
         scale: 0.5,
+        ..UiTransitionVisual::default()
     }
     .transform_bounds(bounds);
     assert_eq!(
@@ -104,4 +105,17 @@ fn transition_bounds_scale_around_the_original_window_center() {
             height: 20,
         }
     );
+}
+
+
+#[test]
+fn flash_transition_visuals_follow_the_authored_alpha_envelope() {
+    let first = UiTransitionStyle::Flash.visual(1);
+    assert!((first.flash_fill_alpha - 33.0 / 255.0).abs() < 0.001);
+    assert!((first.flash_border_alpha - 100.0 / 255.0).abs() < 0.001);
+    let peak = UiTransitionStyle::Flash.visual(3);
+    assert!((peak.flash_fill_alpha - 99.0 / 255.0).abs() < 0.001);
+    let last = UiTransitionStyle::Flash.visual(7);
+    assert!((last.flash_fill_alpha - 10.0 / 255.0).abs() < 0.001);
+    assert_eq!(UiTransitionStyle::Flash.visual(8), UiTransitionVisual::default());
 }
