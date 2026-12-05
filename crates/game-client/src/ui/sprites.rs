@@ -39,6 +39,8 @@ pub(super) fn push_window_draw_data(
     draw_border: bool,
     images: &MappedImageCollection,
     opacity: f32,
+    flash_fill_alpha: f32,
+    flash_border_alpha: f32,
 ) -> Result<(), RenderError> {
     let x = bounds.x as f32;
     let y = bounds.y as f32;
@@ -77,23 +79,54 @@ pub(super) fn push_window_draw_data(
         [0.0; 4]
     };
     border[3] *= opacity.clamp(0.0, 1.0);
-    if border[3] == 0.0 {
-        return Ok(());
+    if border[3] > 0.0 {
+        let batch = batch_for_texture(batches, None);
+        push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], border)?;
+        if height > 1.0 {
+            push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], border)?;
+        }
+        if height > 2.0 {
+            push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], border)?;
+            if width > 1.0 {
+                push_solid_quad(
+                    batch,
+                    [x + width - 1.0, y + 1.0],
+                    [1.0, height - 2.0],
+                    border,
+                )?;
+            }
+        }
     }
-    let batch = batch_for_texture(batches, None);
-    push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], border)?;
-    if height > 1.0 {
-        push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], border)?;
-    }
-    if height > 2.0 {
-        push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], border)?;
-        if width > 1.0 {
+
+    let fill_alpha = flash_fill_alpha.clamp(0.0, 1.0) * opacity.clamp(0.0, 1.0);
+    let outline_alpha = flash_border_alpha.clamp(0.0, 1.0) * opacity.clamp(0.0, 1.0);
+    if fill_alpha > 0.0 || outline_alpha > 0.0 {
+        let batch = batch_for_texture(batches, None);
+        if fill_alpha > 0.0 && width > 2.0 && height > 2.0 {
             push_solid_quad(
                 batch,
-                [x + width - 1.0, y + 1.0],
-                [1.0, height - 2.0],
-                border,
+                [x + 1.0, y + 1.0],
+                [width - 2.0, height - 2.0],
+                [1.0, 1.0, 1.0, fill_alpha],
             )?;
+        }
+        if outline_alpha > 0.0 {
+            let color = [1.0, 1.0, 1.0, outline_alpha];
+            push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], color)?;
+            if height > 1.0 {
+                push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], color)?;
+            }
+            if height > 2.0 {
+                push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], color)?;
+                if width > 1.0 {
+                    push_solid_quad(
+                        batch,
+                        [x + width - 1.0, y + 1.0],
+                        [1.0, height - 2.0],
+                        color,
+                    )?;
+                }
+            }
         }
     }
     Ok(())
