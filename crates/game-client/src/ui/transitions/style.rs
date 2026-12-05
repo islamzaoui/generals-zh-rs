@@ -92,28 +92,66 @@ impl UiTransitionStyle {
         match self {
             Self::WindowFade | Self::ScreenFade | Self::FullFade => UiTransitionVisual {
                 opacity: progress,
-                scale: 1.0,
+                ..UiTransitionVisual::default()
             },
             Self::WindowScaleUp
             | Self::MainMenuScaleUp
             | Self::MainMenuMediumScaleUp
             | Self::ScoreScaleUp => UiTransitionVisual {
-                opacity: 1.0,
                 scale: 0.2 + 0.8 * progress,
+                ..UiTransitionVisual::default()
             },
             Self::MainMenuSmallScaleDown => UiTransitionVisual {
-                opacity: 1.0,
                 scale: 1.0 - 0.35 * progress,
+                ..UiTransitionVisual::default()
             },
-            Self::Flash | Self::ButtonFlash => UiTransitionVisual::default(),
+            Self::Flash => {
+                let (fill, border) = match frame {
+                    1 => (33.0, 100.0),
+                    2 => (66.0, 150.0),
+                    3 => (99.0, 200.0),
+                    4 => (75.0, 250.0),
+                    5 => (50.0, 250.0),
+                    6 => (25.0, 250.0),
+                    7 => (10.0, 250.0),
+                    _ => (0.0, 0.0),
+                };
+                UiTransitionVisual {
+                    flash_fill_alpha: fill / 255.0,
+                    flash_border_alpha: border / 255.0,
+                    ..UiTransitionVisual::default()
+                }
+            }
+            Self::ButtonFlash => {
+                let fill = match frame {
+                    1 => 75.0,
+                    2 => 150.0,
+                    3 => 200.0,
+                    4 => 150.0,
+                    5 => 100.0,
+                    6 => 50.0,
+                    7 => 15.0,
+                    8 => 100.0,
+                    9 => 200.0,
+                    10 => 150.0,
+                    11 => 100.0,
+                    12 => 50.0,
+                    13 => 17.0,
+                    _ => 0.0,
+                };
+                UiTransitionVisual {
+                    flash_fill_alpha: fill / 255.0,
+                    flash_border_alpha: if fill > 0.0 { 250.0 / 255.0 } else { 0.0 },
+                    ..UiTransitionVisual::default()
+                }
+            }
             Self::TextType
             | Self::CountUp
             | Self::TextOnFrame
             | Self::ControlBarArrow
             | Self::ReverseSound => UiTransitionVisual::default(),
         }
-    }
-}
+    }}
 
 /// Visual transform applied to one retained window while a transition is active.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -122,6 +160,10 @@ pub struct UiTransitionVisual {
     pub opacity: f32,
     /// Uniform scale around the window center.
     pub scale: f32,
+    /// White flash fill alpha in the inclusive range 0..=1.
+    pub flash_fill_alpha: f32,
+    /// White flash outline alpha in the inclusive range 0..=1.
+    pub flash_border_alpha: f32,
 }
 
 impl Default for UiTransitionVisual {
@@ -129,6 +171,8 @@ impl Default for UiTransitionVisual {
         Self {
             opacity: 1.0,
             scale: 1.0,
+            flash_fill_alpha: 0.0,
+            flash_border_alpha: 0.0,
         }
     }
 }
