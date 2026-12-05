@@ -96,6 +96,25 @@ pub(super) fn push_window_draw_data(
     Ok(())
 }
 
+pub(super) fn push_ui_rect(
+    batches: &mut Vec<UiSpriteBatch>,
+    position: [f32; 2],
+    size: [f32; 2],
+    color: ColorRgba,
+) -> Result<(), RenderError> {
+    let rgba = rgba_color(color);
+    if rgba[3] == 0.0 || size[0] <= 0.0 || size[1] <= 0.0 {
+        return Ok(());
+    }
+    batch_for_texture(batches, None).push(SpriteQuad {
+        position,
+        size,
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        color: rgba,
+    })
+}
+
 fn push_solid_quad(
     batch: &mut SpriteBatch,
     position: [f32; 2],
