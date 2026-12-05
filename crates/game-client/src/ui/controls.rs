@@ -74,7 +74,8 @@ pub(super) fn append_control_visuals(
                 gadget.is_radio_selected().unwrap_or(false),
                 enabled,
                 hovered,
-            , transition.opacity)?,
+                transition.opacity,
+            )?,
             GadgetType::HorizontalSlider | GadgetType::VerticalSlider => {
                 detail::draw_slider(batches, bounds, gadget.gadget_type(), gadget.slider_values(), transition.opacity)?;
             }
@@ -108,7 +109,8 @@ pub(super) fn append_control_visuals(
                     fonts,
                     configuration,
                     text_color,
-                , transition.opacity)?;
+                    transition.opacity,
+                )?;
             }
             GadgetType::TabControl => {
                 detail::draw_tab_control(
@@ -122,7 +124,8 @@ pub(super) fn append_control_visuals(
                     fonts,
                     configuration,
                     text_color,
-                , transition.opacity)?;
+                    transition.opacity,
+                )?;
             }
             _ => {}
         }
