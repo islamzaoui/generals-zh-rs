@@ -42,6 +42,8 @@ fn menu_ui() -> (GameClientUi, UiShellCallbacks) {
         definition("MainMenu.wnd:MapBorder3", WindowType::User),
         definition("MainMenu.wnd:MapBorder4", WindowType::User),
         definition("MainMenu.wnd:ButtonMultiplayer", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonOnline", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonNetwork", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonMultiBack", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonSkirmish", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonReplay", WindowType::PushButton),
