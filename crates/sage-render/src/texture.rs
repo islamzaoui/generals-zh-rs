@@ -309,6 +309,10 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
         return Err(TextureError::UnsupportedEncoding("DDS pixel format".into()));
     };
     pixel_bytes(width, height, 1)?;
+    let maximum_mip_count = u32::BITS - width.max(height).leading_zeros();
+    if mip_count > maximum_mip_count {
+        return Err(TextureError::InvalidHeader);
+    }
     let mut mips = Vec::new();
     let mut offset = 128usize;
     let mut mw = width;
@@ -637,6 +641,20 @@ mod tests {
         tga.extend_from_slice(&0xfc00_u16.to_le_bytes());
         let image = decode_tga(&tga).unwrap();
         assert_eq!(image.mips[0].data, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn dds_rejects_mip_levels_beyond_the_complete_chain() {
+        let mut dds = vec![0; 144];
+        dds[..4].copy_from_slice(b"DDS ");
+        dds[4..8].copy_from_slice(&124_u32.to_le_bytes());
+        dds[12..16].copy_from_slice(&1_u32.to_le_bytes());
+        dds[16..20].copy_from_slice(&1_u32.to_le_bytes());
+        dds[28..32].copy_from_slice(&2_u32.to_le_bytes());
+        dds[80..84].copy_from_slice(&4_u32.to_le_bytes());
+        dds[84..88].copy_from_slice(b"DXT1");
+
+        assert_eq!(decode_dds(&dds), Err(TextureError::InvalidHeader));
     }
 
     #[test]
