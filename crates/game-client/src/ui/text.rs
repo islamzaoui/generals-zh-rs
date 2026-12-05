@@ -74,6 +74,11 @@ impl GameClientUi {
                     .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Borrowed),
                 _ => Cow::Borrowed(gadget.label()),
             };
+            let text = if let Some(character_count) = transition.text_reveal_characters {
+                Cow::Owned(text.chars().take(character_count).collect())
+            } else {
+                text
+            };
             if text.trim().is_empty() || text.starts_with("GUI:") {
                 continue;
             }
@@ -196,7 +201,7 @@ fn append_tooltips(
             continue;
         };
         let transition = ui.transition_visual(id).unwrap_or_default();
-        if transition.opacity <= 0.0 {
+        if transition.opacity <= 0.0 || transition.hide_window_content {
             continue;
         }
         let bounds = transition.transform_bounds(bounds);
