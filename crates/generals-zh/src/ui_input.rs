@@ -1,6 +1,9 @@
 //! Native Winit-to-retained-UI input adaptation for the desktop launcher.
 
 use game_client::{GameClientUi, GameClientUiDispatcher};
+use sage_ui::{WindowStatus, WindowStyle};
+use sage_vfs::VirtualFileSystem;
+use winit::dpi::PhysicalSize;
 use sage_ui::{
     GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, MouseEvent, WindowCallbackDispatcher,
     WindowCallbackResult, WindowId, WindowInputEvent, WindowPoint, WindowSystemMessage,
@@ -271,3 +274,55 @@ mod tests {
         assert_eq!(physical_coordinate(f64::MAX), i32::MAX);
     }
 }
+
+/// Parses and loads the installed Main Menu layout, including its tab order.
+pub fn load_main_menu_layout(
+    vfs: &VirtualFileSystem,
+    ui: &mut GameClientUi,
+    callbacks: &mut UiShellCallbacks,
+    size: PhysicalSize<u32>,
+) {
+    if !ui.window_manager().roots().is_empty() {
+        return;
+    }
+    let Some(path) = vfs.virtual_paths().find(|path| {
+        path.to_ascii_lowercase().ends_with("mainmenu.wnd")
+    }) else {
+        tracing::warn!("No MainMenu.wnd was found in the mounted game assets");
+        return;
+    };
+    let bytes = match vfs.read(path) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return,
+        Err(failure) => {
+            tracing::warn!(path, %failure, "Could not read MainMenu.wnd");
+            return;
+        }
+    };
+    let source = String::from_utf8_lossy(&bytes);
+    let width = i32::try_from(size.width).unwrap_or(i32::MAX).max(1);
+    let height = i32::try_from(size.height).unwrap_or(i32::MAX).max(1);
+    let layout = match sage_ui::parse_layout(&source, width, height) {
+        Ok(layout) => layout,
+        Err(failure) => {
+            tracing::warn!(path, %failure, "Could not parse MainMenu.wnd");
+            return;
+        }
+    };
+    ui.load_layout(&layout, callbacks);
+    let tab_order: Vec<_> = ui.window_manager().draw_order().into_iter().filter(|id| {
+        ui.window_manager().window(*id).is_some_and(|window| {
+            window.status().contains(WindowStatus::TABSTOP)
+                || window.definition().style.contains(WindowStyle::TABSTOP)
+        })
+    }).collect();
+    if let Err(failure) = ui.register_tab_order(&tab_order) {
+        tracing::warn!(%failure, "Could not register Main Menu keyboard traversal order");
+    } else if let Some(first) = tab_order.first() {
+        if let Err(failure) = ui.set_focus(Some(*first), callbacks) {
+            tracing::warn!(%failure, "Could not set initial Main Menu keyboard focus");
+        }
+    }
+    tracing::info!(path, windows = ui.window_manager().draw_order().len(), "Loaded MainMenu.wnd into the retained UI runtime");
+}
+
