@@ -302,6 +302,88 @@ fn gadget_messages_reach_shell_and_focus_requests_use_registered_tab_order() {
 }
 
 #[test]
+fn mouse_wheel_routes_to_list_box_gadget_and_named_callback() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window(
+            "List",
+            WindowType::ScrollListBox,
+            "",
+            "ListInput",
+            "",
+        )]),
+        &mut recorder,
+    );
+    let list = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    let gadget = ui.window_manager_mut().gadget_mut(list).unwrap();
+    gadget
+        .set_list_box_config(sage_ui::ListBoxConfig {
+            visible_rows: 1,
+            ..sage_ui::ListBoxConfig::default()
+        })
+        .expect("list config");
+    for item in ["zero", "one", "two"] {
+        gadget.add_list_box_item(item).expect("append");
+    }
+
+    assert!(ui
+        .process_mouse(
+            MouseEvent::Wheel {
+                position: WindowPoint::new(20, 20),
+                delta: -1,
+            },
+            &mut recorder,
+        )
+        .expect("route wheel"));
+    assert_eq!(ui.window_manager().gadget(list).unwrap().list_box_scroll_offset(), Some(1));
+    assert!(recorder.events.contains(&RecordedEvent::Input(
+        "ListInput".to_owned(),
+        WindowInputEvent::MouseWheel {
+            position: WindowPoint::new(20, 20),
+            delta: -1,
+        },
+    )));
+    assert!(recorder.events.contains(&RecordedEvent::Gadget(
+        list,
+        GadgetMessage::ListScrolled { offset: 1 },
+    )));
+}
+
+#[test]
+fn focused_keyboard_and_text_input_reach_the_retained_gadget() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window(
+            "Entry",
+            WindowType::EntryField,
+            "",
+            "",
+            "",
+        )]),
+        &mut recorder,
+    );
+    let entry = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.set_focus(Some(entry), &mut recorder).expect("focus entry");
+
+    assert_eq!(
+        ui.process_focused_text_character('x', &mut recorder).expect("type"),
+        vec![GadgetMessage::TextChanged]
+    );
+    assert_eq!(
+        ui.process_focused_gadget_key(GadgetKey::Backspace, GadgetKeyState::Down, &mut recorder)
+            .expect("backspace"),
+        vec![GadgetMessage::TextChanged]
+    );
+    assert_eq!(
+        ui.commit_focused_text(&mut recorder).expect("commit"),
+        vec![GadgetMessage::TextCommitted]
+    );
+    assert!(ui.process_focused_text_character('y', &mut recorder).unwrap().contains(&GadgetMessage::TextChanged));
+}
+
+#[test]
 fn key_routing_without_focus_is_ignored() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();
