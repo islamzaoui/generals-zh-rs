@@ -75,7 +75,11 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] Runtime ownership, lifecycle callbacks, name lookup, deferred subtree destruction, and per-layout init/update/shutdown.
   - [x] Hit-testing, z-order draw traversal, modal restrictions, focus/tab navigation, mouse capture/grab, and parent-bubbling input dispatch.
   - [ ] Remaining upstream message and transition behavior plus renderer-facing visuals.
-- [ ] **3.3 Fonts, Cursors & Images**: Replace GDI-backed fonts with a rasterized glyph atlas (`DisplayString`/`GlobalLanguage` semantics), `.ani` cursors, and `MappedImage` atlas rendering.
+- [ ] **3.3 Fonts, Cursors & Images**: Port `DisplayString` / `GameFont` / `GlobalLanguage` onto a platform-supplied glyph rasterizer and the `sage-render` atlas path; implement `Mouse.ini` 2D cursor texture sequences and `MappedImage` atlas quads. Core CPU-side font metrics/layout, font scaling, atlas packing, cursor timing, and mapped-image UV handling are implemented; actual OS font rasterizer implementations, W3D model-cursor rendering, and shell integration remain.
+  - [x] Font cache keys, four resolution scaling modes, grayscale glyph atlas packing, measurement, wrapping, and `DisplayString` edit state.
+  - [x] `Mouse.ini` cursor definitions with upstream frame limits, TGA sequence naming, FPS, looping, and hot spots.
+  - [x] `MappedImage` UV regions, case-insensitive collection, rotated-image orientation, and arbitrary-corner sprite UVs.
+  - [ ] Platform font rasterizer/resource mounting and GPU atlas upload/draw integration; W3D model/animation cursor path.
 - [ ] **3.4 UI Gadgets**: Port `PushButton`, `ListBox`, `TextEntry`, `ComboBox`, `Slider`, `CheckBox`, `RadioButton`, `StaticText`, `ProgressBar`, `TabControl`.
 - [ ] **3.5 Minimum Viable Boot (vertical slice)**: Boot the standalone `generals-zh` binary to the Zero Hour Main Menu (shell, `MainMenu.wnd`, menu transitions, background scene, cursor). The audio manager and video player from 2.4/2.5 are already live in the launcher; this milestone connects the shell's intro/briefing playback to them.
 

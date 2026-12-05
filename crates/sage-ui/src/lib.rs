@@ -11,12 +11,26 @@
 #![warn(missing_docs)]
 
 pub mod csf;
+pub mod cursor;
+pub mod font;
 pub mod gametext;
+pub mod image;
 pub mod strfile;
 pub mod window_style;
 pub mod window_manager;
 pub mod wnd;
 
+pub use cursor::{CursorAnimation, CursorCollection, CursorDefinition, CursorError, CursorFrame};
+pub use font::{
+    DisplayString, FontConfiguration, FontError, FontKey, FontLibrary, FontMetrics,
+    GlyphAtlas, GlyphAtlasBuilder, GlyphBitmap, GlyphMetric, GlyphRasterizer, PositionedGlyph,
+    RasterizedFont,
+    ResolutionFontSizeMethod, TextLayout, TextLayoutOptions, TextLine,
+};
+pub use image::{
+    ImageDrawCommand, ImageRect, MappedImage, MappedImageCollection, MappedImageError,
+    MappedImageStatus,
+};
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
 pub use strfile::{StrFileError, StringEntry, parse_string_table};

@@ -51,3 +51,42 @@ fn sprite_batch_emits_six_indices_per_quad() {
     assert_eq!(batch.vertices.len(), 4);
     assert_eq!(batch.indices.len(), 6);
 }
+
+
+#[test]
+fn sprite_batch_accepts_rotated_atlas_uvs() {
+    let mut batch = SpriteBatch::default();
+    batch
+        .push_with_uvs(
+            SpriteQuad {
+                position: [0.0, 0.0],
+                size: [10.0, 20.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0; 4],
+            },
+            [[1.0, 0.0], [1.0, 0.5], [0.0, 0.0], [0.0, 0.5]],
+        )
+        .expect("rotated sprite");
+
+    assert_eq!(batch.vertices[0].uv, [1.0, 0.0]);
+    assert_eq!(batch.vertices[1].uv, [1.0, 0.5]);
+    assert_eq!(batch.vertices[2].uv, [0.0, 0.0]);
+    assert_eq!(batch.vertices[3].uv, [0.0, 0.5]);
+    assert_eq!(batch.indices, [0, 2, 1, 1, 2, 3]);
+}
+
+#[test]
+fn sprite_batch_rejects_non_finite_corner_uvs() {
+    let mut batch = SpriteBatch::default();
+    let quad = SpriteQuad {
+        position: [0.0, 0.0],
+        size: [10.0, 10.0],
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        color: [1.0; 4],
+    };
+    assert!(batch
+        .push_with_uvs(quad, [[0.0, 0.0], [f32::NAN, 0.0], [0.0, 1.0], [1.0, 1.0]])
+        .is_err());
+}

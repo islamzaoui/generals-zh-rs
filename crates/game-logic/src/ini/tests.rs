@@ -367,7 +367,9 @@ fn mouse_cursor_parses_hot_spots_and_defaults() {
     let defaults = parse::<MouseCursor>("Mouse Default\nEnd\n").unwrap();
     assert!(defaults.loop_animation);
     assert_eq!(defaults.frames, 1);
-    assert_eq!(defaults.hot_spot, [0, 0]);
+    assert_eq!(defaults.hot_spot, [16, 16]);
+    assert_eq!(defaults.fps, 20.0);
+    assert_eq!(defaults.directions, 1);
     assert_eq!(defaults.w3d_scale, 1.0);
 
     let cursor = parse::<MouseCursor>(

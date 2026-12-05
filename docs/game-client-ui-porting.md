@@ -8,8 +8,8 @@ Reference:
 
 - `.wnd` files define nested `GameWindow` trees with `WINDOWTYPE`, `SCREENRECT`, `STATUS`, `STYLE`, `ENABLEDRAWDATA`, `DISABLEDRAWDATA`, `HILITEDRAWDATA`, and callback names (`SYSTEMCALLBACK`, `INPUTCALLBACK`, `TOOLTIPCALLBACK`).
 - Port `GameWindowManager` as a retained widget tree with explicit callback dispatchers registered by `game-client`.
-- Fonts: the original draws through Windows GDI-backed `DisplayString`/font code. `sage-ui` needs its own font path (rasterized font atlas via `sage-render`) that reproduces the retail metrics closely enough for layout. Track this explicitly; it blocks every menu.
-- Mouse cursors (`.ani`) and the `MappedImage` atlas definitions are also required before menus look right.
+- Fonts: the original draws through Windows GDI-backed `DisplayString`/font code. `sage-ui` now has a platform-neutral font cache, `GlobalLanguage` resolution scaling, glyph-atlas builder, text measurement/wrapping, and a `GlyphRasterizer` backend interface. A concrete platform rasterizer, renderer texture upload/draw path, and retail-metric comparison remain before menus can rely on it.
+- 2D mouse cursors are declared in `Mouse.ini` and use a `Texture.tga` single frame or numbered TGA frame sequences (`Frames`, `FPS`, `Loop`, `HotSpot`); W3D model/animation cursor resources are a separate path. `MappedImage` definitions identify texture-atlas rectangles and may declare clockwise-packed rotation.
 - Localization: `generals.csf` via `GameText.cpp`.
 
 ## 2. `GeneralsMD` Drawables & Client State

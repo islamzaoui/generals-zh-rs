@@ -25,10 +25,12 @@ crate::ini_block! {
         /// Texture used as the cursor.
         "Texture" => texture: String, text = String::new();
         /// Cursor hot spot in image pixels.
-        "HotSpot" => hot_spot: [i32; 2], icoord2 = [0i32, 0];
+        "HotSpot" => hot_spot: [i32; 2], icoord2 = [16i32, 16];
         /// Number of animation frames.
         "Frames" => frames: i32, integer(0, 1000) = 1;
         /// Frames per second for the animation.
-        "FPS" => fps: f32, decimal(0.0, 240.0) = 0.0;
+        "FPS" => fps: f32, decimal(0.0, 240.0) = 20.0;
+        /// Number of cursor directions for oriented cursor types.
+        "Directions" => directions: i32, integer(1, 8) = 1;
     }
 }
