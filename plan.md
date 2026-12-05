@@ -88,6 +88,7 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] Combo-box editable/read-only behavior, option lifecycle, selection, text editing, dropdown visibility, and keyboard navigation.
   - [x] Tab-strip geometry on all four edges, alignment, disabled tabs, keyboard/pointer selection, and retained child-pane visibility.
   - [ ] Renderer draw-state integration and game-client callback translation; list cells/columns and combo-box popup rendering.
+- [x] Game-client retained UI runtime facade: owns WindowManager; forwards WND lifecycle, draw, mouse, and key routing; delivers typed gadget messages to a shell dispatcher and applies focus traversal requests.
 - [ ] **3.5 Minimum Viable Boot (vertical slice)**: Boot the standalone `generals-zh` binary to the Zero Hour Main Menu (shell, `MainMenu.wnd`, menu transitions, background scene, cursor). The audio manager and video player from 2.4/2.5 are already live in the launcher; this milestone connects the shell's intro/briefing playback to them.
 
 ---

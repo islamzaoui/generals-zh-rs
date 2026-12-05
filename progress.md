@@ -96,3 +96,12 @@ Tab controls model the upstream eight-pane limit, tab count, dimensions, orienta
 Tests cover editable and read-only combo behavior, option add/clear/selection, text filtering and limits, pointer/drop-down behavior, keyboard navigation and commit, tab hit regions on each edge, disabled/all-disabled tabs, invalid configuration, and manager pane visibility updates.
 
 The controls are now state/input complete at the engine abstraction level, but not visually complete. Combo popup placement/size and list-row/cell rendering, tab-label drawing, button/checkbox/radio/slider draw-state visuals, and translation of typed GadgetMessage values into game-client callback messages remain follow-up work.
+
+
+### Phase 3.4 client bridge: retained UI runtime in game-client
+
+The game-client crate now exposes GameClientUi, a retained runtime facade over sage-ui::WindowManager. It centralizes layout loading/unloading, per-frame update and draw callbacks, platform-neutral mouse and key routing, hit testing, focus/tab-order registration, and typed gadget input dispatch. A GameClientUiDispatcher extends the named WND callback dispatcher with a typed gadget-message callback so shell code can handle selection, text, slider, list, combo, tab, and focus notifications without moving game-specific behavior into sage-ui.
+
+FocusNext/FocusPrevious gadget messages are applied to the retained manager's registered tab order before the notification is delivered to the shell. The manager continues to own hit-testing, modal restrictions, capture/grab behavior, callback bubbling, and tab-pane visibility. The facade accepts platform-neutral input types; conversion from native winit events remains in the platform/application adapter.
+
+Regression tests cover layout/window lifecycle callbacks, draw/update forwarding, retained mouse hit-testing and input bubbling, typed gadget notification delivery, focus traversal, and key input when no window owns focus.
