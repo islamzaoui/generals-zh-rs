@@ -183,6 +183,20 @@ impl GameClientRenderer {
         self.renderer.set_camera(view_projection, position)
     }
 
+    /// Updates view and projection matrices for camera-space W3D texture mappers.
+    ///
+    /// # Errors
+    /// Returns an error for non-finite camera data or a singular view matrix.
+    pub fn set_camera_with_view(
+        &self,
+        view: glam::Mat4,
+        view_projection: glam::Mat4,
+        position: glam::Vec3,
+    ) -> Result<(), RenderError> {
+        self.renderer
+            .set_camera_with_view(view_projection, view, position)
+    }
+
     /// Uploads every stage of one W3D material pass.
     ///
     /// # Errors
