@@ -321,7 +321,7 @@ impl WindowManager {
         id
     }
 
-    fn dispatch_system<D: WindowCallbackDispatcher>(
+    pub(super) fn dispatch_system<D: WindowCallbackDispatcher>(
         &self,
         id: WindowId,
         callback: &str,
