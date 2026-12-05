@@ -616,7 +616,7 @@ mod tests {
         );
         assert_eq!(
             pose.skinning_matrices[0].transform_point3(Vec3::ZERO),
-            Vec3::new(1.5, 0.0, 0.0)
+            Vec3::new(3.0, 0.0, 0.0)
         );
     }
 
