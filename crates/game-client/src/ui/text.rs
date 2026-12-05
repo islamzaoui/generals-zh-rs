@@ -223,7 +223,8 @@ fn append_tooltips(
             [(x + width - 1) as f32, y as f32],
             [1.0, height as f32],
             border,
-        , transition.opacity)?;
+            transition.opacity,
+        )?;
         sprites::push_window_text(
             batches,
             WindowBounds {
