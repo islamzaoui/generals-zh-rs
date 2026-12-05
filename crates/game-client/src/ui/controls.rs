@@ -6,7 +6,7 @@ use super::GameClientUi;
 use sage_render::RenderError;
 use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, WindowColor};
 
-use super::UiSpriteBatch;
+use super::{UiSpriteBatch, sprites};
 
 /// Adds visible geometry for retained controls that carry mutable gadget state.
 pub(super) fn append_control_visuals(
@@ -29,7 +29,9 @@ pub(super) fn append_control_visuals(
         let Some(bounds) = ui.window_manager().bounds(id) else {
             continue;
         };
-        if bounds.width <= 0 || bounds.height <= 0 {
+        let transition = ui.transition_visual(id).unwrap_or_default();
+        let bounds = transition.transform_bounds(bounds);
+        if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
             continue;
         }
 
@@ -54,6 +56,7 @@ pub(super) fn append_control_visuals(
                 colors.enabled
             }
         });
+        let text_color = sprites::with_opacity(text_color, transition.opacity);
         let key = resolve_font_key(ui, window, configuration, fonts, display_size);
 
         match gadget.gadget_type() {
