@@ -1,8 +1,10 @@
 use super::*;
 use sage_ui::{
-    LayoutDefaults, LayoutScript, ScreenRect, WindowCallbacks, WindowStatus, WindowStyle,
+    GameText, LayoutDefaults, LayoutScript, ScreenRect, WindowCallbacks, WindowStatus,
     WindowType, WindowDefinition,
 };
+use sage_vfs::VirtualFileSystem;
+use winit::dpi::PhysicalSize;
 
 fn definition(name: &str, kind: WindowType) -> WindowDefinition {
     WindowDefinition {
