@@ -344,7 +344,6 @@ pub const fn float_as_int(value: f32) -> i32 {
     i32::from_ne_bytes(value.to_bits().to_ne_bytes())
 }
 
-#[path = "fast-math-tables.rs"]
 mod fast_math_tables;
 pub use self::fast_math_tables::{
     fast_acos_f32, fast_asin_f32, fast_cos_f32, fast_inverse_cos_f32, fast_inverse_sin_f32,

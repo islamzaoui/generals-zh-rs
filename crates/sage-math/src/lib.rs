@@ -7,9 +7,7 @@
 #![warn(missing_docs)]
 
 pub mod geometry;
-#[path = "matrix-quaternion.rs"]
 pub mod matrix_quaternion;
-#[path = "vector-ext.rs"]
 pub mod vector_ext;
 pub mod wwmath;
 
