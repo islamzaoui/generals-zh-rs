@@ -126,7 +126,15 @@ impl GameClientRenderer {
                 .map_err(|error| {
                     RenderError::Texture(format!("could not decode W3D texture {name}: {error}"))
                 })?;
-                textures.insert(name.to_owned(), self.renderer.upload_texture(&decoded)?);
+                let attributes = mesh
+                    .textures
+                    .iter()
+                    .find(|texture| texture.name == *name)
+                    .and_then(|texture| texture.attributes);
+                textures.insert(
+                    name.to_owned(),
+                    self.renderer.upload_w3d_texture(&decoded, attributes)?,
+                );
             }
         }
         Ok(PreparedW3dMesh { batches, textures })

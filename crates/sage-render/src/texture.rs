@@ -380,6 +380,41 @@ pub fn decode_dds(bytes: &[u8]) -> Result<TextureImage, TextureError> {
     Ok(TextureImage { format, mips })
 }
 
+const W3D_TEXTURE_NO_LOD: u16 = 0x0004;
+const W3D_TEXTURE_CLAMP_U: u16 = 0x0008;
+const W3D_TEXTURE_CLAMP_V: u16 = 0x0010;
+const W3D_TEXTURE_MIP_LEVELS_MASK: u16 = 0x00c0;
+const W3D_TEXTURE_TYPE_MASK: u16 = 0x1000;
+const W3D_TEXTURE_TYPE_BUMPMAP: u16 = 0x1000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct TextureSamplerOptions {
+    clamp_u: bool,
+    clamp_v: bool,
+    max_mip_levels: Option<usize>,
+}
+
+fn w3d_texture_sampler_options(attributes: Option<u16>) -> TextureSamplerOptions {
+    let attributes = attributes.unwrap_or(0);
+    let no_lod = attributes & W3D_TEXTURE_NO_LOD != 0;
+    let bump_map = attributes & W3D_TEXTURE_TYPE_MASK == W3D_TEXTURE_TYPE_BUMPMAP;
+    let max_mip_levels = if no_lod || bump_map {
+        Some(1)
+    } else {
+        match attributes & W3D_TEXTURE_MIP_LEVELS_MASK {
+            0x0040 => Some(2),
+            0x0080 => Some(3),
+            0x00c0 => Some(4),
+            _ => None,
+        }
+    };
+    TextureSamplerOptions {
+        clamp_u: attributes & W3D_TEXTURE_CLAMP_U != 0,
+        clamp_v: attributes & W3D_TEXTURE_CLAMP_V != 0,
+        max_mip_levels,
+    }
+}
+
 /// A texture uploaded to the GPU with a filtering sampler.
 pub struct GpuTexture {
     texture: wgpu::Texture,
@@ -397,6 +432,38 @@ impl GpuTexture {
         queue: &wgpu::Queue,
         layout: &wgpu::BindGroupLayout,
         image: &TextureImage,
+    ) -> Result<Self, TextureError> {
+        Self::upload_with_sampler_options(
+            device,
+            queue,
+            layout,
+            image,
+            TextureSamplerOptions::default(),
+        )
+    }
+
+    pub(crate) fn upload_with_w3d_attributes(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        image: &TextureImage,
+        attributes: Option<u16>,
+    ) -> Result<Self, TextureError> {
+        Self::upload_with_sampler_options(
+            device,
+            queue,
+            layout,
+            image,
+            w3d_texture_sampler_options(attributes),
+        )
+    }
+
+    fn upload_with_sampler_options(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        image: &TextureImage,
+        sampler_options: TextureSamplerOptions,
     ) -> Result<Self, TextureError> {
         let base = image.mips.first().ok_or(TextureError::InvalidHeader)?;
         if image.format.is_compressed()
@@ -471,14 +538,35 @@ impl GpuTexture {
             );
         }
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let available_mip_levels = image.mips.len();
+        let maximum_mip_levels = sampler_options
+            .max_mip_levels
+            .unwrap_or(available_mip_levels)
+            .min(available_mip_levels)
+            .max(1);
+        let maximum_lod = (maximum_mip_levels - 1) as f32;
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("sage-render-texture-sampler"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
+            address_mode_u: if sampler_options.clamp_u {
+                wgpu::AddressMode::ClampToEdge
+            } else {
+                wgpu::AddressMode::Repeat
+            },
+            address_mode_v: if sampler_options.clamp_v {
+                wgpu::AddressMode::ClampToEdge
+            } else {
+                wgpu::AddressMode::Repeat
+            },
             address_mode_w: wgpu::AddressMode::Repeat,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: if maximum_mip_levels == 1 {
+                wgpu::FilterMode::Nearest
+            } else {
+                wgpu::FilterMode::Linear
+            },
+            lod_min_clamp: 0.0,
+            lod_max_clamp: maximum_lod,
             ..Default::default()
         });
         // A single-texture binding duplicates the same image into all four
@@ -606,6 +694,42 @@ impl GpuTextureSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn w3d_texture_attributes_select_clamp_axes_and_mip_levels() {
+        assert_eq!(
+            w3d_texture_sampler_options(None),
+            TextureSamplerOptions::default()
+        );
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x0008)),
+            TextureSamplerOptions {
+                clamp_u: true,
+                clamp_v: false,
+                max_mip_levels: None,
+            }
+        );
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x0010)),
+            TextureSamplerOptions {
+                clamp_u: false,
+                clamp_v: true,
+                max_mip_levels: None,
+            }
+        );
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x0018 | 0x0040)),
+            TextureSamplerOptions {
+                clamp_u: true,
+                clamp_v: true,
+                max_mip_levels: Some(2),
+            }
+        );
+        assert_eq!(w3d_texture_sampler_options(Some(0x0080)).max_mip_levels, Some(3));
+        assert_eq!(w3d_texture_sampler_options(Some(0x00c0)).max_mip_levels, Some(4));
+        assert_eq!(w3d_texture_sampler_options(Some(0x0004)).max_mip_levels, Some(1));
+        assert_eq!(w3d_texture_sampler_options(Some(0x1000)).max_mip_levels, Some(1));
+    }
+
     #[test]
     fn tga_decodes_bottom_left_bgr_pixels_to_top_left_rgba() {
         let mut tga = vec![0; 18];

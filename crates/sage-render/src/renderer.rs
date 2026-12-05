@@ -683,6 +683,25 @@ impl WgpuRenderer {
             .map_err(|error| RenderError::Texture(error.to_string()))
     }
 
+    /// Uploads a W3D texture and applies its serialized address/mipmap attributes.
+    ///
+    /// # Errors
+    /// Returns an error for malformed mip data or unavailable GPU format support.
+    pub fn upload_w3d_texture(
+        &self,
+        image: &TextureImage,
+        attributes: Option<u16>,
+    ) -> Result<GpuTexture, RenderError> {
+        GpuTexture::upload_with_w3d_attributes(
+            &self.device,
+            &self.queue,
+            &self.texture_layout,
+            image,
+            attributes,
+        )
+        .map_err(|error| RenderError::Texture(error.to_string()))
+    }
+
     /// Creates a bind group that maps four uploaded textures to the terrain splat channels.
     ///
     /// # Errors
