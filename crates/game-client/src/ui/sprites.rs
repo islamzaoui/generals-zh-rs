@@ -1,7 +1,10 @@
 //! Mapped-image and solid-color sprite construction for retained WND windows.
 
 use sage_render::{RenderError, SpriteBatch, SpriteQuad};
-use sage_ui::{DrawData, FontKey, MappedImageCollection};
+use sage_ui::{
+    ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, MappedImageCollection,
+    TextLayoutOptions, WindowBounds,
+};
 
 /// One contiguous set of WND sprites sharing a single texture binding.
 #[derive(Debug, Default)]
@@ -126,4 +129,69 @@ pub fn font_texture_key(key: &FontKey) -> String {
         key.point_size,
         if key.bold { "bold" } else { "regular" }
     )
+}
+
+pub(super) fn push_window_text(
+    batches: &mut Vec<UiSpriteBatch>,
+    bounds: WindowBounds,
+    text: &str,
+    key: &FontKey,
+    fonts: &FontLibrary,
+    configuration: &FontConfiguration,
+    color: ColorRgba,
+    center_lines: bool,
+    one_line: bool,
+) -> Result<(), RenderError> {
+    if text.trim().is_empty() || text.starts_with("GUI:") {
+        return Ok(());
+    }
+    let Some(atlas) = fonts.get(key) else {
+        return Ok(());
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let width = (bounds.width - 6).max(1) as f32;
+    let options = TextLayoutOptions {
+        max_width: (!one_line).then_some(width),
+        center_lines,
+        hard_wrap: configuration.use_hard_word_wrap,
+    };
+    let layout = atlas
+        .layout_text(text, options)
+        .map_err(|failure| RenderError::InvalidBatch(failure.to_string()))?;
+    if layout.glyphs.is_empty() {
+        return Ok(());
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    let origin_x = bounds.x as f32 + 3.0;
+    #[allow(clippy::cast_precision_loss)]
+    let origin_y = bounds.y as f32 + ((bounds.height as f32 - layout.height).max(0.0) * 0.5);
+    let tint = rgba_color(color);
+    let texture = font_texture_key(key);
+    let batch = batch_for_texture(batches, Some(&texture));
+    for glyph in layout.glyphs {
+        if glyph.size[0] <= 0.0 || glyph.size[1] <= 0.0 {
+            continue;
+        }
+        batch.push(SpriteQuad {
+            position: [
+                origin_x + glyph.position[0],
+                origin_y + glyph.position[1],
+            ],
+            size: glyph.size,
+            uv_min: glyph.uv_min,
+            uv_max: glyph.uv_max,
+            color: tint,
+        })?;
+    }
+    Ok(())
+}
+
+fn rgba_color(color: ColorRgba) -> [f32; 4] {
+    [
+        f32::from(color.r) / 255.0,
+        f32::from(color.g) / 255.0,
+        f32::from(color.b) / 255.0,
+        f32::from(color.a) / 255.0,
+    ]
 }
