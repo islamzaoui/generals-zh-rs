@@ -138,7 +138,17 @@ pub(super) fn push_ui_rect(
     size: [f32; 2],
     color: ColorRgba,
 ) -> Result<(), RenderError> {
-    let rgba = rgba_color(color);
+    push_ui_rect_with_opacity(batches, position, size, color, 1.0)
+}
+
+pub(super) fn push_ui_rect_with_opacity(
+    batches: &mut Vec<UiSpriteBatch>,
+    position: [f32; 2],
+    size: [f32; 2],
+    color: ColorRgba,
+    opacity: f32,
+) -> Result<(), RenderError> {
+    let rgba = rgba_color(with_opacity(color, opacity));
     if rgba[3] == 0.0 || size[0] <= 0.0 || size[1] <= 0.0 {
         return Ok(());
     }
