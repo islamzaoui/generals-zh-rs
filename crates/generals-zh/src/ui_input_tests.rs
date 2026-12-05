@@ -46,6 +46,10 @@ fn menu_ui() -> (GameClientUi, UiShellCallbacks) {
         definition("MainMenu.wnd:ButtonNetwork", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonMultiBack", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonSkirmish", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonChallenge", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonUSA", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonGLA", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonChina", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonReplay", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonLoadGame", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonCredits", WindowType::PushButton),
@@ -196,5 +200,33 @@ fn MainMenu_controls_map_to_distinct_destination_actions() {
             .expect("registered menu control");
         callbacks.enqueue_for_window(id, GadgetMessage::Selected);
         assert_eq!(callbacks.take_commands(), vec![expected]);
+    }
+}
+
+
+#[test]
+fn MainMenu_faction_hover_starts_and_reverses_configured_transitions() {
+    let (_ui, mut callbacks) = menu_ui();
+    let cases = [
+        ("ButtonChallenge", MainMenuCommand::HoverTraining, MainMenuCommand::LeaveTraining),
+        ("ButtonSkirmish", MainMenuCommand::HoverSkirmish, MainMenuCommand::LeaveSkirmish),
+        ("ButtonUSA", MainMenuCommand::HoverUsa, MainMenuCommand::LeaveUsa),
+        ("ButtonGLA", MainMenuCommand::HoverGla, MainMenuCommand::LeaveGla),
+        ("ButtonChina", MainMenuCommand::HoverChina, MainMenuCommand::LeaveChina),
+    ];
+    for (control, entering, leaving) in cases {
+        let name = format!("MainMenu.wnd:{control}");
+        let id = callbacks
+            .window_names
+            .iter()
+            .find_map(|(id, value)| (value == &name).then_some(*id))
+            .expect("registered faction button");
+        assert_eq!(
+            callbacks.system(id, "", WindowSystemMessage::MouseEntered),
+            WindowCallbackResult::Handled
+        );
+        assert_eq!(callbacks.take_commands(), vec![entering]);
+        callbacks.system(id, "", WindowSystemMessage::MouseLeft);
+        assert_eq!(callbacks.take_commands(), vec![leaving]);
     }
 }
