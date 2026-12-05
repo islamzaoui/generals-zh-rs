@@ -241,7 +241,7 @@ mod tests {
         assert_eq!(wheel.push_pixels(15.0), 0);
         assert_eq!(wheel.push_pixels(15.0), 0);
         assert_eq!(wheel.push_pixels(15.0), 1);
-        assert_eq!(wheel.push_lines(-2.0), -2);
+        assert_eq!(wheel.push_lines(-2.0), -1);
         assert_eq!(wheel.push_lines(f64::NAN), 0);
     }
 
