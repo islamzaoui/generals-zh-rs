@@ -10,7 +10,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
-use sage_w3d::{W3dMesh, W3dVertexMaterial};
+use sage_w3d::{W3dMaterialPass, W3dMesh, W3dVertexMaterial, W3dVertexMaterialInfo};
 
 use crate::RenderError;
 
@@ -328,22 +328,118 @@ fn mapper_config(
     })
 }
 
-fn apply_diffuse_illumination(
-    mut color: [f32; 4],
-    has_diffuse_color_array: bool,
-    illumination: Option<[u8; 3]>,
-) -> [f32; 4] {
-    // WW3D2 folds DIG into the DCG array only when both arrays are present.
-    // A DIG-only source is not a replacement diffuse color and must not tint
-    // the material diffuse channel.
-    if has_diffuse_color_array {
-        if let Some(illumination) = illumination {
-            for channel in 0..3 {
-                color[channel] *= f32::from(illumination[channel]) / 255.0;
-            }
+#[derive(Debug, Clone, Copy, Default)]
+struct MaterialColorUsage {
+    diffuse: bool,
+    ambient: bool,
+    emissive: bool,
+}
+
+fn material_color_usage(source: &W3dMesh, pass: &W3dMaterialPass) -> MaterialColorUsage {
+    let mut usage = MaterialColorUsage::default();
+    for vertex_index in 0..source.vertices.len() {
+        let material_id = if pass.vertex_material_ids.len() == 1 {
+            pass.vertex_material_ids.first().copied()
+        } else {
+            pass.vertex_material_ids.get(vertex_index).copied()
+        }
+        .unwrap_or(0) as usize;
+        let info = source
+            .vertex_materials
+            .get(material_id)
+            .and_then(|material| material.info);
+        if let Some(info) = info {
+            usage.diffuse |= info.diffuse.iter().any(|channel| *channel != 0);
+            usage.ambient |= info.ambient.iter().any(|channel| *channel != 0);
+            usage.emissive |= info.emissive.iter().any(|channel| *channel != 0);
+        } else {
+            // A null/default WW3D2 vertex material has white diffuse and ambient
+            // channels and a black emissive channel.
+            usage.diffuse = true;
+            usage.ambient = true;
         }
     }
-    color
+    usage
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct MaterialVertexColors {
+    diffuse: [f32; 4],
+    ambient: [f32; 3],
+    emissive: [f32; 3],
+}
+
+fn material_vertex_colors(
+    material: Option<W3dVertexMaterialInfo>,
+    dcg: Option<[u8; 4]>,
+    dig: Option<[u8; 3]>,
+    usage: MaterialColorUsage,
+) -> MaterialVertexColors {
+    let (diffuse, ambient, emissive, opacity) = material.map_or(
+        ([1.0; 3], [1.0; 3], [0.0; 3], 1.0),
+        |info| {
+            (
+                info.diffuse.map(|value| f32::from(value) / 255.0),
+                info.ambient.map(|value| f32::from(value) / 255.0),
+                info.emissive.map(|value| f32::from(value) / 255.0),
+                info.opacity.clamp(0.0, 1.0),
+            )
+        },
+    );
+    let mut result = MaterialVertexColors {
+        diffuse: [diffuse[0], diffuse[1], diffuse[2], opacity],
+        ambient,
+        emissive,
+    };
+    let Some(dcg) = dcg else {
+        // WW3D2 resets the DIG (emissive-source) selection during post-load
+        // processing when there is no DCG array to combine it with.
+        return result;
+    };
+
+    let mut vertex_color = dcg.map(|value| f32::from(value) / 255.0);
+    if let Some(dig) = dig {
+        // The pinned MeshMatDescClass::Post_Load_Process multiplies DIG into
+        // DCG, then uses the combined array as the diffuse color source.
+        for channel in 0..3 {
+            vertex_color[channel] *= f32::from(dig[channel]) / 255.0;
+        }
+    }
+
+    if usage.diffuse && !usage.ambient && !usage.emissive {
+        for channel in 0..3 {
+            vertex_color[channel] *= diffuse[channel];
+        }
+        vertex_color[3] *= opacity;
+        result.diffuse = vertex_color;
+    } else if usage.diffuse && usage.ambient && !usage.emissive {
+        for channel in 0..3 {
+            vertex_color[channel] *= diffuse[channel];
+        }
+        vertex_color[3] *= opacity;
+        result.diffuse = vertex_color;
+        // WW3D2 selects COLOR1 for both diffuse and ambient material sources.
+        result.ambient = [vertex_color[0], vertex_color[1], vertex_color[2]];
+    } else if !usage.diffuse && usage.ambient && !usage.emissive {
+        // With ambient-only materials the DCG array feeds ambient; diffuse
+        // continues to come from the vertex material itself.
+        result.ambient = [
+            vertex_color[0] * ambient[0] * opacity,
+            vertex_color[1] * ambient[1] * opacity,
+            vertex_color[2] * ambient[2] * opacity,
+        ];
+    } else if !usage.diffuse && !usage.ambient && usage.emissive {
+        for channel in 0..3 {
+            vertex_color[channel] *= emissive[channel];
+        }
+        vertex_color[3] *= opacity;
+        result.diffuse = vertex_color;
+    } else {
+        // Other combinations retain the source arrays and material channels
+        // independently, as in the WW3D2 post-load fallback.
+        result.diffuse = vertex_color;
+    }
+    result
 }
 
 fn validate_skin_palette(vertex_bones: &[u32], bone_count: usize) -> Result<(), RenderError> {
@@ -560,6 +656,7 @@ impl GpuMesh {
             RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent"))
         })?;
         let stage = pass.texture_stages.get(stage_index);
+        let color_usage = material_color_usage(source, pass);
         let mut groups: BTreeMap<
             (Option<u32>, Option<u32>, Option<u32>),
             (Vec<RenderVertex>, Vec<u32>),
@@ -620,36 +717,19 @@ impl GpuMesh {
                 let material = material_entry.and_then(|material| material.info);
                 let mapper0 = mapper_config(material_entry, 0)?;
                 let mapper1 = mapper_config(material_entry, 1)?;
-                let mut color = if let Some(rgba) = pass.diffuse_colors.get(source_index) {
-                    [
-                        f32::from(rgba[0]) / 255.0,
-                        f32::from(rgba[1]) / 255.0,
-                        f32::from(rgba[2]) / 255.0,
-                        f32::from(rgba[3]) / 255.0,
-                    ]
-                } else if let Some(material) = material {
-                    [
-                        f32::from(material.diffuse[0]) / 255.0,
-                        f32::from(material.diffuse[1]) / 255.0,
-                        f32::from(material.diffuse[2]) / 255.0,
-                        material.opacity.clamp(0.0, 1.0),
-                    ]
-                } else {
-                    [1.0; 4]
-                };
-                color = apply_diffuse_illumination(
-                    color,
-                    !pass.diffuse_colors.is_empty(),
+                let material_colors = material_vertex_colors(
+                    material,
+                    pass.diffuse_colors.get(source_index).copied(),
                     pass.diffuse_illumination.get(source_index).copied(),
+                    color_usage,
                 );
+                let color = material_colors.diffuse;
                 let specular = pass.specular_colors.get(source_index).map_or_else(
                     || material.map_or([0.0; 3], |m| m.specular.map(|v| f32::from(v) / 255.0)),
                     |rgb| rgb.map(|v| f32::from(v) / 255.0),
                 );
-                let ambient =
-                    material.map_or([1.0; 3], |m| m.ambient.map(|v| f32::from(v) / 255.0));
-                let emissive =
-                    material.map_or([0.0; 3], |m| m.emissive.map(|v| f32::from(v) / 255.0));
+                let ambient = material_colors.ambient;
+                let emissive = material_colors.emissive;
                 let mut stage_uvs = [[0.0; 2]; 4];
                 stage_uvs[stage_index.min(3)] = uv;
                 vertices.push(RenderVertex {
@@ -750,6 +830,7 @@ impl GpuMesh {
                 pass.texture_stages.len()
             )));
         }
+        let color_usage = material_color_usage(source, pass);
         let index_for = |values: &[u32], fallback: usize| -> Option<u32> {
             if values.len() == 1 {
                 values.first().copied()
@@ -813,31 +894,19 @@ impl GpuMesh {
                 let material = material_entry.and_then(|item| item.info);
                 let mapper0 = mapper_config(material_entry, 0)?;
                 let mapper1 = mapper_config(material_entry, 1)?;
-                let mut color = if let Some(rgba) = pass.diffuse_colors.get(source_index) {
-                    rgba.map(|value| f32::from(value) / 255.0)
-                } else if let Some(material) = material {
-                    [
-                        f32::from(material.diffuse[0]) / 255.0,
-                        f32::from(material.diffuse[1]) / 255.0,
-                        f32::from(material.diffuse[2]) / 255.0,
-                        material.opacity.clamp(0.0, 1.0),
-                    ]
-                } else {
-                    [1.0; 4]
-                };
-                color = apply_diffuse_illumination(
-                    color,
-                    !pass.diffuse_colors.is_empty(),
+                let material_colors = material_vertex_colors(
+                    material,
+                    pass.diffuse_colors.get(source_index).copied(),
                     pass.diffuse_illumination.get(source_index).copied(),
+                    color_usage,
                 );
+                let color = material_colors.diffuse;
                 let specular = pass.specular_colors.get(source_index).map_or_else(
                     || material.map_or([0.0; 3], |m| m.specular.map(|v| f32::from(v) / 255.0)),
                     |rgb| rgb.map(|v| f32::from(v) / 255.0),
                 );
-                let ambient =
-                    material.map_or([1.0; 3], |m| m.ambient.map(|v| f32::from(v) / 255.0));
-                let emissive =
-                    material.map_or([0.0; 3], |m| m.emissive.map(|v| f32::from(v) / 255.0));
+                let ambient = material_colors.ambient;
+                let emissive = material_colors.emissive;
                 vertices.push(RenderVertex {
                     position: position.value,
                     normal,
@@ -1131,20 +1200,143 @@ mod visibility_tests {
     }
 
     #[test]
-    fn diffuse_illumination_is_combined_only_with_a_dcg_array() {
-        let material_diffuse = [0.8, 0.6, 0.4, 0.75];
-        let dig = Some([128, 64, 255]);
-
-        assert_eq!(
-            apply_diffuse_illumination(material_diffuse, false, dig),
-            material_diffuse,
-            "DIG without DCG must not replace or tint material diffuse"
+    fn dcg_and_dig_follow_ww3d2_material_color_source_processing() {
+        let material = W3dVertexMaterialInfo {
+            attributes: 0,
+            ambient: [255, 255, 255],
+            diffuse: [128, 255, 64],
+            specular: [0; 3],
+            emissive: [0; 3],
+            shininess: 1.0,
+            opacity: 0.5,
+            translucency: 0.0,
+        };
+        let usage = MaterialColorUsage {
+            diffuse: true,
+            ambient: true,
+            emissive: false,
+        };
+        let colors = material_vertex_colors(
+            Some(material),
+            Some([128, 64, 255, 200]),
+            Some([64, 255, 128]),
+            usage,
         );
-        let combined = apply_diffuse_illumination(material_diffuse, true, dig);
-        assert!((combined[0] - 0.8 * (128.0 / 255.0)).abs() < 0.00001);
-        assert!((combined[1] - 0.6 * (64.0 / 255.0)).abs() < 0.00001);
-        assert!((combined[2] - 0.4).abs() < 0.00001);
-        assert_eq!(combined[3], material_diffuse[3]);
+        let expected_dcg = [
+            (128.0 / 255.0) * (64.0 / 255.0) * (128.0 / 255.0),
+            (64.0 / 255.0) * (255.0 / 255.0),
+            (255.0 / 255.0) * (128.0 / 255.0) * (64.0 / 255.0),
+            (200.0 / 255.0) * 0.5,
+        ];
+        for channel in 0..4 {
+            assert!((colors.diffuse[channel] - expected_dcg[channel]).abs() < 0.00001);
+        }
+        assert_eq!(
+            colors.ambient,
+            [expected_dcg[0], expected_dcg[1], expected_dcg[2]]
+        );
+        assert_eq!(colors.emissive, [0.0; 3]);
+    }
+
+    #[test]
+    fn dig_without_dcg_does_not_tint_material_channels() {
+        let material = W3dVertexMaterialInfo {
+            attributes: 0,
+            ambient: [64, 128, 255],
+            diffuse: [128, 192, 255],
+            specular: [0; 3],
+            emissive: [0; 3],
+            shininess: 1.0,
+            opacity: 0.75,
+            translucency: 0.0,
+        };
+        let colors = material_vertex_colors(
+            Some(material),
+            None,
+            Some([0, 0, 0]),
+            MaterialColorUsage {
+                diffuse: true,
+                ambient: true,
+                emissive: false,
+            },
+        );
+        assert_eq!(
+            colors.diffuse,
+            [
+                128.0 / 255.0,
+                192.0 / 255.0,
+                1.0,
+                0.75,
+            ]
+        );
+        assert_eq!(
+            colors.ambient,
+            [64.0 / 255.0, 128.0 / 255.0, 1.0]
+        );
+    }
+
+    #[test]
+    fn dcg_ambient_only_and_emissive_only_materials_use_the_matching_channel() {
+        let ambient_material = W3dVertexMaterialInfo {
+            attributes: 0,
+            ambient: [128, 64, 255],
+            diffuse: [0; 3],
+            specular: [0; 3],
+            emissive: [0; 3],
+            shininess: 1.0,
+            opacity: 0.5,
+            translucency: 0.0,
+        };
+        let dcg = Some([255, 128, 64, 200]);
+        let ambient = material_vertex_colors(
+            Some(ambient_material),
+            dcg,
+            None,
+            MaterialColorUsage {
+                diffuse: false,
+                ambient: true,
+                emissive: false,
+            },
+        );
+        assert_eq!(ambient.diffuse, [0.0, 0.0, 0.0, 0.5]);
+        assert_eq!(
+            ambient.ambient,
+            [
+                128.0 / 255.0 * 0.5,
+                64.0 / 255.0 * (128.0 / 255.0) * 0.5,
+                64.0 / 255.0 * 0.5,
+            ]
+        );
+
+        let emissive_material = W3dVertexMaterialInfo {
+            attributes: 0,
+            ambient: [0; 3],
+            diffuse: [0; 3],
+            specular: [0; 3],
+            emissive: [128, 64, 32],
+            shininess: 1.0,
+            opacity: 0.5,
+            translucency: 0.0,
+        };
+        let emissive = material_vertex_colors(
+            Some(emissive_material),
+            dcg,
+            None,
+            MaterialColorUsage {
+                diffuse: false,
+                ambient: false,
+                emissive: true,
+            },
+        );
+        assert_eq!(
+            emissive.diffuse,
+            [
+                128.0 / 255.0,
+                (128.0 / 255.0) * (64.0 / 255.0),
+                (64.0 / 255.0) * (32.0 / 255.0),
+                (200.0 / 255.0) * 0.5,
+            ]
+        );
     }
 
     #[test]
