@@ -70,7 +70,10 @@ fn multiplayer_and_back_buttons_toggle_separate_dropdowns() {
         .find_window("MainMenu.wnd:ButtonMultiplayer")
         .unwrap();
     callbacks.enqueue_for_window(multiplayer, GadgetMessage::Selected);
-    apply_main_menu_commands(&mut ui, &mut callbacks);
+    let vfs = VirtualFileSystem::default();
+    let game_text = GameText::new();
+    let size = PhysicalSize::new(800, 600);
+    apply_main_menu_commands(&mut ui, &mut callbacks, &vfs, size, &game_text);
 
     assert!(ui.window_manager().is_hidden(
         ui.window_manager()
@@ -88,7 +91,7 @@ fn multiplayer_and_back_buttons_toggle_separate_dropdowns() {
         .find_window("MainMenu.wnd:ButtonMultiBack")
         .unwrap();
     callbacks.enqueue_for_window(back, GadgetMessage::Selected);
-    apply_main_menu_commands(&mut ui, &mut callbacks);
+    apply_main_menu_commands(&mut ui, &mut callbacks, &vfs, size, &game_text);
 
     assert!(!ui.window_manager().is_hidden(
         ui.window_manager()
@@ -111,7 +114,13 @@ fn selecting_exit_sets_the_application_quit_flag() {
         .find_map(|(id, name)| name.ends_with(":ButtonExit").then_some(*id))
         .unwrap();
     callbacks.enqueue_for_window(exit, GadgetMessage::Selected);
-    apply_main_menu_commands(&mut GameClientUi::new(), &mut callbacks);
+    apply_main_menu_commands(
+        &mut GameClientUi::new(),
+        &mut callbacks,
+        &VirtualFileSystem::default(),
+        PhysicalSize::new(800, 600),
+        &GameText::new(),
+    );
     assert!(callbacks.quit_requested());
 }
 
