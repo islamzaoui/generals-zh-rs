@@ -174,7 +174,8 @@ mod tests {
         assert_eq!(mesh.vertices.len(), 9);
         assert_eq!(mesh.indices.len(), 24);
         assert!((mesh.vertices[0].splat_weights[1] - 0.5).abs() < 0.0001);
-        assert!((mesh.vertices[0].normal[1] - 1.0).abs() < 0.001);
+        assert!((mesh.vertices[0].normal[1] - 0.8944272).abs() < 0.001);
+        assert!((mesh.vertices[0].normal[2] + 0.4472136).abs() < 0.001);
     }
 
     #[test]
