@@ -319,6 +319,7 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn about_to_wait_with_loop(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
+        self.about_to_wait(window);
         self.ui_cursors
             .apply(event_loop, window, self.started_at.elapsed());
     }
