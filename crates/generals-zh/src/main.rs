@@ -9,6 +9,7 @@ mod media_audio;
 mod ui_assets;
 mod ui_input;
 mod ui_render;
+mod ui_fonts;
 
 use std::{
     path::Path,
@@ -30,6 +31,7 @@ use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_location
 use sage_video::VideoPlayer;
 use ui_assets::UiImageAssets;
 use ui_input::{UiEventAdapter, UiShellCallbacks};
+use ui_fonts::UiFontAssets;
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
 use winit::{dpi::PhysicalSize, window::Window};
@@ -62,6 +64,7 @@ struct ClientApplication {
     ui_callbacks: UiShellCallbacks,
     game_text: GameText,
     ui_images: UiImageAssets,
+    ui_fonts: Option<UiFontAssets>,
 }
 
 impl ClientApplication {
@@ -250,7 +253,18 @@ impl PlatformEventHandler for ClientApplication {
         match pollster::block_on(GameClientRenderer::new(window.clone())) {
             Ok(renderer) => {
                 info!("WGPU renderer initialized for the live game client");
+                if self.ui_fonts.is_none() {
+                    let size = window.inner_size();
+                    self.ui_fonts = Some(UiFontAssets::load(
+                        &self.vfs,
+                        &self.ui,
+                        [size.width.max(1), size.height.max(1)],
+                    ));
+                }
                 self.ui_images.upload_gpu(&renderer);
+                if let Some(fonts) = self.ui_fonts.as_ref() {
+                    fonts.upload_gpu(&renderer, &mut self.ui_images);
+                }
                 self.model = self.load_first_renderable_mesh(&renderer);
                 if let Some(model) = &self.model {
                     model
@@ -311,6 +325,7 @@ impl PlatformEventHandler for ClientApplication {
                 size,
                 elapsed,
                 &self.ui_images,
+                self.ui_fonts.as_ref(),
                 &self.failed,
             );
         } else {
@@ -320,6 +335,7 @@ impl PlatformEventHandler for ClientApplication {
                 size,
                 elapsed,
                 &self.ui_images,
+                self.ui_fonts.as_ref(),
                 &self.failed,
             );
         }
@@ -418,6 +434,7 @@ fn main() {
         ui_callbacks: UiShellCallbacks,
         game_text,
         ui_images,
+        ui_fonts: None,
     };
     let window = WindowConfig {
         title: window_title,
