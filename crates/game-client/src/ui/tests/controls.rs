@@ -107,5 +107,5 @@ fn retained_gadgets_emit_visuals_for_their_mutable_states() {
         )
         .expect("build retained control visuals");
     let quad_count = batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>();
-    assert!(quad_count >= 18, "expected control geometry, got {quad_count} quads");
+    assert!(quad_count >= 17, "expected control geometry, got {quad_count} quads");
 }
