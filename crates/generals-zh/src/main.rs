@@ -7,6 +7,7 @@ mod localization;
 mod media;
 mod media_audio;
 mod ui_input;
+mod ui_render;
 
 use std::{
     path::Path,
@@ -17,13 +18,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use game_client::{GameClientRenderer, GameClientUi, PreparedMeshSubmission, PreparedW3dMesh};
+use game_client::{GameClientRenderer, GameClientUi, PreparedW3dMesh};
 use glam::{Mat4, Vec3};
 use launch_config::configure_launch;
 use media::start_media;
 use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
-use sage_render::{GpuMesh, MeshDraw, RenderLighting, RenderPassKind, RenderScene, W3dAnimationRef, evaluate_pose};
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use sage_video::VideoPlayer;
 use ui_input::{UiEventAdapter, UiShellCallbacks};
@@ -31,17 +31,17 @@ use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, par
 use tracing::{error, info, warn};
 use winit::{dpi::PhysicalSize, window::Window};
 
-enum LoadedAnimation {
+pub(super) enum LoadedAnimation {
     Classic(W3dAnimation),
     Compressed(W3dCompressedAnimation),
 }
 
-struct LoadedModel {
-    mesh: PreparedW3dMesh,
-    hierarchy: Option<W3dHierarchy>,
-    animation: Option<LoadedAnimation>,
-    center: Vec3,
-    radius: f32,
+pub(super) struct LoadedModel {
+    pub(super) mesh: PreparedW3dMesh,
+    pub(super) hierarchy: Option<W3dHierarchy>,
+    pub(super) animation: Option<LoadedAnimation>,
+    pub(super) center: Vec3,
+    pub(super) radius: f32,
 }
 
 struct ClientApplication {
@@ -227,73 +227,6 @@ impl ClientApplication {
         None
     }
 
-    fn render_model(&mut self, size: PhysicalSize<u32>) {
-        let (Some(renderer), Some(model)) = (self.renderer.as_mut(), self.model.as_ref()) else {
-            return;
-        };
-        let elapsed = self.started_at.elapsed().as_secs_f32();
-        if let Some(hierarchy) = model.hierarchy.as_ref() {
-            let animation = model.animation.as_ref().map(|animation| match animation {
-                LoadedAnimation::Classic(animation) => W3dAnimationRef::Classic(animation),
-                LoadedAnimation::Compressed(animation) => W3dAnimationRef::Compressed(animation),
-            });
-            match evaluate_pose(hierarchy, animation, elapsed) {
-                Ok(pose) => {
-                    if let Err(failure) = model.mesh.apply_pose(renderer.renderer(), &pose) {
-                        error!(%failure, "Could not upload the current W3D hierarchy pose");
-                        self.failed.store(true, Ordering::Release);
-                        return;
-                    }
-                }
-                Err(failure) => {
-                    error!(%failure, "Could not evaluate the current W3D hierarchy pose");
-                    self.failed.store(true, Ordering::Release);
-                    return;
-                }
-            }
-        }
-        let overlay_mesh = match upload_ui_mesh(&self.ui, renderer, size) {
-            Ok(mesh) => mesh,
-            Err(failure) => {
-                error!(%failure, "Could not upload retained WND draw data");
-                self.failed.store(true, Ordering::Release);
-                return;
-            }
-        };
-        let overlay_draws: Vec<_> = overlay_mesh
-            .as_ref()
-            .map(|mesh| MeshDraw {
-                mesh,
-                texture: None,
-                texture_set: None,
-                shader: None,
-                stage_count: 0,
-            })
-            .into_iter()
-            .collect();
-        let lighting = RenderLighting {
-            direction_to_light: [0.35, -0.45, 0.82],
-            directional_color: [0.85, 0.82, 0.76],
-            ambient_color: [0.32, 0.34, 0.38],
-            fog_color: [0.12, 0.16, 0.21, 1.0],
-            fog_start: model.radius * 4.0,
-            fog_end: model.radius * 30.0,
-            fog_enabled: false,
-        };
-        if let Err(failure) = renderer.render_prepared_scene_with_overlay(
-            [0.025, 0.035, 0.055, 1.0],
-            &[PreparedMeshSubmission {
-                mesh: &model.mesh,
-                pass: RenderPassKind::Opaque,
-            }],
-            elapsed,
-            lighting,
-            &overlay_draws,
-        ) {
-            error!(%failure, "Game-client W3D frame submission failed");
-            self.failed.store(true, Ordering::Release);
-        }
-    }
 }
 
 impl PlatformEventHandler for ClientApplication {
@@ -353,47 +286,28 @@ impl PlatformEventHandler for ClientApplication {
 
     fn redraw_requested(&mut self, window: &Window) {
         self.tick_media();
-        let size = window.inner_size();
-        if self.model.is_some() {
-            self.render_model(size);
-            return;
-        }
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
-        let overlay_mesh = match upload_ui_mesh(&self.ui, renderer, size) {
-            Ok(mesh) => mesh,
-            Err(failure) => {
-                error!(%failure, "Could not upload retained WND draw data");
-                self.failed.store(true, Ordering::Release);
-                return;
-            }
-        };
-        let sprites: Vec<_> = overlay_mesh
-            .as_ref()
-            .map(|mesh| MeshDraw {
-                mesh,
-                texture: None,
-                texture_set: None,
-                shader: None,
-                stage_count: 0,
-            })
-            .into_iter()
-            .collect();
-        if let Err(failure) = renderer.render(
-            [0.025, 0.035, 0.055, 1.0],
-            &RenderScene {
-                opaque: &[],
-                terrain: &[],
-                shadows: &[],
-                water: &[],
-                sprites: &sprites,
-                time_seconds: self.started_at.elapsed().as_secs_f32(),
-                lighting: RenderLighting::default(),
-            },
-        ) {
-            error!(%failure, "Empty game-client frame submission failed");
-            self.failed.store(true, Ordering::Release);
+        let elapsed = self.started_at.elapsed().as_secs_f32();
+        let size = window.inner_size();
+        if let Some(model) = self.model.as_ref() {
+            ui_render::render_model(
+                &self.ui,
+                renderer,
+                model,
+                size,
+                elapsed,
+                &self.failed,
+            );
+        } else {
+            ui_render::render_empty_scene(
+                &self.ui,
+                renderer,
+                size,
+                elapsed,
+                &self.failed,
+            );
         }
     }
 
@@ -419,22 +333,6 @@ impl PlatformEventHandler for ClientApplication {
     fn exit_requested(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
-}
-
-fn upload_ui_mesh(
-    ui: &GameClientUi,
-    renderer: &GameClientRenderer,
-    size: PhysicalSize<u32>,
-) -> Result<Option<GpuMesh>, sage_render::RenderError> {
-    let batch = ui.build_sprite_batch()?;
-    if batch.quad_count() == 0 {
-        return Ok(None);
-    }
-    #[allow(clippy::cast_precision_loss)]
-    let width = size.width.max(1) as f32;
-    #[allow(clippy::cast_precision_loss)]
-    let height = size.height.max(1) as f32;
-    batch.upload(renderer.renderer(), width, height).map(Some)
 }
 
 fn main() {
