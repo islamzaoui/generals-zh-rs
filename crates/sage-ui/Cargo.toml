@@ -9,8 +9,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+bitflags.workspace = true
 sage-core.workspace = true
-sage-math.workspace = true
 sage-vfs.workspace = true
 encoding_rs.workspace = true
 thiserror.workspace = true
