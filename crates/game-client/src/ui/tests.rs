@@ -1,6 +1,7 @@
 use super::*;
 use sage_ui::{
-    ColorRgba, DrawData, GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, WindowCallbacks,
+    ColorRgba, DrawData, GadgetKey, GadgetKeyState, ImageRect, LayoutCallbackPhase, MappedImage,
+    MappedImageCollection, MappedImageStatus, MouseButton, WindowCallbacks,
     WindowCallbackResult, WindowInputEvent, WindowSystemMessage, WindowType, ScreenRect,
     WindowDefinition,
 };
@@ -409,6 +410,46 @@ fn ui_sprite_batch_draws_window_fill_and_border_and_skips_hidden_windows() {
             .quad_count(),
         0
     );
+}
+
+#[test]
+fn mapped_image_batches_preserve_atlas_texture_and_border_order() {
+    let mut panel = window("Panel", WindowType::User, "", "", "");
+    panel.status.insert(WindowStatus::BORDER);
+    panel.enabled_draw.push(DrawData {
+        image: "PanelImage".to_owned(),
+        color: ColorRgba::new(255, 255, 255, 255),
+        border_color: ColorRgba::new(220, 200, 160, 255),
+    });
+    let mut images = MappedImageCollection::default();
+    images
+        .insert(
+            MappedImage::new(
+                "PanelImage",
+                "textures/panel.tga",
+                [128, 64],
+                ImageRect {
+                    left: 32,
+                    top: 8,
+                    right: 96,
+                    bottom: 40,
+                },
+                MappedImageStatus::ROTATED_90_CLOCKWISE,
+            )
+            .expect("mapped image"),
+        )
+        .expect("insert mapped image");
+
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    ui.load_layout(&layout(vec![panel]), &mut recorder);
+
+    let batches = ui.build_sprite_batches(&images).expect("build batches");
+    assert_eq!(batches.len(), 2);
+    assert_eq!(batches[0].texture.as_deref(), Some("textures/panel.tga"));
+    assert_eq!(batches[0].batch.quad_count(), 1);
+    assert_eq!(batches[1].texture, None);
+    assert_eq!(batches[1].batch.quad_count(), 4);
 }
 
 #[test]
