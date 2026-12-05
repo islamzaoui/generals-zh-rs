@@ -358,7 +358,7 @@ fn focused_keyboard_and_text_input_reach_the_retained_gadget() {
         &layout(vec![window(
             "Entry",
             WindowType::EntryField,
-            "",
+            "EntrySystem",
             "",
             "",
         )]),
