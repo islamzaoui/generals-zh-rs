@@ -75,6 +75,8 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] Runtime ownership, lifecycle callbacks, name lookup, deferred subtree destruction, and per-layout init/update/shutdown.
   - [x] Hit-testing, z-order draw traversal, modal restrictions, focus/tab navigation, mouse capture/grab, and parent-bubbling input dispatch.
   - [ ] Remaining upstream message and transition behavior plus renderer-facing visuals.
+  - [x] Basic WND enabled/disabled/hilited fill and border colors now emit retained sprite geometry and are composited after the 3D scene.
+  - [ ] Full mapped-image, text, tooltip, and transition rendering remains pending.
 - [ ] **3.3 Fonts, Cursors & Images**: Port `DisplayString` / `GameFont` / `GlobalLanguage` onto a platform-supplied glyph rasterizer and the `sage-render` atlas path; implement `Mouse.ini` 2D cursor texture sequences and `MappedImage` atlas quads. Core CPU-side font metrics/layout, font scaling, atlas packing, cursor timing, and mapped-image UV handling are implemented; actual OS font rasterizer implementations, W3D model-cursor rendering, and shell integration remain.
   - [x] Font cache keys, four resolution scaling modes, grayscale glyph atlas packing, measurement, wrapping, and `DisplayString` edit state.
   - [x] `Mouse.ini` cursor definitions with upstream frame limits, TGA sequence naming, FPS, looping, and hot spots.
@@ -87,11 +89,14 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] Scroll-list item lifecycle, bounded capacity/auto-purge, scrolling, single/multi-selection, pointer selection, and keyboard navigation.
   - [x] Combo-box editable/read-only behavior, option lifecycle, selection, text editing, dropdown visibility, and keyboard navigation.
   - [x] Tab-strip geometry on all four edges, alignment, disabled tabs, keyboard/pointer selection, and retained child-pane visibility.
-  - [ ] Renderer draw-state integration and game-client callback translation; list cells/columns and combo-box popup rendering.
+  - [x] Basic retained WND fill/border draw-state geometry and 3D-scene overlay compositing.
+  - [ ] Full mapped-image/text rendering, game-client shell callback translation, list cells/columns, and combo-box popup rendering.
   - [x] Native mouse routing through GameClientUi drives gadget hover, button transitions, right-click, slider dragging, and wheel scrolling for retained list boxes.
   - [x] Focus-bound typed key, character, and text-commit entry points complement the named WND keyboard callback path.
 - [x] Game-client retained UI runtime facade: owns WindowManager; forwards WND lifecycle, draw, mouse, and key routing; delivers typed gadget messages to a shell dispatcher and applies focus traversal requests.
 - [ ] **3.5 Minimum Viable Boot (vertical slice)**: Boot the standalone `generals-zh` binary to the Zero Hour Main Menu (shell, `MainMenu.wnd`, menu transitions, background scene, cursor). The audio manager and video player from 2.4/2.5 are already live in the launcher; this milestone connects the shell's intro/briefing playback to them.
+  - [x] Launcher adapts native Winit pointer, button, wheel, keyboard, and committed-text events into GameClientUi; it loads MainMenu.wnd from VFS and resolves localized TEXT/TOOLTIP labels using GameText.
+  - [ ] Main Menu actions, dropdowns/transitions, mapped images, text glyphs, background shell scene, and cursor remain.
 
 ---
 
