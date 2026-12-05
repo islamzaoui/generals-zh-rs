@@ -31,17 +31,17 @@ use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, par
 use tracing::{error, info, warn};
 use winit::{dpi::PhysicalSize, window::Window};
 
-pub(super) enum LoadedAnimation {
+pub(crate) enum LoadedAnimation {
     Classic(W3dAnimation),
     Compressed(W3dCompressedAnimation),
 }
 
-pub(super) struct LoadedModel {
-    pub(super) mesh: PreparedW3dMesh,
-    pub(super) hierarchy: Option<W3dHierarchy>,
-    pub(super) animation: Option<LoadedAnimation>,
-    pub(super) center: Vec3,
-    pub(super) radius: f32,
+pub(crate) struct LoadedModel {
+    pub(crate) mesh: PreparedW3dMesh,
+    pub(crate) hierarchy: Option<W3dHierarchy>,
+    pub(crate) animation: Option<LoadedAnimation>,
+    pub(crate) center: Vec3,
+    pub(crate) radius: f32,
 }
 
 struct ClientApplication {
