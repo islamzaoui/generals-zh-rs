@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod mouse;
+
 /// Screen-space pointer coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct WindowPoint {
@@ -87,12 +89,6 @@ impl WindowManager {
     #[must_use]
     pub const fn keyboard_focus(&self) -> Option<WindowId> {
         self.keyboard_focus
-    }
-
-    /// Returns the current mouse-capture window.
-    #[must_use]
-    pub const fn mouse_capture(&self) -> Option<WindowId> {
-        self.mouse_capture
     }
 
     /// Returns the most recently registered modal root window.
@@ -292,68 +288,6 @@ impl WindowManager {
             return self.hit_test_descendants(*root, point);
         }
         None
-    }
-
-    /// Routes one mouse event to the hit window, a captured subtree, or a grabbed window.
-    ///
-    /// Input callbacks bubble from the deepest hit window toward its root until
-    /// one returns Handled. Button-down establishes the grab; button-up releases it.
-    pub fn process_mouse<D: WindowCallbackDispatcher>(
-        &mut self,
-        event: MouseEvent,
-        dispatcher: &mut D,
-    ) -> bool {
-        let point = event.position();
-        let target = if let Some(capture) = self.mouse_capture {
-            self.hit_test_descendants(capture, point)
-        } else if let Some(grab) = self.grab_window {
-            match event {
-                MouseEvent::Moved { .. } | MouseEvent::ButtonUp { .. } => Some(grab),
-                _ => self.hit_test(point, WindowStatus::empty(), WindowStatus::NOINPUT),
-            }
-        } else {
-            self.hit_test(point, WindowStatus::empty(), WindowStatus::NOINPUT)
-        };
-
-        if matches!(event, MouseEvent::Moved { .. }) {
-            self.update_mouse_region(target, dispatcher);
-        }
-
-        match event {
-            MouseEvent::ButtonDown { .. } => {
-                let Some(id) = target else {
-                    return false;
-                };
-                self.grab_window = Some(id);
-                let should_focus = if let Some(window) = self.windows.get_mut(&id) {
-                    window.definition.status.insert(WindowStatus::ACTIVE);
-                    !window.definition.status.contains(WindowStatus::NOFOCUS)
-                } else {
-                    false
-                };
-                if should_focus {
-                    let _ = self.set_focus(Some(id), dispatcher);
-                }
-                self.dispatch_input_bubble(id, event.into(), dispatcher)
-            }
-            MouseEvent::ButtonUp { position, .. } => {
-                let grabbed = self.grab_window;
-                let deliver_to = grabbed.filter(|id| {
-                    self.bounds(*id).is_some_and(|bounds| bounds.contains(position))
-                        || self.windows.get(id).is_some_and(|window| {
-                            window.definition.status.contains(WindowStatus::DRAGABLE)
-                        })
-                }).or_else(|| if grabbed.is_none() { target } else { None });
-                if let Some(id) = grabbed {
-                    if let Some(window) = self.windows.get_mut(&id) {
-                        window.definition.status.remove(WindowStatus::ACTIVE);
-                    }
-                    self.grab_window = None;
-                }
-                deliver_to.is_some_and(|id| self.dispatch_input_bubble(id, event.into(), dispatcher))
-            }
-            _ => target.is_some_and(|id| self.dispatch_input_bubble(id, event.into(), dispatcher)),
-        }
     }
 
     /// Routes a key/state pair from the focused window up through its ancestors.

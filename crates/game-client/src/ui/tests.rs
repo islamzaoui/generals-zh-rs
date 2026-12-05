@@ -182,14 +182,14 @@ fn mouse_routing_uses_manager_hit_testing_grabs_and_named_input_callbacks() {
             button: MouseButton::Left,
         },
         &mut recorder,
-    ));
+    ).expect("route button down"));
     assert!(ui.process_mouse(
         MouseEvent::ButtonUp {
             position: WindowPoint::new(20, 20),
             button: MouseButton::Left,
         },
         &mut recorder,
-    ));
+    ).expect("route button up"));
     assert!(recorder.events.iter().any(|event| matches!(
         event,
         RecordedEvent::Input(
@@ -199,6 +199,56 @@ fn mouse_routing_uses_manager_hit_testing_grabs_and_named_input_callbacks() {
                 ..
             }
         ) if callback == "ButtonInput"
+    )));
+}
+
+
+#[test]
+fn mouse_events_update_checkbox_hover_and_selection_without_manual_gadget_calls() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window(
+            "Check",
+            WindowType::CheckBox,
+            "",
+            "",
+            "",
+        )]),
+        &mut recorder,
+    );
+    let checkbox = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+
+    ui.process_mouse(
+        MouseEvent::Moved {
+            position: WindowPoint::new(20, 20),
+        },
+        &mut recorder,
+    ).expect("pointer enter");
+    assert!(ui.window_manager().gadget(checkbox).unwrap().is_hovered());
+
+    ui.process_mouse(
+        MouseEvent::ButtonDown {
+            position: WindowPoint::new(20, 20),
+            button: MouseButton::Left,
+        },
+        &mut recorder,
+    ).expect("checkbox down");
+    ui.process_mouse(
+        MouseEvent::ButtonUp {
+            position: WindowPoint::new(20, 20),
+            button: MouseButton::Left,
+        },
+        &mut recorder,
+    ).expect("checkbox up");
+
+    assert_eq!(
+        ui.window_manager().gadget(checkbox).unwrap().is_checked(),
+        Some(true)
+    );
+    assert!(recorder.events.contains(&RecordedEvent::Gadget(
+        checkbox,
+        GadgetMessage::Selected,
     )));
 }
 

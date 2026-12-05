@@ -394,7 +394,10 @@ impl WindowManager {
         }
         self.keyboard_focus = self.keyboard_focus.filter(|id| !subtree.contains(id));
         self.mouse_capture = self.mouse_capture.filter(|id| !subtree.contains(id));
-        self.grab_window = self.grab_window.filter(|id| !subtree.contains(id));
+        if self.grab_window.is_some_and(|id| subtree.contains(&id)) {
+            self.grab_window = None;
+            self.grab_button = None;
+        }
         self.mouse_region = self.mouse_region.filter(|id| !subtree.contains(id));
         self.modal_stack.retain(|id| !subtree.contains(id));
         self.tab_order.retain(|id| !subtree.contains(id));

@@ -105,3 +105,12 @@ The game-client crate now exposes GameClientUi, a retained runtime facade over s
 FocusNext/FocusPrevious gadget messages are applied to the retained manager's registered tab order before the notification is delivered to the shell. The manager continues to own hit-testing, modal restrictions, capture/grab behavior, callback bubbling, and tab-pane visibility. The facade accepts platform-neutral input types; conversion from native winit events remains in the platform/application adapter.
 
 Regression tests cover layout/window lifecycle callbacks, draw/update forwarding, retained mouse hit-testing and input bubbling, typed gadget notification delivery, focus traversal, and key input when no window owns focus.
+
+
+### Phase 3.4 client pointer integration: mouse events drive gadget state
+
+GameClientUi::process_mouse now uses the same retained-window target as callback routing and applies the matching typed gadget transition. Pointer-region changes update gadget hover state (including mouse-track notifications), left/right button transitions reach the targeted gadget, and left-button motion while a grab is held drives slider/button drag behavior. A direct button press also establishes the pointer region so a preceding move event is not required to initialize hover state.
+
+WindowManager exposes the resolved mouse target, current region, grab owner, and grab button for the client adapter. Mouse target calculation preserves modal restrictions, capture routing, active grabs, release bounds, and DRAGABLE behavior. The low-level mouse routing implementation is split into its own module to keep the retained manager input module focused.
+
+Regression coverage now drives a checkbox entirely through GameClientUi mouse events, verifying hover state and selection notifications without manually constructing GadgetInput. Existing mouse callback bubbling and grab tests remain in the full workspace run. Wheel-to-list scrolling and native winit event conversion remain follow-up integration tasks.
