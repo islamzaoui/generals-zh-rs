@@ -91,7 +91,7 @@ impl UiTransitionStyle {
         let progress = frame as f32 / self.frame_length().max(1) as f32;
         let progress = progress.clamp(0.0, 1.0);
         match self {
-            Self::WindowFade | Self::ScreenFade | Self::FullFade => UiTransitionVisual {
+            Self::WindowFade => UiTransitionVisual {
                 opacity: progress,
                 ..UiTransitionVisual::default()
             },
