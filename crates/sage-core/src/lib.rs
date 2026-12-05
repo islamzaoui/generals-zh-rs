@@ -6,15 +6,12 @@
 
 #![warn(missing_docs)]
 
-#[path = "bit-flags.rs"]
 pub mod bit_flags;
 pub mod crc32;
-#[path = "name-key.rs"]
 pub mod name_key;
 pub mod random;
 pub mod strings;
 pub mod subsystem;
-#[path = "unicode-string.rs"]
 mod unicode_string;
 
 pub use bit_flags::BitFlags;
