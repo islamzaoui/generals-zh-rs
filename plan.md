@@ -49,7 +49,7 @@ Detailed spec: [`docs/sage-engine-porting.md`](docs/sage-engine-porting.md) | [`
 - [x] **2.3 Renderer (`sage-render`)**:
   - [x] Initialize the `wgpu` adapter/device/surface, depth target, camera/model/bone/texture bind groups, and a cross-platform scene pipeline.
   - [x] Implement W3D vertex/index upload, a bounded single-bone palette path, TGA (grayscale/16/24/32-bit and RLE) and DDS (BC1/BC2/BC3 and 32-bit masked pixels) decoding/upload, heightmap mesh generation, four-layer texture splatting, dynamic water geometry, projected planar shadows, road/bridge ribbons, and sprite quad batching.
-  - [x] Complete retail fixed-function material mapping (depth/blend/color masks, all detail operations, primary/secondary gradients, fog modes, two W3D mappers, specular power), all four material texture stages, iterative hierarchy evaluation with inherited pivot visibility, specialized scene queues, and one-frame prepared W3D submission from the live client.
+  - [x] Complete retail fixed-function material mapping (depth/blend, WW3D2-inferred fog modes, all detail operations, primary/secondary gradients, two W3D mappers, specular power; obsolete serialized ColorMask/FogFunc bytes are ignored), all four material texture stages, iterative hierarchy evaluation with inherited pivot visibility, specialized scene queues, and one-frame prepared W3D submission from the live client.
 - [ ] **2.4 Audio (`sage-audio`)**: Port `AudioManager` and `OpenAL`/`Miles` semantics onto `kira` (2D/3D spatial SFX, speech, music streaming, `.wav`/`.mp3`).
 - [ ] **2.5 Video (`sage-video`)**: Implement video stream decoder interface (Bink `.bik` replacement/adapter) for intro and campaign briefings.
 

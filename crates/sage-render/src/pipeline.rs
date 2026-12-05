@@ -135,7 +135,7 @@ pub(crate) struct MaterialUniform {
     pub flags0: [u32; 4],
     /// Stage count, detail-color, detail-alpha, post-detail-color operations.
     pub flags1: [u32; 4],
-    /// Post-detail-alpha operation, pass kind, fog function, and color-write mask.
+    /// Post-detail-alpha operation, pass kind, inferred fog mode, and reserved value.
     pub flags2: [u32; 4],
     /// Render time in seconds for animated texture mappers.
     pub mapper_time: [f32; 4],
@@ -175,8 +175,8 @@ impl MaterialUniform {
             flags2: [
                 u32::from(shader.post_detail_alpha_function),
                 pass_kind as u32,
-                u32::from(shader.fog_function),
-                u32::from(shader.color_mask),
+                u32::from(retail_fog_function(shader)),
+                0,
             ],
             mapper_time: [time_seconds, 0.0, 0.0, 0.0],
             light_direction: [
@@ -227,7 +227,8 @@ pub(crate) fn source_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
         0 => wgpu::BlendFactor::Zero,
         1 => wgpu::BlendFactor::One,
         2 => wgpu::BlendFactor::SrcAlpha,
-        3 => wgpu::BlendFactor::OneMinusSrcAlpha,
+        // WW3D2 maps the fourth source value to D3DBLEND_DESTCOLOR.
+        3 => wgpu::BlendFactor::Dst,
         _ => return None,
     })
 }
@@ -244,6 +245,20 @@ pub(crate) fn destination_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
     })
 }
 
+/// Infers WW3D2's fog mode from the source/destination blend pair.
+///
+/// The serialized FogFunc byte is obsolete. Runtime materials select standard,
+/// fragment-scale, or white fog from these blend combinations.
+pub(crate) fn retail_fog_function(shader: W3dShader) -> u8 {
+    match (shader.source_blend, shader.destination_blend) {
+        (0, 2) => 3,
+        (1, 0) => 1,
+        (1, 1 | 3) => 2,
+        (2, 5) | (3, 4) => 1,
+        _ => 0,
+    }
+}
+
 /// Validates every fixed-function W3D shader field consumed by the renderer.
 ///
 /// Returns an error for an enum value which cannot be represented by the pipeline
@@ -251,8 +266,6 @@ pub(crate) fn destination_blend_factor(value: u8) -> Option<wgpu::BlendFactor> {
 pub(crate) fn validate_shader_state(state: W3dShader) -> Result<(), RenderError> {
     if depth_compare(state.depth_compare).is_none()
         || state.depth_mask > 1
-        || state.color_mask > 1
-        || state.fog_function > 3
         || state.alpha_test > 1
         || state.texturing > 1
         || state.primary_gradient > 5
@@ -265,21 +278,13 @@ pub(crate) fn validate_shader_state(state: W3dShader) -> Result<(), RenderError>
         || destination_blend_factor(state.destination_blend).is_none()
     {
         return Err(RenderError::InvalidShaderState(
-            "unknown W3D depth, blend, fog, gradient, detail, or mask value",
+            "unknown W3D depth, blend, gradient, or detail value",
         ));
     }
     Ok(())
 }
 
-pub(crate) fn color_write_mask(value: u8) -> Option<wgpu::ColorWrites> {
-    match value {
-        0 => Some(wgpu::ColorWrites::empty()),
-        1 => Some(wgpu::ColorWrites::ALL),
-        _ => None,
-    }
-}
-
-pub(crate) fn create_material_pipeline_for_pass(
+ pub(crate) fn create_material_pipeline_for_pass(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,
@@ -297,9 +302,7 @@ pub(crate) fn create_material_pipeline_for_pass(
     let destination = destination_blend_factor(state.destination_blend).ok_or(
         RenderError::InvalidShaderState("unknown destination blend value"),
     )?;
-    let write_mask = color_write_mask(state.color_mask).ok_or(RenderError::InvalidShaderState(
-        "unknown W3D color-write mask",
-    ))?;
+ 
     let w3d_blend = if source == wgpu::BlendFactor::One && destination == wgpu::BlendFactor::Zero {
         None
     } else {
@@ -377,7 +380,7 @@ pub(crate) fn create_material_pipeline_for_pass(
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
                     blend,
-                    write_mask,
+                    write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
             multiview: None,
@@ -405,16 +408,19 @@ mod shader_validation_tests {
 
 #[cfg(test)]
 mod shader_state_tests {
-    use super::{color_write_mask, validate_shader_state};
+    use super::{
+        destination_blend_factor, retail_fog_function, source_blend_factor, validate_shader_state,
+    };
     use sage_w3d::W3dShader;
 
     fn shader() -> W3dShader {
         W3dShader {
             depth_compare: 3,
             depth_mask: 1,
-            color_mask: 1,
+            // WW3D2 ignores these two serialized compatibility bytes.
+            color_mask: 255,
             destination_blend: 0,
-            fog_function: 1,
+            fog_function: 255,
             primary_gradient: 1,
             secondary_gradient: 1,
             source_blend: 1,
@@ -432,13 +438,13 @@ mod shader_state_tests {
     #[test]
     fn accepts_all_supported_retail_material_functions() {
         assert!(validate_shader_state(shader()).is_ok());
-        assert_eq!(color_write_mask(0), Some(wgpu::ColorWrites::empty()));
-        assert_eq!(color_write_mask(1), Some(wgpu::ColorWrites::ALL));
-        assert_eq!(color_write_mask(2), None);
+        // Obsolete ColorMask and FogFunc bytes do not invalidate a retail shader.
+        assert_eq!(shader().color_mask, 255);
+        assert_eq!(shader().fog_function, 255);
     }
 
     #[test]
-    fn rejects_unknown_material_functions_and_masks() {
+    fn rejects_unknown_live_material_functions() {
         let mut invalid = shader();
         invalid.fog_function = 4;
         assert!(validate_shader_state(invalid).is_err());
@@ -448,9 +454,42 @@ mod shader_state_tests {
         invalid = shader();
         invalid.detail_alpha_function = 4;
         assert!(validate_shader_state(invalid).is_err());
-        invalid = shader();
-        invalid.color_mask = 2;
-        assert!(validate_shader_state(invalid).is_err());
+    }
+
+    #[test]
+    fn source_and_destination_blends_follow_the_ww3d2_lookup_tables() {
+        assert_eq!(source_blend_factor(0), Some(wgpu::BlendFactor::Zero));
+        assert_eq!(source_blend_factor(1), Some(wgpu::BlendFactor::One));
+        assert_eq!(source_blend_factor(2), Some(wgpu::BlendFactor::SrcAlpha));
+        assert_eq!(source_blend_factor(3), Some(wgpu::BlendFactor::Dst));
+        assert_eq!(source_blend_factor(4), None);
+        assert_eq!(destination_blend_factor(2), Some(wgpu::BlendFactor::Src));
+        assert_eq!(destination_blend_factor(6), Some(wgpu::BlendFactor::Src));
+        assert_eq!(destination_blend_factor(7), None);
+    }
+
+    #[test]
+    fn retail_fog_is_inferred_from_blend_combinations() {
+        let mut state = shader();
+        state.source_blend = 0;
+        state.destination_blend = 2;
+        assert_eq!(retail_fog_function(state), 3);
+        state.source_blend = 1;
+        state.destination_blend = 0;
+        assert_eq!(retail_fog_function(state), 1);
+        state.destination_blend = 1;
+        assert_eq!(retail_fog_function(state), 2);
+        state.destination_blend = 3;
+        assert_eq!(retail_fog_function(state), 2);
+        state.source_blend = 2;
+        state.destination_blend = 5;
+        assert_eq!(retail_fog_function(state), 1);
+        state.source_blend = 3;
+        state.destination_blend = 4;
+        assert_eq!(retail_fog_function(state), 1);
+        state.source_blend = 2;
+        state.destination_blend = 2;
+        assert_eq!(retail_fog_function(state), 0);
     }
 }
 
@@ -474,7 +513,7 @@ mod w3d_enum_tests {
 
 #[cfg(test)]
 mod lighting_tests {
-    use super::{MaterialUniform, RenderLighting, RenderPassKind};
+    use super::{retail_fog_function, MaterialUniform, RenderLighting, RenderPassKind};
     use sage_w3d::W3dShader;
 
     fn shader() -> W3dShader {
@@ -541,7 +580,10 @@ mod lighting_tests {
             MaterialUniform::from_shader(shader(), 3, RenderPassKind::Terrain, 12.5, lighting);
         assert_eq!(uniform.flags0, [1, 1, 0, 1]);
         assert_eq!(uniform.flags1[0], 3);
-        assert_eq!(uniform.flags2, [1, RenderPassKind::Terrain as u32, 0, 0]);
+        assert_eq!(
+            uniform.flags2,
+            [1, RenderPassKind::Terrain as u32, retail_fog_function(shader()), 0]
+        );
         assert_eq!(uniform.mapper_time[0], 12.5);
         assert_eq!(uniform.light_color, [0.5, 0.6, 0.7, 1.0]);
         assert_eq!(uniform.ambient_color, [0.1, 0.2, 0.3, 1.0]);

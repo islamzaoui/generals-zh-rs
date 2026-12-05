@@ -1026,12 +1026,11 @@ mod visibility_tests {
     #[test]
     fn missing_bone_palette_entries_are_rejected() {
         assert!(validate_skin_palette(&[0, 1], 2).is_ok());
-        assert_eq!(
+        assert!(matches!(
             validate_skin_palette(&[0, 2], 2),
-            Err(RenderError::InvalidMesh(
-                "vertex references a bone outside the 2-entry skinning palette".into()
-            ))
-        );
+            Err(RenderError::InvalidMesh(message))
+                if message == "vertex references a bone outside the 2-entry skinning palette"
+        ));
     }
 }
 

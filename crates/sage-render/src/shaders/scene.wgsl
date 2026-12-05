@@ -61,6 +61,8 @@ struct VertexInput {
     @location(17) material_flags: u32,
 };
 
+const W3D_ALPHA_TEST_REFERENCE: f32 = 96.0 / 255.0;
+
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) uv0: vec2<f32>,
@@ -259,7 +261,7 @@ fn apply_w3d_fog(
     switch function {
         case 1u: { return mix(fragment, fog_color, fog_factor); }
         case 2u: { return fragment * (1.0 - fog_factor); }
-        case 3u: { return fog_color * fog_factor; }
+        case 3u: { return mix(fragment, vec3<f32>(1.0), fog_factor); }
         default: { return fragment; }
     }
 }
@@ -353,13 +355,16 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
                 water_color.a
             );
         }
+        if material.flags0.z != 0u && water_color.a < W3D_ALPHA_TEST_REFERENCE {
+            discard;
+        }
         return water_color;
     }
 
     // UI sprites and projected shadows retain their authored flat color;
     // they are not world-lit surfaces.
     if material.flags2.y == 3u || material.flags2.y == 4u {
-        if material.flags0.z != 0u && color.a < 0.5 {
+        if material.flags0.z != 0u && color.a < W3D_ALPHA_TEST_REFERENCE {
             discard;
         }
         return color;
@@ -405,7 +410,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
             );
         }
     }
-    if material.flags0.z != 0u && color.a < 0.5 {
+    if material.flags0.z != 0u && color.a < W3D_ALPHA_TEST_REFERENCE {
         discard;
     }
     return color;
