@@ -35,7 +35,7 @@ It is an **enhanced standalone game, not a retail-compatible build**: it does no
 
 ## CI
 
-GitHub Actions runs the file-length lint (`scripts/check-file-length.sh`, max 500 lines per `.rs` file), `cargo clippy`, and `cargo test` over this repo's own crates and uploads the output as the `ci-report` artifact (start with `summary.md`). It exists so agents without a Rust toolchain can read lint/test errors.
+GitHub Actions runs the file-length lint (`scripts/check-file-length.sh`, max 500 lines per `.rs` file), `cargo clippy`, and `cargo test` over this repo's own crates and uploads only the issues as a single unzipped text artifact, `ci-issues.txt`. It exists so agents without a Rust toolchain can read lint/test errors.
 
 ## Legal Notice
 
