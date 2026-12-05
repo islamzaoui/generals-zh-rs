@@ -173,7 +173,11 @@ fn mapper_config(
         }
         // CLASSIC_ENVIRONMENT, ENVIRONMENT, AXIAL, ANIMATING_1D and the
         // obsolete SILHOUETTE mapper have no numeric arguments in WW3D2.
-        0 | 2 | 3 | 5 | 6 | 7 | 14 | 15 => {}
+        0 | 2 | 3 | 5 | 6 | 7 => {}
+        // World-space environment mappers default to the Z axis and accept Axis=X/Y/Z.
+        14 | 15 => {
+            extra[2] = mapper_axis(arguments);
+        }
         // SCALE.
         8 => {}
         // GRID and the four animated environment-grid variants.
