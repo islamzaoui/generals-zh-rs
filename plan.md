@@ -81,7 +81,8 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] Font cache keys, four resolution scaling modes, grayscale glyph atlas packing, measurement, wrapping, and `DisplayString` edit state.
   - [x] `Mouse.ini` cursor definitions with upstream frame limits, TGA sequence naming, FPS, looping, and hot spots.
   - [x] `MappedImage` UV regions, case-insensitive collection, rotated-image orientation, and arbitrary-corner sprite UVs.
-  - [ ] Platform font rasterizer/resource mounting and GPU atlas upload/draw integration; W3D model/animation cursor path.
+  - [x] Platform OpenType font-file registration and glyph rasterization through `ab_glyph`, returning the renderer-neutral glyph metrics and grayscale bitmaps expected by `FontLibrary`.
+  - [ ] Launcher font discovery from `Language.ini`/local font resources, GPU atlas upload/draw integration, and W3D model/animation cursor path.
 - [ ] **3.4 UI Gadgets**: Typed runtime state and input now cover push buttons, check boxes, radio buttons, horizontal/vertical sliders, static text, progress bars, entry fields, scroll list boxes, combo boxes, and tab controls. Gadget draw-state rendering, shell callback translation, and full row/cell list rendering remain.
   - [x] Shared typed input, state accessors, label setters, and game-facing selection/slider/focus messages.
   - [x] Push-button, checkbox, radio, slider, static-text, and progress-bar behavior with validation tests.
