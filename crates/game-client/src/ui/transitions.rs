@@ -156,7 +156,7 @@ impl TransitionGroupState {
 
     fn append_visuals(&self, visuals: &mut BTreeMap<WindowId, UiTransitionVisual>) {
         for window in &self.windows {
-            if window.started {
+            if window.started && !window.finished {
                 visuals.insert(window.window, window.visual);
             }
         }
