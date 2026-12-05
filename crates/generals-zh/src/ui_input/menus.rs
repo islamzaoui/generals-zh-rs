@@ -28,7 +28,10 @@ pub fn load_main_menu_layout(
     let Some(layout) = load_layout_from_vfs(path, vfs, ui, callbacks, size, game_text) else {
         return;
     };
-    callbacks.main_menu_root = ui.window_manager().find_window("MainMenu.wnd:MainMenuParent");
+    callbacks.main_menu_root = ui
+        .window_manager()
+        .layout_roots(layout)
+        .and_then(|roots| roots.first().copied());
     for suffix in ["MapBorder", "MapBorder1", "MapBorder3", "MapBorder4"] {
         set_menu_dropdown(ui, suffix, false);
     }
