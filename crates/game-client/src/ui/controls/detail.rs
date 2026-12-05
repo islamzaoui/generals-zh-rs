@@ -13,6 +13,8 @@ pub(super) fn draw_check_box(
     checked: bool,
     enabled: bool,
     hovered: bool,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let edge = 13.0_f32.min(bounds.height.saturating_sub(4).max(8) as f32);
     let x = bounds.x as f32 + 4.0;
@@ -22,8 +24,8 @@ pub(super) fn draw_check_box(
     } else {
         ColorRgba::new(88, 88, 88, 255)
     };
-    sprites::push_ui_rect(batches, [x, y], [edge, edge], border)?;
-    sprites::push_ui_rect(
+    sprites::push_ui_rect_with_opacity(batches, [x, y], [edge, edge], border, opacity)?;
+    sprites::push_ui_rect_with_opacity(
         batches,
         [x + 1.0, y + 1.0],
         [edge - 2.0, edge - 2.0],
@@ -32,14 +34,14 @@ pub(super) fn draw_check_box(
         } else {
             ColorRgba::new(217, 221, 224, 255)
         },
-    )?;
+    , opacity)?;
     if checked {
-        sprites::push_ui_rect(
+        sprites::push_ui_rect_with_opacity(
             batches,
             [x + 3.0, y + 3.0],
             [edge - 6.0, edge - 6.0],
             ColorRgba::new(35, 68, 96, 255),
-        )?;
+        , opacity)?;
     }
     Ok(())
 }
@@ -51,11 +53,13 @@ pub(super) fn draw_radio_button(
     selected: bool,
     enabled: bool,
     hovered: bool,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let edge = 13.0_f32.min(bounds.height.saturating_sub(4).max(8) as f32);
     let x = bounds.x as f32 + 4.0;
     let y = bounds.y as f32 + ((bounds.height as f32 - edge) * 0.5);
-    sprites::push_ui_rect(
+    sprites::push_ui_rect_with_opacity(
         batches,
         [x, y],
         [edge, edge],
@@ -64,8 +68,8 @@ pub(super) fn draw_radio_button(
         } else {
             ColorRgba::new(90, 90, 90, 255)
         },
-    )?;
-    sprites::push_ui_rect(
+    , opacity)?;
+    sprites::push_ui_rect_with_opacity(
         batches,
         [x + 2.0, y + 2.0],
         [edge - 4.0, edge - 4.0],
@@ -74,14 +78,14 @@ pub(super) fn draw_radio_button(
         } else {
             ColorRgba::new(230, 232, 234, 255)
         },
-    )?;
+    , opacity)?;
     if selected {
-        sprites::push_ui_rect(
+        sprites::push_ui_rect_with_opacity(
             batches,
             [x + 4.0, y + 4.0],
             [edge - 8.0, edge - 8.0],
             ColorRgba::new(35, 82, 124, 255),
-        )?;
+        , opacity)?;
     }
     Ok(())
 }
@@ -92,6 +96,8 @@ pub(super) fn draw_slider(
     bounds: WindowBounds,
     kind: GadgetType,
     values: Option<(i32, i32, i32)>,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let Some((min, max, value)) = values else {
         return Ok(());
@@ -113,39 +119,39 @@ pub(super) fn draw_slider(
             let track_width = (width - 16.0).max(1.0);
             let track_x = x + 8.0;
             let track_y = y + (height - 4.0) * 0.5;
-            sprites::push_ui_rect(batches, [track_x, track_y], [track_width, 4.0], track)?;
-            sprites::push_ui_rect(
+            sprites::push_ui_rect_with_opacity(batches, [track_x, track_y], [track_width, 4.0], track, opacity)?;
+            sprites::push_ui_rect_with_opacity(
                 batches,
                 [track_x, track_y],
                 [track_width * fraction, 4.0],
                 fill,
-            )?;
+            , opacity)?;
             let thumb_x = track_x + (track_width - 10.0).max(0.0) * fraction;
-            sprites::push_ui_rect(
+            sprites::push_ui_rect_with_opacity(
                 batches,
                 [thumb_x, y + (height - 16.0) * 0.5],
                 [10.0, 16.0_f32.min(height)],
                 thumb,
-            )?;
+            , opacity)?;
         }
         GadgetType::VerticalSlider => {
             let track_height = (height - 16.0).max(1.0);
             let track_y = y + 8.0;
             let track_x = x + (width - 4.0) * 0.5;
-            sprites::push_ui_rect(batches, [track_x, track_y], [4.0, track_height], track)?;
-            sprites::push_ui_rect(
+            sprites::push_ui_rect_with_opacity(batches, [track_x, track_y], [4.0, track_height], track, opacity)?;
+            sprites::push_ui_rect_with_opacity(
                 batches,
                 [track_x, track_y + track_height * (1.0 - fraction)],
                 [4.0, track_height * fraction],
                 fill,
-            )?;
+            , opacity)?;
             let thumb_y = track_y + (track_height - 10.0).max(0.0) * (1.0 - fraction);
-            sprites::push_ui_rect(
+            sprites::push_ui_rect_with_opacity(
                 batches,
                 [x + (width - 16.0) * 0.5, thumb_y],
                 [16.0_f32.min(width), 10.0],
                 thumb,
-            )?;
+            , opacity)?;
         }
         _ => {}
     }
@@ -157,23 +163,25 @@ pub(super) fn draw_progress(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
     progress: u8,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let x = bounds.x as f32;
     let y = bounds.y as f32;
     let width = (bounds.width - 2).max(1) as f32;
     let height = (bounds.height - 2).max(1) as f32;
-    sprites::push_ui_rect(
+    sprites::push_ui_rect_with_opacity(
         batches,
         [x + 1.0, y + 1.0],
         [width, height],
         ColorRgba::new(32, 42, 51, 255),
-    )?;
-    sprites::push_ui_rect(
+    , opacity)?;
+    sprites::push_ui_rect_with_opacity(
         batches,
         [x + 1.0, y + 1.0],
         [width * f32::from(progress) / 100.0, height],
         ColorRgba::new(72, 132, 166, 255),
-    )
+    , opacity)
 }
 
 #[allow(clippy::cast_precision_loss)]
@@ -188,6 +196,8 @@ pub(super) fn draw_list_box(
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
     text_color: ColorRgba,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let visible_rows = config.map_or(0, |value| value.visible_rows);
     let row_height = config.map_or(20, |value| value.row_height).max(1);
@@ -204,12 +214,12 @@ pub(super) fn draw_list_box(
             height,
         };
         if selection.contains(&index) {
-            sprites::push_ui_rect(
+            sprites::push_ui_rect_with_opacity(
                 batches,
                 [row_bounds.x as f32, row_bounds.y as f32],
                 [row_bounds.width as f32, row_bounds.height as f32],
                 ColorRgba::new(51, 91, 126, 230),
-            )?;
+            , opacity)?;
         }
         if let Some(key) = key {
             sprites::push_window_text(
@@ -240,16 +250,18 @@ pub(super) fn draw_combo_box(
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
     text_color: ColorRgba,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let arrow_width = 14.0_f32.min(bounds.width as f32);
     let arrow_x = bounds.x as f32 + bounds.width as f32 - arrow_width;
     let arrow_y = bounds.y as f32 + (bounds.height as f32 - 5.0) * 0.5;
-    sprites::push_ui_rect(
+    sprites::push_ui_rect_with_opacity(
         batches,
         [arrow_x, arrow_y],
         [arrow_width, 5.0],
         ColorRgba::new(93, 105, 116, 255),
-    )?;
+    , opacity)?;
     if !open {
         return Ok(());
     }
@@ -264,7 +276,7 @@ pub(super) fn draw_combo_box(
             width: bounds.width,
             height: row_height,
         };
-        sprites::push_ui_rect(
+        sprites::push_ui_rect_with_opacity(
             batches,
             [row_bounds.x as f32, row_bounds.y as f32],
             [row_bounds.width as f32, row_bounds.height as f32],
@@ -273,7 +285,7 @@ pub(super) fn draw_combo_box(
             } else {
                 ColorRgba::new(29, 37, 46, 245)
             },
-        )?;
+        , opacity)?;
         if let Some(key) = key {
             sprites::push_window_text(
                 batches,
@@ -303,6 +315,8 @@ pub(super) fn draw_tab_control(
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
     text_color: ColorRgba,
+,
+    opacity: f32
 ) -> Result<(), RenderError> {
     let Some(config) = config else {
         return Ok(());
@@ -357,7 +371,7 @@ pub(super) fn draw_tab_control(
         } else {
             [config.tab_width, config.tab_height]
         };
-        sprites::push_ui_rect(
+        sprites::push_ui_rect_with_opacity(
             batches,
             [position[0] as f32, position[1] as f32],
             [size[0] as f32, size[1] as f32],
@@ -366,7 +380,7 @@ pub(super) fn draw_tab_control(
             } else {
                 ColorRgba::new(36, 47, 58, 255)
             },
-        )?;
+        , opacity)?;
         if let (Some(child), Some(key)) = (child, key) {
             let label = ui
                 .window_manager()
