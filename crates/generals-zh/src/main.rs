@@ -13,13 +13,9 @@ use std::{
 use game_client::{GameClientRenderer, PreparedW3dMesh};
 use glam::{Mat4, Vec3};
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
-use sage_render::{
-    RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose,
-};
+use sage_render::{RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose};
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
-use sage_w3d::{
-    W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets,
-};
+use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
 use winit::{dpi::PhysicalSize, window::Window};
 
@@ -53,7 +49,12 @@ impl ClientApplication {
         let radius = model.radius.max(0.25);
         let eye = Vec3::new(radius * 2.5, -radius * 3.5, radius * 1.7);
         let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::Z);
-        let projection = Mat4::perspective_rh(50.0_f32.to_radians(), aspect, (radius * 0.005).max(0.001), radius * 40.0);
+        let projection = Mat4::perspective_rh(
+            50.0_f32.to_radians(),
+            aspect,
+            (radius * 0.005).max(0.001),
+            radius * 40.0,
+        );
         if let Err(failure) = renderer.set_camera(projection * view, eye) {
             error!(%failure, "Could not update the W3D scene camera");
             self.failed.store(true, Ordering::Release);
@@ -61,7 +62,11 @@ impl ClientApplication {
     }
 
     fn load_first_renderable_mesh(&self, renderer: &GameClientRenderer) -> Option<LoadedModel> {
-        for path in self.vfs.virtual_paths().filter(|path| path.ends_with(".w3d")) {
+        for path in self
+            .vfs
+            .virtual_paths()
+            .filter(|path| path.ends_with(".w3d"))
+        {
             let bytes = match self.vfs.read(path) {
                 Ok(Some(bytes)) => bytes,
                 Ok(None) => continue,
@@ -92,7 +97,9 @@ impl ClientApplication {
 
             let hierarchy = assets.iter().find_map(|asset| match asset {
                 W3dAsset::Hierarchy(hierarchy)
-                    if hierarchy.name.eq_ignore_ascii_case(&source_mesh.container_name) =>
+                    if hierarchy
+                        .name
+                        .eq_ignore_ascii_case(&source_mesh.container_name) =>
                 {
                     Some(hierarchy.clone())
                 }
@@ -101,12 +108,16 @@ impl ClientApplication {
             let animation = hierarchy.as_ref().and_then(|hierarchy| {
                 assets.iter().find_map(|asset| match asset {
                     W3dAsset::Animation(animation)
-                        if animation.hierarchy_name.eq_ignore_ascii_case(&hierarchy.name) =>
+                        if animation
+                            .hierarchy_name
+                            .eq_ignore_ascii_case(&hierarchy.name) =>
                     {
                         Some(LoadedAnimation::Classic(animation.clone()))
                     }
                     W3dAsset::CompressedAnimation(animation)
-                        if animation.hierarchy_name.eq_ignore_ascii_case(&hierarchy.name) =>
+                        if animation
+                            .hierarchy_name
+                            .eq_ignore_ascii_case(&hierarchy.name) =>
                     {
                         Some(LoadedAnimation::Compressed(animation.clone()))
                     }
@@ -124,9 +135,10 @@ impl ClientApplication {
             };
 
             let center = Vec3::from_array(source_mesh.sphere_center);
-            let bounds = Vec3::from_array(source_mesh.bounds_max)
-                - Vec3::from_array(source_mesh.bounds_min);
-            let radius = if source_mesh.sphere_radius.is_finite() && source_mesh.sphere_radius > 0.0 {
+            let bounds =
+                Vec3::from_array(source_mesh.bounds_max) - Vec3::from_array(source_mesh.bounds_min);
+            let radius = if source_mesh.sphere_radius.is_finite() && source_mesh.sphere_radius > 0.0
+            {
                 source_mesh.sphere_radius
             } else {
                 (bounds.length() * 0.5).max(0.5)
@@ -204,15 +216,16 @@ impl PlatformEventHandler for ClientApplication {
                 info!("WGPU renderer initialized for the live game client");
                 self.model = self.load_first_renderable_mesh(&renderer);
                 if let Some(model) = &self.model {
-                    model.mesh.set_transform(
-                        renderer.renderer(),
-                        Mat4::from_translation(-model.center),
-                    );
+                    model
+                        .mesh
+                        .set_transform(renderer.renderer(), Mat4::from_translation(-model.center));
                     self.renderer = Some(renderer);
                     self.update_camera(window.inner_size());
                     info!("W3D scene rendering is ready");
                 } else {
-                    warn!("No renderable W3D mesh with supported material passes was found; showing the empty scene");
+                    warn!(
+                        "No renderable W3D mesh with supported material passes was found; showing the empty scene"
+                    );
                     self.renderer = Some(renderer);
                 }
             }
@@ -235,7 +248,9 @@ impl PlatformEventHandler for ClientApplication {
             self.render_model();
             return;
         }
-        let Some(renderer) = self.renderer.as_mut() else { return; };
+        let Some(renderer) = self.renderer.as_mut() else {
+            return;
+        };
         if let Err(failure) = renderer.render(
             [0.025, 0.035, 0.055, 1.0],
             &sage_render::RenderScene {

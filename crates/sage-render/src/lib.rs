@@ -13,10 +13,13 @@ mod texture;
 pub use batch::{BridgeMesh, RoadMesh, ShadowMesh, SpriteBatch, SpriteQuad, WaterMesh};
 pub use mesh::{GpuMaterialBatch, GpuMesh, MAX_SKIN_BONES, RenderVertex};
 pub use pipeline::{RenderLighting, RenderPassKind};
+pub use pose::{PoseError, W3dAnimationRef, W3dPose, evaluate_pose};
 pub use renderer::{MeshDraw, RenderScene, RendererConfig, WgpuRenderer};
-pub use pose::{evaluate_pose, PoseError, W3dAnimationRef, W3dPose};
 pub use terrain::TerrainMesh;
-pub use texture::{GpuTexture, GpuTextureSet, TextureError, TextureFormat, TextureImage, TextureMip, decode_dds, decode_tga};
+pub use texture::{
+    GpuTexture, GpuTextureSet, TextureError, TextureFormat, TextureImage, TextureMip, decode_dds,
+    decode_tga,
+};
 
 /// Rendering errors.
 #[derive(Debug, thiserror::Error)]

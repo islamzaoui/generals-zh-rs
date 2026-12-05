@@ -5,7 +5,10 @@
 //! and adaptive-delta channels are 11..=14.
 
 use glam::{EulerRot, Mat4, Quat, Vec3};
-use sage_w3d::{W3dAnimation, W3dBitChannel, W3dCompressedAnimation, W3dCompressedBitChannel, W3dCompressedChannel, W3dHierarchy, W3dPivot};
+use sage_w3d::{
+    W3dAnimation, W3dBitChannel, W3dCompressedAnimation, W3dCompressedBitChannel,
+    W3dCompressedChannel, W3dHierarchy, W3dPivot,
+};
 
 /// An animation stream which can be evaluated against a W3D hierarchy.
 #[derive(Debug, Clone, Copy)]
@@ -79,15 +82,27 @@ pub fn evaluate_pose(
     }
     match animation {
         Some(W3dAnimationRef::Classic(anim)) => {
-            if anim.decoded_channels.iter().any(|channel| channel.pivot as usize >= count)
-                || anim.decoded_bit_channels.iter().any(|channel| channel.pivot as usize >= count)
+            if anim
+                .decoded_channels
+                .iter()
+                .any(|channel| channel.pivot as usize >= count)
+                || anim
+                    .decoded_bit_channels
+                    .iter()
+                    .any(|channel| channel.pivot as usize >= count)
             {
                 return Err(PoseError::InvalidPivot(count));
             }
         }
         Some(W3dAnimationRef::Compressed(anim)) => {
-            if anim.decoded_channels.iter().any(|channel| channel.pivot as usize >= count)
-                || anim.decoded_bit_channels.iter().any(|channel| channel.pivot as usize >= count)
+            if anim
+                .decoded_channels
+                .iter()
+                .any(|channel| channel.pivot as usize >= count)
+                || anim
+                    .decoded_bit_channels
+                    .iter()
+                    .any(|channel| channel.pivot as usize >= count)
             {
                 return Err(PoseError::InvalidPivot(count));
             }
@@ -119,26 +134,48 @@ pub fn evaluate_pose(
                 let mut translation = Vec3::ZERO;
                 let mut euler = Vec3::ZERO;
                 let mut quaternion = None;
-                for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
+                for channel in anim
+                    .decoded_channels
+                    .iter()
+                    .filter(|c| c.pivot as usize == index)
+                {
                     match channel.flags {
                         0..=2 => {
-                            let values = sample_classic(&channel.values, channel.first_frame, channel.last_frame, frame);
-                            translation[channel.flags as usize] = values.first().copied().unwrap_or(0.0);
+                            let values = sample_classic(
+                                &channel.values,
+                                channel.first_frame,
+                                channel.last_frame,
+                                frame,
+                            );
+                            translation[channel.flags as usize] =
+                                values.first().copied().unwrap_or(0.0);
                         }
                         3..=5 => {
-                            let values = sample_classic(&channel.values, channel.first_frame, channel.last_frame, frame);
-                            euler[(channel.flags - 3) as usize] = values.first().copied().unwrap_or(0.0);
+                            let values = sample_classic(
+                                &channel.values,
+                                channel.first_frame,
+                                channel.last_frame,
+                                frame,
+                            );
+                            euler[(channel.flags - 3) as usize] =
+                                values.first().copied().unwrap_or(0.0);
                         }
                         6 => {
                             quaternion = Some(sample_classic_quaternion(
-                                &channel.values, channel.first_frame, channel.last_frame, frame,
+                                &channel.values,
+                                channel.first_frame,
+                                channel.last_frame,
+                                frame,
                             )?);
                         }
                         _ => {}
                     }
                 }
-                let rotation = quaternion.unwrap_or_else(|| Quat::from_euler(EulerRot::XYZ, euler.x, euler.y, euler.z));
-                let visibility = anim.decoded_bit_channels.iter()
+                let rotation = quaternion
+                    .unwrap_or_else(|| Quat::from_euler(EulerRot::XYZ, euler.x, euler.y, euler.z));
+                let visibility = anim
+                    .decoded_bit_channels
+                    .iter()
                     .filter(|c| c.pivot as usize == index)
                     .fold(true, |_, channel| sample_classic_visibility(channel, frame));
                 (translation, rotation, visibility)
@@ -146,31 +183,50 @@ pub fn evaluate_pose(
             Some(W3dAnimationRef::Compressed(anim)) => {
                 let mut translation = Vec3::ZERO;
                 let mut quaternion = None;
-                for channel in anim.decoded_channels.iter().filter(|c| c.pivot as usize == index) {
+                for channel in anim
+                    .decoded_channels
+                    .iter()
+                    .filter(|c| c.pivot as usize == index)
+                {
                     match channel.flags {
                         7..=9 => {
                             let values = sample_compressed(channel, frame, frame_count);
-                            translation[(channel.flags - 7) as usize] = values.first().copied().unwrap_or(0.0);
+                            translation[(channel.flags - 7) as usize] =
+                                values.first().copied().unwrap_or(0.0);
                         }
                         11..=13 => {
                             let values = sample_compressed(channel, frame, frame_count);
-                            translation[(channel.flags - 11) as usize] = values.first().copied().unwrap_or(0.0);
+                            translation[(channel.flags - 11) as usize] =
+                                values.first().copied().unwrap_or(0.0);
                         }
                         10 | 14 => {
-                            quaternion = Some(sample_compressed_quaternion(channel, frame, frame_count)?);
+                            quaternion =
+                                Some(sample_compressed_quaternion(channel, frame, frame_count)?);
                         }
                         _ => {}
                     }
                 }
-                let visibility = anim.decoded_bit_channels.iter()
+                let visibility = anim
+                    .decoded_bit_channels
+                    .iter()
                     .filter(|c| c.pivot as usize == index)
-                    .fold(true, |_, channel| sample_compressed_visibility(channel, frame));
-                (translation, quaternion.unwrap_or(Quat::IDENTITY), visibility)
+                    .fold(true, |_, channel| {
+                        sample_compressed_visibility(channel, frame)
+                    });
+                (
+                    translation,
+                    quaternion.unwrap_or(Quat::IDENTITY),
+                    visibility,
+                )
             }
         };
         let bind_rotation = Quat::from_xyzw(
-            pivot.rotation[0], pivot.rotation[1], pivot.rotation[2], pivot.rotation[3],
-        ).normalize();
+            pivot.rotation[0],
+            pivot.rotation[1],
+            pivot.rotation[2],
+            pivot.rotation[3],
+        )
+        .normalize();
         let animated_rotation = (bind_rotation * rotation_delta).normalize();
         let translation = Vec3::from_array(pivot.translation) + translation_delta;
         let local = Mat4::from_rotation_translation(animated_rotation, translation);
@@ -188,7 +244,13 @@ pub fn evaluate_pose(
     let bind_locals: Vec<Mat4> = hierarchy.pivots.iter().map(pivot_matrix).collect();
     let mut bind_state = vec![0_u8; count];
     for index in 0..count {
-        resolve_world(index, hierarchy, &bind_locals, &mut bind_world, &mut bind_state)?;
+        resolve_world(
+            index,
+            hierarchy,
+            &bind_locals,
+            &mut bind_world,
+            &mut bind_state,
+        )?;
     }
 
     let mut skinning = Vec::with_capacity(count);
@@ -201,13 +263,22 @@ pub fn evaluate_pose(
         skinning.push(world[index] * inverse_bind);
     }
 
-    Ok(W3dPose { world_matrices: world, skinning_matrices: skinning, visible, frame })
+    Ok(W3dPose {
+        world_matrices: world,
+        skinning_matrices: skinning,
+        visible,
+        frame,
+    })
 }
 
 fn pivot_matrix(pivot: &W3dPivot) -> Mat4 {
     let rotation = Quat::from_xyzw(
-        pivot.rotation[0], pivot.rotation[1], pivot.rotation[2], pivot.rotation[3],
-    ).normalize();
+        pivot.rotation[0],
+        pivot.rotation[1],
+        pivot.rotation[2],
+        pivot.rotation[3],
+    )
+    .normalize();
     Mat4::from_rotation_translation(rotation, Vec3::from_array(pivot.translation))
 }
 
@@ -272,7 +343,9 @@ fn sample_compressed_quaternion(
         return Ok(Quat::IDENTITY);
     }
     if !channel.time_codes.is_empty() {
-        let upper = channel.time_codes.partition_point(|value| *value as f32 <= frame);
+        let upper = channel
+            .time_codes
+            .partition_point(|value| *value as f32 <= frame);
         let low = upper.saturating_sub(1).min(channel.values.len() - 1);
         let high = (low + 1).min(channel.values.len() - 1);
         if low == high || channel.binary_movement.get(low).copied().unwrap_or(false) {
@@ -280,7 +353,11 @@ fn sample_compressed_quaternion(
         }
         let t0 = channel.time_codes[low] as f32;
         let t1 = channel.time_codes[high] as f32;
-        let alpha = if t1 > t0 { ((frame - t0) / (t1 - t0)).clamp(0.0, 1.0) } else { 0.0 };
+        let alpha = if t1 > t0 {
+            ((frame - t0) / (t1 - t0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         return sample_quaternion_values(&channel.values, low, high, alpha);
     }
     let position = (frame.clamp(0.0, frame_count.saturating_sub(1) as f32)
@@ -322,8 +399,11 @@ fn sample_classic(values: &[Vec<f32>], first: u16, last: u16, frame: f32) -> Vec
     let low = (sample.floor() as usize).min(values.len() - 1);
     let high = (low + 1).min(values.len() - 1);
     let alpha = sample.fract();
-    values[low].iter().zip(&values[high])
-        .map(|(a, b)| a + (b - a) * alpha).collect()
+    values[low]
+        .iter()
+        .zip(&values[high])
+        .map(|(a, b)| a + (b - a) * alpha)
+        .collect()
 }
 
 fn sample_compressed(channel: &W3dCompressedChannel, frame: f32, frame_count: u32) -> Vec<f32> {
@@ -332,7 +412,9 @@ fn sample_compressed(channel: &W3dCompressedChannel, frame: f32, frame_count: u3
     }
     if !channel.time_codes.is_empty() {
         let time = frame.max(0.0);
-        let upper = channel.time_codes.partition_point(|value| *value as f32 <= time);
+        let upper = channel
+            .time_codes
+            .partition_point(|value| *value as f32 <= time);
         let low = upper.saturating_sub(1).min(channel.values.len() - 1);
         let high = (low + 1).min(channel.values.len() - 1);
         if low == high || channel.binary_movement.get(low).copied().unwrap_or(false) {
@@ -340,9 +422,16 @@ fn sample_compressed(channel: &W3dCompressedChannel, frame: f32, frame_count: u3
         }
         let t0 = channel.time_codes[low] as f32;
         let t1 = channel.time_codes[high] as f32;
-        let alpha = if t1 > t0 { ((time - t0) / (t1 - t0)).clamp(0.0, 1.0) } else { 0.0 };
-        return channel.values[low].iter().zip(&channel.values[high])
-            .map(|(a, b)| a + (b - a) * alpha).collect();
+        let alpha = if t1 > t0 {
+            ((time - t0) / (t1 - t0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        return channel.values[low]
+            .iter()
+            .zip(&channel.values[high])
+            .map(|(a, b)| a + (b - a) * alpha)
+            .collect();
     }
     let position = (frame.clamp(0.0, frame_count.saturating_sub(1) as f32)
         / frame_count.saturating_sub(1).max(1) as f32)
@@ -350,27 +439,39 @@ fn sample_compressed(channel: &W3dCompressedChannel, frame: f32, frame_count: u3
     let low = position.floor() as usize;
     let high = (low + 1).min(channel.values.len() - 1);
     let alpha = position.fract();
-    channel.values[low].iter().zip(&channel.values[high])
-        .map(|(a, b)| a + (b - a) * alpha).collect()
+    channel.values[low]
+        .iter()
+        .zip(&channel.values[high])
+        .map(|(a, b)| a + (b - a) * alpha)
+        .collect()
 }
 
 fn sample_classic_visibility(channel: &W3dBitChannel, frame: f32) -> bool {
     if frame < f32::from(channel.first_frame) || frame > f32::from(channel.last_frame) {
         return channel.default_value;
     }
-    channel.values.get((frame.floor() as u16 - channel.first_frame) as usize)
-        .copied().unwrap_or(channel.default_value)
+    channel
+        .values
+        .get((frame.floor() as u16 - channel.first_frame) as usize)
+        .copied()
+        .unwrap_or(channel.default_value)
 }
 
 fn sample_compressed_visibility(channel: &W3dCompressedBitChannel, frame: f32) -> bool {
     if channel.time_codes.is_empty() {
         return channel.default_value;
     }
-    let upper = channel.time_codes.partition_point(|value| *value as f32 <= frame);
+    let upper = channel
+        .time_codes
+        .partition_point(|value| *value as f32 <= frame);
     if upper == 0 {
         channel.default_value
     } else {
-        channel.values.get(upper - 1).copied().unwrap_or(channel.default_value)
+        channel
+            .values
+            .get(upper - 1)
+            .copied()
+            .unwrap_or(channel.default_value)
     }
 }
 
@@ -408,35 +509,52 @@ mod tests {
             pivot("child", 0, [0.0, 3.0, 0.0]),
         ]);
         let pose = evaluate_pose(&h, None, 0.0).unwrap();
-        assert_eq!(pose.world_matrices[1].transform_point3(Vec3::ZERO), Vec3::new(2.0, 3.0, 0.0));
-        assert!(pose.skinning_matrices.iter().all(|m| m.abs_diff_eq(Mat4::IDENTITY, 1.0e-5)));
+        assert_eq!(
+            pose.world_matrices[1].transform_point3(Vec3::ZERO),
+            Vec3::new(2.0, 3.0, 0.0)
+        );
+        assert!(
+            pose.skinning_matrices
+                .iter()
+                .all(|m| m.abs_diff_eq(Mat4::IDENTITY, 1.0e-5))
+        );
     }
 
     #[test]
     fn classic_translation_channels_are_interpolated_and_skin_matrices_update() {
         let h = hierarchy(vec![pivot("root", u32::MAX, [1.0, 0.0, 0.0])]);
         let anim = W3dAnimation {
-            version: 1, name: "move".into(), hierarchy_name: "test".into(),
-            frame_count: 3, frame_rate: 1,
+            version: 1,
+            name: "move".into(),
+            hierarchy_name: "test".into(),
+            frame_count: 3,
+            frame_rate: 1,
             channels: Vec::new(),
             decoded_channels: vec![W3dAnimationChannel {
-                first_frame: 0, last_frame: 2, vector_len: 1, flags: 0, pivot: 0,
+                first_frame: 0,
+                last_frame: 2,
+                vector_len: 1,
+                flags: 0,
+                pivot: 0,
                 values: vec![vec![0.0], vec![2.0], vec![4.0]],
             }],
             decoded_bit_channels: Vec::new(),
             chunks: Vec::new(),
         };
         let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&anim)), 1.5).unwrap();
-        assert_eq!(pose.world_matrices[0].transform_point3(Vec3::ZERO), Vec3::new(4.0, 0.0, 0.0));
-        assert_eq!(pose.skinning_matrices[0].transform_point3(Vec3::ZERO), Vec3::new(1.5, 0.0, 0.0));
+        assert_eq!(
+            pose.world_matrices[0].transform_point3(Vec3::ZERO),
+            Vec3::new(4.0, 0.0, 0.0)
+        );
+        assert_eq!(
+            pose.skinning_matrices[0].transform_point3(Vec3::ZERO),
+            Vec3::new(1.5, 0.0, 0.0)
+        );
     }
 
     #[test]
     fn quaternion_samples_use_spherical_interpolation() {
-        let values = vec![
-            vec![0.0, 0.0, 0.0, 1.0],
-            vec![0.0, 0.0, 1.0, 0.0],
-        ];
+        let values = vec![vec![0.0, 0.0, 0.0, 1.0], vec![0.0, 0.0, 1.0, 0.0]];
         let half = sample_quaternion_values(&values, 0, 1, 0.5).unwrap();
         let rotated = half * Vec3::X;
         assert!(rotated.x.abs() < 1.0e-4);
@@ -454,10 +572,10 @@ mod tests {
 
     #[test]
     fn malformed_parent_cycles_are_rejected() {
-        let h = hierarchy(vec![
-            pivot("a", 1, [0.0; 3]),
-            pivot("b", 0, [0.0; 3]),
-        ]);
-        assert_eq!(evaluate_pose(&h, None, 0.0), Err(PoseError::InvalidHierarchy));
+        let h = hierarchy(vec![pivot("a", 1, [0.0; 3]), pivot("b", 0, [0.0; 3])]);
+        assert_eq!(
+            evaluate_pose(&h, None, 0.0),
+            Err(PoseError::InvalidHierarchy)
+        );
     }
 }

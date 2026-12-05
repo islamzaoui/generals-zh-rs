@@ -6,7 +6,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use sage_render::{decode_dds, decode_tga, GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderLighting, RenderPassKind, RenderScene, W3dPose, WgpuRenderer};
+use sage_render::{
+    GpuMaterialBatch, GpuMesh, GpuTexture, RenderError, RenderLighting, RenderPassKind,
+    RenderScene, W3dPose, WgpuRenderer, decode_dds, decode_tga,
+};
 use sage_vfs::VirtualFileSystem;
 use winit::{dpi::PhysicalSize, window::Window};
 
@@ -19,7 +22,9 @@ pub struct PreparedW3dMesh {
 impl PreparedW3dMesh {
     /// Number of face-material batches created from the source W3D mesh.
     #[must_use]
-    pub fn batch_count(&self) -> usize { self.batches.len() }
+    pub fn batch_count(&self) -> usize {
+        self.batches.len()
+    }
 
     /// Applies one evaluated hierarchy pose to every material batch.
     ///
@@ -27,7 +32,9 @@ impl PreparedW3dMesh {
     /// Returns an error when the hierarchy exceeds the bounded skinning palette.
     pub fn apply_pose(&self, renderer: &WgpuRenderer, pose: &W3dPose) -> Result<(), RenderError> {
         for batch in &self.batches {
-            batch.mesh.set_skinning_matrices(renderer.queue(), &pose.skinning_matrices)?;
+            batch
+                .mesh
+                .set_skinning_matrices(renderer.queue(), &pose.skinning_matrices)?;
         }
         Ok(())
     }
@@ -39,7 +46,6 @@ impl PreparedW3dMesh {
         }
     }
 }
-
 
 /// Owns the renderer used by the game client's live presentation loop.
 ///
@@ -55,7 +61,9 @@ impl GameClientRenderer {
     /// # Errors
     /// Returns an error when adapter, device, surface, or swapchain initialization fails.
     pub async fn new(window: Arc<Window>) -> Result<Self, RenderError> {
-        Ok(Self { renderer: WgpuRenderer::new(window).await? })
+        Ok(Self {
+            renderer: WgpuRenderer::new(window).await?,
+        })
     }
 
     /// Reconfigures the presentation surface after a physical window resize.
@@ -79,20 +87,35 @@ impl GameClientRenderer {
     ) -> Result<PreparedW3dMesh, RenderError> {
         let mut batches = Vec::new();
         for pass_index in 0..mesh.material_passes.len() {
-            batches.extend(self.renderer.upload_mesh_material_pass_batches(mesh, pass_index)?);
+            batches.extend(
+                self.renderer
+                    .upload_mesh_material_pass_batches(mesh, pass_index)?,
+            );
         }
         let mut textures = HashMap::new();
         for batch in &batches {
             for name in batch.texture_stage_names.iter().flatten() {
-                if textures.contains_key(name) { continue; }
-                let bytes = vfs.read(name)
-                    .map_err(|error| RenderError::Texture(format!("could not read W3D texture {name}: {error}")))?
-                    .ok_or_else(|| RenderError::Texture(format!("W3D texture {name} is not mounted in the virtual filesystem")))?;
+                if textures.contains_key(name) {
+                    continue;
+                }
+                let bytes = vfs
+                    .read(name)
+                    .map_err(|error| {
+                        RenderError::Texture(format!("could not read W3D texture {name}: {error}"))
+                    })?
+                    .ok_or_else(|| {
+                        RenderError::Texture(format!(
+                            "W3D texture {name} is not mounted in the virtual filesystem"
+                        ))
+                    })?;
                 let decoded = if bytes.starts_with(b"DDS ") {
                     decode_dds(&bytes)
                 } else {
                     decode_tga(&bytes)
-                }.map_err(|error| RenderError::Texture(format!("could not decode W3D texture {name}: {error}")))?;
+                }
+                .map_err(|error| {
+                    RenderError::Texture(format!("could not decode W3D texture {name}: {error}"))
+                })?;
                 textures.insert(name.to_owned(), self.renderer.upload_texture(&decoded)?);
             }
         }
@@ -111,7 +134,11 @@ impl GameClientRenderer {
         time_seconds: f32,
     ) -> Result<(), RenderError> {
         self.renderer.render_material_batches_in_pass(
-            clear, &mesh.batches, &mesh.textures, pass, time_seconds,
+            clear,
+            &mesh.batches,
+            &mesh.textures,
+            pass,
+            time_seconds,
         )
     }
 
@@ -128,7 +155,12 @@ impl GameClientRenderer {
         lighting: RenderLighting,
     ) -> Result<(), RenderError> {
         self.renderer.render_material_batches_in_pass_with_lighting(
-            clear, &mesh.batches, &mesh.textures, pass, time_seconds, lighting,
+            clear,
+            &mesh.batches,
+            &mesh.textures,
+            pass,
+            time_seconds,
+            lighting,
         )
     }
 
@@ -136,7 +168,11 @@ impl GameClientRenderer {
     ///
     /// # Errors
     /// Returns an error if the camera position is non-finite.
-    pub fn set_camera(&self, view_projection: glam::Mat4, position: glam::Vec3) -> Result<(), RenderError> {
+    pub fn set_camera(
+        &self,
+        view_projection: glam::Mat4,
+        position: glam::Vec3,
+    ) -> Result<(), RenderError> {
         self.renderer.set_camera(view_projection, position)
     }
 
@@ -150,7 +186,8 @@ impl GameClientRenderer {
         mesh: &sage_w3d::W3dMesh,
         pass_index: usize,
     ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
-        self.renderer.upload_mesh_material_pass_batches(mesh, pass_index)
+        self.renderer
+            .upload_mesh_material_pass_batches(mesh, pass_index)
     }
 
     /// Applies an evaluated hierarchy pose to an uploaded GPU mesh.
@@ -188,7 +225,8 @@ impl GameClientRenderer {
         batches: &[GpuMaterialBatch],
         textures: &HashMap<String, GpuTexture>,
     ) -> Result<(), RenderError> {
-        self.renderer.render_material_batches(clear, batches, textures)
+        self.renderer
+            .render_material_batches(clear, batches, textures)
     }
 
     /// Returns the underlying WGPU renderer for resource creation and diagnostics.

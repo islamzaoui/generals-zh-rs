@@ -64,17 +64,28 @@ struct MapperConfig {
 
 impl Default for MapperConfig {
     fn default() -> Self {
-        Self { code: 0, params: [1.0, 1.0, 0.0, 0.0], extra: [1.0, 1.0, 0.0, 0.0] }
+        Self {
+            code: 0,
+            params: [1.0, 1.0, 0.0, 0.0],
+            extra: [1.0, 1.0, 0.0, 0.0],
+        }
     }
 }
 
 fn parse_mapper_arguments(arguments: Option<&str>) -> std::collections::BTreeMap<String, f32> {
     let mut parsed = std::collections::BTreeMap::new();
-    let Some(arguments) = arguments else { return parsed; };
+    let Some(arguments) = arguments else {
+        return parsed;
+    };
     for token in arguments.split(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';') {
-        let Some((key, value)) = token.split_once('=') else { continue; };
+        let Some((key, value)) = token.split_once('=') else {
+            continue;
+        };
         let value = value.trim().trim_end_matches(';');
-        let parsed_value = value.parse::<f32>().ok().filter(|value| value.is_finite())
+        let parsed_value = value
+            .parse::<f32>()
+            .ok()
+            .filter(|value| value.is_finite())
             .or_else(|| value.eq_ignore_ascii_case("true").then_some(1.0))
             .or_else(|| value.eq_ignore_ascii_case("false").then_some(0.0));
         if let Some(value) = parsed_value {
@@ -88,11 +99,21 @@ fn mapper_config(
     material: Option<&W3dVertexMaterial>,
     stage: usize,
 ) -> Result<MapperConfig, RenderError> {
-    let Some(material) = material else { return Ok(MapperConfig::default()); };
-    let Some(info) = material.info else { return Ok(MapperConfig::default()); };
+    let Some(material) = material else {
+        return Ok(MapperConfig::default());
+    };
+    let Some(info) = material.info else {
+        return Ok(MapperConfig::default());
+    };
     let (code, arguments) = match stage {
-        0 => ((info.attributes & 0x00ff_0000) >> 16, material.mapper_args0.as_deref()),
-        1 => ((info.attributes & 0x0000_ff00) >> 8, material.mapper_args1.as_deref()),
+        0 => (
+            (info.attributes & 0x00ff_0000) >> 16,
+            material.mapper_args0.as_deref(),
+        ),
+        1 => (
+            (info.attributes & 0x0000_ff00) >> 8,
+            material.mapper_args1.as_deref(),
+        ),
         _ => return Ok(MapperConfig::default()),
     };
     if code > 20 {
@@ -101,7 +122,11 @@ fn mapper_config(
         )));
     }
     let args = parse_mapper_arguments(arguments);
-    let value = |name: &str, default: f32| args.get(&name.to_ascii_lowercase()).copied().unwrap_or(default);
+    let value = |name: &str, default: f32| {
+        args.get(&name.to_ascii_lowercase())
+            .copied()
+            .unwrap_or(default)
+    };
     // Mapper parameters mirror WW3D2/mapper.cpp and MAPPERS.TXT.
     // The second vec4 carries arguments that do not fit in the first four slots.
     let scale = [value("UScale", 1.0), value("VScale", 1.0)];
@@ -111,14 +136,20 @@ fn mapper_config(
         0 | 1 | 2 | 5 | 12 | 13 => {}
         3 => {}
         4 => {
-            params = [scale[0], scale[1], value("UPerSec", 0.0), value("VPerSec", 0.0)];
+            params = [
+                scale[0],
+                scale[1],
+                value("UPerSec", 0.0),
+                value("VPerSec", 0.0),
+            ];
         }
         6 => {}
         7 | 14 | 15 | 19 | 20 => {
             let log2_width = value("Log2Width", 1.0).clamp(0.0, 10.0);
             let width = 2.0_f32.powf(log2_width);
             params = [
-                value("FPS", 1.0), width,
+                value("FPS", 1.0),
+                width,
                 value("Last", width * width).max(1.0),
                 value("Offset", 0.0),
             ];
@@ -134,8 +165,10 @@ fn mapper_config(
         }
         9 => {
             params = [
-                value("UAmp", 1.0), value("UFreq", 1.0),
-                value("UPhase", 0.0), value("VAmp", 1.0),
+                value("UAmp", 1.0),
+                value("UFreq", 1.0),
+                value("UPhase", 0.0),
+                value("VAmp", 1.0),
             ];
             extra[0] = value("VFreq", 1.0);
             extra[1] = value("VPhase", 0.0);
@@ -143,43 +176,67 @@ fn mapper_config(
             extra[3] = scale[1];
         }
         10 => {
-            params = [value("UStep", 0.0), value("VStep", 0.0), value("SPS", 0.0), 0.0];
+            params = [
+                value("UStep", 0.0),
+                value("VStep", 0.0),
+                value("SPS", 0.0),
+                0.0,
+            ];
             extra[0] = scale[0];
             extra[1] = scale[1];
         }
         11 => {
             params = [
-                value("UPerSec", 0.0), value("VPerSec", 0.0),
-                value("Period", 0.0).abs(), 0.0,
+                value("UPerSec", 0.0),
+                value("VPerSec", 0.0),
+                value("Period", 0.0).abs(),
+                0.0,
             ];
             extra[0] = scale[0];
             extra[1] = scale[1];
         }
         16 => {
-            params = [value("FPS", 0.0), value("UPerSec", 0.0), value("VPerSec", 0.0), 0.0];
+            params = [
+                value("FPS", 0.0),
+                value("UPerSec", 0.0),
+                value("VPerSec", 0.0),
+                0.0,
+            ];
         }
         17 => {
             params = [
-                value("VPerSec", 0.0), value("VStart", 0.0),
-                value("UseReflect", 0.0), 0.0,
+                value("VPerSec", 0.0),
+                value("VStart", 0.0),
+                value("UseReflect", 0.0),
+                0.0,
             ];
         }
         18 => {
             params = [
-                value("BumpRotation", 0.0), value("BumpScale", 1.0),
-                value("UPerSec", 0.0), value("VPerSec", 0.0),
+                value("BumpRotation", 0.0),
+                value("BumpScale", 1.0),
+                value("UPerSec", 0.0),
+                value("VPerSec", 0.0),
             ];
             extra[0] = scale[0];
             extra[1] = scale[1];
         }
         _ => {}
     }
-    if !params.iter().chain(extra.iter()).all(|value| value.is_finite()) {
+    if !params
+        .iter()
+        .chain(extra.iter())
+        .all(|value| value.is_finite())
+    {
         return Err(RenderError::InvalidMesh(format!(
             "W3D texture stage {stage} has non-finite mapper parameters"
         )));
     }
-    Ok(MapperConfig { code, params, extra })
+    Ok(MapperConfig {
+        code,
+        params,
+        extra,
+    })
 }
 
 impl RenderVertex {
@@ -187,10 +244,20 @@ impl RenderVertex {
     #[must_use]
     pub const fn new(position: [f32; 3], normal: [f32; 3], uv: [f32; 2]) -> Self {
         Self {
-            position, normal, uv, uv1: uv, uv2: uv, uv3: uv,
-            color: [1.0; 4], ambient: [1.0; 3], emissive: [0.0; 3],
-            specular: [0.0; 3], splat_weights: [0.0; 4], bone_index: 0,
-            mapper_codes: [0; 4], mapper_params0: [1.0, 1.0, 0.0, 0.0],
+            position,
+            normal,
+            uv,
+            uv1: uv,
+            uv2: uv,
+            uv3: uv,
+            color: [1.0; 4],
+            ambient: [1.0; 3],
+            emissive: [0.0; 3],
+            specular: [0.0; 3],
+            splat_weights: [0.0; 4],
+            bone_index: 0,
+            mapper_codes: [0; 4],
+            mapper_params0: [1.0, 1.0, 0.0, 0.0],
             mapper_params1: [1.0, 1.0, 0.0, 0.0],
             mapper_extra_params0: [1.0, 1.0, 0.0, 0.0],
             mapper_extra_params1: [1.0, 1.0, 0.0, 0.0],
@@ -198,7 +265,6 @@ impl RenderVertex {
         }
     }
 }
-
 
 /// A GPU mesh batch corresponding to one W3D material-pass state.
 pub struct GpuMaterialBatch {
@@ -251,35 +317,62 @@ impl GpuMesh {
         bone_layout: &wgpu::BindGroupLayout,
     ) -> Result<Self, RenderError> {
         if mesh.vertices.is_empty() || mesh.triangles.is_empty() {
-            return Err(RenderError::InvalidMesh("W3D mesh has no vertex or triangle data".into()));
+            return Err(RenderError::InvalidMesh(
+                "W3D mesh has no vertex or triangle data".into(),
+            ));
         }
         let mut vertices = Vec::with_capacity(mesh.triangles.len() * 3);
         let mut indices = Vec::with_capacity(mesh.triangles.len() * 3);
         for (triangle_index, triangle) in mesh.triangles.iter().enumerate() {
             for corner in 0..3 {
                 let source_index = triangle.vertex_indices[corner] as usize;
-                let position = mesh.vertices.get(source_index)
-                    .ok_or_else(|| RenderError::InvalidMesh("triangle references a missing vertex".into()))?;
-                let normal = mesh.normals.get(source_index).map_or([0.0, 1.0, 0.0], |v| v.value);
-                let bone = mesh.skin_influences.get(source_index).map_or(0, |v| u32::from(v.bone_index));
+                let position = mesh.vertices.get(source_index).ok_or_else(|| {
+                    RenderError::InvalidMesh("triangle references a missing vertex".into())
+                })?;
+                let normal = mesh
+                    .normals
+                    .get(source_index)
+                    .map_or([0.0, 1.0, 0.0], |v| v.value);
+                let bone = mesh
+                    .skin_influences
+                    .get(source_index)
+                    .map_or(0, |v| u32::from(v.bone_index));
                 if bone as usize >= MAX_SKIN_BONES {
-                    return Err(RenderError::InvalidMesh(format!("bone index {bone} exceeds renderer limit")));
+                    return Err(RenderError::InvalidMesh(format!(
+                        "bone index {bone} exceeds renderer limit"
+                    )));
                 }
-                let uv_index = mesh.triangle_texcoord_indices.get(triangle_index)
+                let uv_index = mesh
+                    .triangle_texcoord_indices
+                    .get(triangle_index)
                     .map(|indices| indices[corner] as usize)
-                    .or_else(|| (mesh.texcoords.len() == mesh.vertices.len()).then_some(source_index));
-                let uv = uv_index.and_then(|index| mesh.texcoords.get(index).copied()).unwrap_or([0.0, 0.0]);
-                let color = mesh.vertex_colors.get(source_index).map_or([1.0; 4], |rgba| [
-                    f32::from(rgba[0]) / 255.0,
-                    f32::from(rgba[1]) / 255.0,
-                    f32::from(rgba[2]) / 255.0,
-                    f32::from(rgba[3]) / 255.0,
-                ]);
+                    .or_else(|| {
+                        (mesh.texcoords.len() == mesh.vertices.len()).then_some(source_index)
+                    });
+                let uv = uv_index
+                    .and_then(|index| mesh.texcoords.get(index).copied())
+                    .unwrap_or([0.0, 0.0]);
+                let color = mesh
+                    .vertex_colors
+                    .get(source_index)
+                    .map_or([1.0; 4], |rgba| {
+                        [
+                            f32::from(rgba[0]) / 255.0,
+                            f32::from(rgba[1]) / 255.0,
+                            f32::from(rgba[2]) / 255.0,
+                            f32::from(rgba[3]) / 255.0,
+                        ]
+                    });
                 vertices.push(RenderVertex {
                     position: position.value,
                     normal,
-                    uv, uv1: uv, uv2: uv, uv3: uv,
-                    color, ambient: [1.0; 3], emissive: [0.0; 3],
+                    uv,
+                    uv1: uv,
+                    uv2: uv,
+                    uv3: uv,
+                    color,
+                    ambient: [1.0; 3],
+                    emissive: [0.0; 3],
                     specular: [0.0; 3],
                     splat_weights: [0.0; 4],
                     bone_index: bone,
@@ -294,7 +387,12 @@ impl GpuMesh {
             }
         }
         Self::from_vertices(
-            device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
+            device,
+            &vertices,
+            &indices,
+            Mat4::IDENTITY,
+            transform_layout,
+            bone_layout,
         )
     }
 
@@ -316,42 +414,62 @@ impl GpuMesh {
         bone_layout: &wgpu::BindGroupLayout,
     ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
         if source.vertices.is_empty() || source.triangles.is_empty() {
-            return Err(RenderError::InvalidMesh("W3D mesh has no vertex or triangle data".into()));
+            return Err(RenderError::InvalidMesh(
+                "W3D mesh has no vertex or triangle data".into(),
+            ));
         }
-        let pass = source.material_passes.get(pass_index)
-            .ok_or_else(|| RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent")))?;
+        let pass = source.material_passes.get(pass_index).ok_or_else(|| {
+            RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent"))
+        })?;
         let stage = pass.texture_stages.get(stage_index);
-        let mut groups: BTreeMap<(Option<u32>, Option<u32>, Option<u32>), (Vec<RenderVertex>, Vec<u32>)> =
-            BTreeMap::new();
+        let mut groups: BTreeMap<
+            (Option<u32>, Option<u32>, Option<u32>),
+            (Vec<RenderVertex>, Vec<u32>),
+        > = BTreeMap::new();
 
         let index_for = |values: &[u32], fallback: usize| -> Option<u32> {
-            if values.len() == 1 { values.first().copied() }
-            else { values.get(fallback).copied() }
+            if values.len() == 1 {
+                values.first().copied()
+            } else {
+                values.get(fallback).copied()
+            }
         };
         for (triangle_index, triangle) in source.triangles.iter().enumerate() {
             let shader_id = index_for(&pass.shader_ids, triangle_index);
             let fx_shader_id = index_for(&pass.fx_shader_ids, triangle_index);
             let texture_id = stage.and_then(|stage| index_for(&stage.texture_ids, triangle_index));
-            let entry = groups.entry((shader_id, texture_id, fx_shader_id))
+            let entry = groups
+                .entry((shader_id, texture_id, fx_shader_id))
                 .or_insert_with(|| (Vec::new(), Vec::new()));
             let (vertices, indices) = entry;
 
             for corner in 0..3 {
                 let source_index = triangle.vertex_indices[corner] as usize;
-                let position = source.vertices.get(source_index)
-                    .ok_or_else(|| RenderError::InvalidMesh("triangle references a missing vertex".into()))?;
-                let normal = source.normals.get(source_index)
+                let position = source.vertices.get(source_index).ok_or_else(|| {
+                    RenderError::InvalidMesh("triangle references a missing vertex".into())
+                })?;
+                let normal = source
+                    .normals
+                    .get(source_index)
                     .map_or([0.0, 1.0, 0.0], |value| value.value);
-                let bone = source.skin_influences.get(source_index)
+                let bone = source
+                    .skin_influences
+                    .get(source_index)
                     .map_or(0, |value| u32::from(value.bone_index));
                 if bone as usize >= MAX_SKIN_BONES {
-                    return Err(RenderError::InvalidMesh(format!("bone index {bone} exceeds renderer limit")));
+                    return Err(RenderError::InvalidMesh(format!(
+                        "bone index {bone} exceeds renderer limit"
+                    )));
                 }
 
                 let uv_index = stage.and_then(|stage| {
-                    stage.triangle_texcoord_indices.get(triangle_index)
+                    stage
+                        .triangle_texcoord_indices
+                        .get(triangle_index)
                         .map(|indices| indices[corner] as usize)
-                        .or_else(|| (stage.texcoords.len() == source.vertices.len()).then_some(source_index))
+                        .or_else(|| {
+                            (stage.texcoords.len() == source.vertices.len()).then_some(source_index)
+                        })
                 });
                 let uv = uv_index
                     .and_then(|index| stage.and_then(|stage| stage.texcoords.get(index).copied()))
@@ -390,18 +508,30 @@ impl GpuMesh {
                     || material.map_or([0.0; 3], |m| m.specular.map(|v| f32::from(v) / 255.0)),
                     |rgb| rgb.map(|v| f32::from(v) / 255.0),
                 );
-                let ambient = material.map_or([1.0; 3], |m| m.ambient.map(|v| f32::from(v) / 255.0));
-                let emissive = material.map_or([0.0; 3], |m| m.emissive.map(|v| f32::from(v) / 255.0));
+                let ambient =
+                    material.map_or([1.0; 3], |m| m.ambient.map(|v| f32::from(v) / 255.0));
+                let emissive =
+                    material.map_or([0.0; 3], |m| m.emissive.map(|v| f32::from(v) / 255.0));
                 let mut stage_uvs = [[0.0; 2]; 4];
                 stage_uvs[stage_index.min(3)] = uv;
                 vertices.push(RenderVertex {
-                    position: position.value, normal, uv,
-                    uv1: stage_uvs[1], uv2: stage_uvs[2], uv3: stage_uvs[3],
-                    color, ambient, emissive, specular,
-                    splat_weights: [0.0; 4], bone_index: bone,
+                    position: position.value,
+                    normal,
+                    uv,
+                    uv1: stage_uvs[1],
+                    uv2: stage_uvs[2],
+                    uv3: stage_uvs[3],
+                    color,
+                    ambient,
+                    emissive,
+                    specular,
+                    splat_weights: [0.0; 4],
+                    bone_index: bone,
                     mapper_codes: [mapper0.code, mapper1.code, 0, 0],
-                    mapper_params0: mapper0.params, mapper_params1: mapper1.params,
-                    mapper_extra_params0: mapper0.extra, mapper_extra_params1: mapper1.extra,
+                    mapper_params0: mapper0.params,
+                    mapper_params1: mapper1.params,
+                    mapper_extra_params0: mapper0.extra,
+                    mapper_extra_params1: mapper1.extra,
                     material_flags: material.map_or(0, |info| info.attributes),
                 });
                 indices.push((vertices.len() - 1) as u32);
@@ -411,16 +541,31 @@ impl GpuMesh {
         let mut batches = Vec::with_capacity(groups.len());
         for ((shader_id, texture_id, fx_shader_id), (vertices, indices)) in groups {
             let mesh = Self::from_vertices(
-                device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
+                device,
+                &vertices,
+                &indices,
+                Mat4::IDENTITY,
+                transform_layout,
+                bone_layout,
             )?;
             let shader = shader_id.and_then(|id| source.shaders.get(id as usize).copied());
-            let fx_shader = fx_shader_id.and_then(|id| source.fx_shaders.get(id as usize)).cloned();
-            let texture_name = texture_id.and_then(|id| source.textures.get(id as usize))
+            let fx_shader = fx_shader_id
+                .and_then(|id| source.fx_shaders.get(id as usize))
+                .cloned();
+            let texture_name = texture_id
+                .and_then(|id| source.textures.get(id as usize))
                 .map(|texture| texture.name.clone());
             batches.push(GpuMaterialBatch {
-                pass_index, shader_id, texture_id, fx_shader_id, shader, fx_shader,
-                texture_name: texture_name.clone(), texture_stage_names: vec![texture_name],
-                stage_count: u32::from(stage.is_some()), mesh,
+                pass_index,
+                shader_id,
+                texture_id,
+                fx_shader_id,
+                shader,
+                fx_shader,
+                texture_name: texture_name.clone(),
+                texture_stage_names: vec![texture_name],
+                stage_count: u32::from(stage.is_some()),
+                mesh,
             });
         }
         Ok(batches)
@@ -443,10 +588,13 @@ impl GpuMesh {
         bone_layout: &wgpu::BindGroupLayout,
     ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
         if source.vertices.is_empty() || source.triangles.is_empty() {
-            return Err(RenderError::InvalidMesh("W3D mesh has no vertex or triangle data".into()));
+            return Err(RenderError::InvalidMesh(
+                "W3D mesh has no vertex or triangle data".into(),
+            ));
         }
-        let pass = source.material_passes.get(pass_index)
-            .ok_or_else(|| RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent")))?;
+        let pass = source.material_passes.get(pass_index).ok_or_else(|| {
+            RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent"))
+        })?;
         if pass.texture_stages.len() > 4 {
             return Err(RenderError::InvalidMesh(format!(
                 "W3D pass has {} texture stages; renderer supports at most four",
@@ -454,40 +602,64 @@ impl GpuMesh {
             )));
         }
         let index_for = |values: &[u32], fallback: usize| -> Option<u32> {
-            if values.len() == 1 { values.first().copied() } else { values.get(fallback).copied() }
+            if values.len() == 1 {
+                values.first().copied()
+            } else {
+                values.get(fallback).copied()
+            }
         };
         let mut groups: BTreeMap<
             (Option<u32>, Option<u32>, Vec<Option<u32>>),
-            (Vec<RenderVertex>, Vec<u32>)
+            (Vec<RenderVertex>, Vec<u32>),
         > = BTreeMap::new();
         for (triangle_index, triangle) in source.triangles.iter().enumerate() {
             let shader_id = index_for(&pass.shader_ids, triangle_index);
             let fx_shader_id = index_for(&pass.fx_shader_ids, triangle_index);
-            let texture_ids: Vec<Option<u32>> = pass.texture_stages.iter()
+            let texture_ids: Vec<Option<u32>> = pass
+                .texture_stages
+                .iter()
                 .map(|stage| index_for(&stage.texture_ids, triangle_index))
                 .collect();
-            let entry = groups.entry((shader_id, fx_shader_id, texture_ids))
+            let entry = groups
+                .entry((shader_id, fx_shader_id, texture_ids))
                 .or_insert_with(|| (Vec::new(), Vec::new()));
             let (vertices, indices) = entry;
             for corner in 0..3 {
                 let source_index = triangle.vertex_indices[corner] as usize;
-                let position = source.vertices.get(source_index)
-                    .ok_or_else(|| RenderError::InvalidMesh("triangle references a missing vertex".into()))?;
-                let normal = source.normals.get(source_index).map_or([0.0, 1.0, 0.0], |v| v.value);
-                let bone = source.skin_influences.get(source_index).map_or(0, |v| u32::from(v.bone_index));
+                let position = source.vertices.get(source_index).ok_or_else(|| {
+                    RenderError::InvalidMesh("triangle references a missing vertex".into())
+                })?;
+                let normal = source
+                    .normals
+                    .get(source_index)
+                    .map_or([0.0, 1.0, 0.0], |v| v.value);
+                let bone = source
+                    .skin_influences
+                    .get(source_index)
+                    .map_or(0, |v| u32::from(v.bone_index));
                 if bone as usize >= MAX_SKIN_BONES {
-                    return Err(RenderError::InvalidMesh(format!("bone index {bone} exceeds renderer limit")));
+                    return Err(RenderError::InvalidMesh(format!(
+                        "bone index {bone} exceeds renderer limit"
+                    )));
                 }
                 let mut stage_uvs = [[0.0; 2]; 4];
                 for (stage_index, stage) in pass.texture_stages.iter().enumerate() {
-                    let uv_index = stage.triangle_texcoord_indices.get(triangle_index)
+                    let uv_index = stage
+                        .triangle_texcoord_indices
+                        .get(triangle_index)
                         .map(|face| face[corner] as usize)
-                        .or_else(|| (stage.texcoords.len() == source.vertices.len()).then_some(source_index));
-                    if let Some(uv) = uv_index.and_then(|index| stage.texcoords.get(index)).copied() {
+                        .or_else(|| {
+                            (stage.texcoords.len() == source.vertices.len()).then_some(source_index)
+                        });
+                    if let Some(uv) = uv_index
+                        .and_then(|index| stage.texcoords.get(index))
+                        .copied()
+                    {
                         stage_uvs[stage_index] = uv;
                     }
                 }
-                let material_id = index_for(&pass.vertex_material_ids, source_index).unwrap_or(0) as usize;
+                let material_id =
+                    index_for(&pass.vertex_material_ids, source_index).unwrap_or(0) as usize;
                 let material_entry = source.vertex_materials.get(material_id);
                 let material = material_entry.and_then(|item| item.info);
                 let mapper0 = mapper_config(material_entry, 0)?;
@@ -501,7 +673,9 @@ impl GpuMesh {
                         f32::from(material.diffuse[2]) / 255.0,
                         material.opacity.clamp(0.0, 1.0),
                     ]
-                } else { [1.0; 4] };
+                } else {
+                    [1.0; 4]
+                };
                 if let Some(illumination) = pass.diffuse_illumination.get(source_index) {
                     for channel in 0..3 {
                         color[channel] *= f32::from(illumination[channel]) / 255.0;
@@ -511,16 +685,28 @@ impl GpuMesh {
                     || material.map_or([0.0; 3], |m| m.specular.map(|v| f32::from(v) / 255.0)),
                     |rgb| rgb.map(|v| f32::from(v) / 255.0),
                 );
-                let ambient = material.map_or([1.0; 3], |m| m.ambient.map(|v| f32::from(v) / 255.0));
-                let emissive = material.map_or([0.0; 3], |m| m.emissive.map(|v| f32::from(v) / 255.0));
+                let ambient =
+                    material.map_or([1.0; 3], |m| m.ambient.map(|v| f32::from(v) / 255.0));
+                let emissive =
+                    material.map_or([0.0; 3], |m| m.emissive.map(|v| f32::from(v) / 255.0));
                 vertices.push(RenderVertex {
-                    position: position.value, normal,
-                    uv: stage_uvs[0], uv1: stage_uvs[1], uv2: stage_uvs[2], uv3: stage_uvs[3],
-                    color, ambient, emissive, specular,
-                    splat_weights: [0.0; 4], bone_index: bone,
+                    position: position.value,
+                    normal,
+                    uv: stage_uvs[0],
+                    uv1: stage_uvs[1],
+                    uv2: stage_uvs[2],
+                    uv3: stage_uvs[3],
+                    color,
+                    ambient,
+                    emissive,
+                    specular,
+                    splat_weights: [0.0; 4],
+                    bone_index: bone,
                     mapper_codes: [mapper0.code, mapper1.code, 0, 0],
-                    mapper_params0: mapper0.params, mapper_params1: mapper1.params,
-                    mapper_extra_params0: mapper0.extra, mapper_extra_params1: mapper1.extra,
+                    mapper_params0: mapper0.params,
+                    mapper_params1: mapper1.params,
+                    mapper_extra_params0: mapper0.extra,
+                    mapper_extra_params1: mapper1.extra,
                     material_flags: material.map_or(0, |info| info.attributes),
                 });
                 indices.push((vertices.len() - 1) as u32);
@@ -529,19 +715,37 @@ impl GpuMesh {
         let mut batches = Vec::with_capacity(groups.len());
         for ((shader_id, fx_shader_id, texture_ids), (vertices, indices)) in groups {
             let mesh = Self::from_vertices(
-                device, &vertices, &indices, Mat4::IDENTITY, transform_layout, bone_layout,
+                device,
+                &vertices,
+                &indices,
+                Mat4::IDENTITY,
+                transform_layout,
+                bone_layout,
             )?;
-            let stage_names: Vec<Option<String>> = texture_ids.iter().map(|id| {
-                id.and_then(|id| source.textures.get(id as usize)).map(|texture| texture.name.clone())
-            }).collect();
+            let stage_names: Vec<Option<String>> = texture_ids
+                .iter()
+                .map(|id| {
+                    id.and_then(|id| source.textures.get(id as usize))
+                        .map(|texture| texture.name.clone())
+                })
+                .collect();
             let texture_name = stage_names.first().cloned().flatten();
             let texture_id = texture_ids.first().copied().flatten();
             let shader = shader_id.and_then(|id| source.shaders.get(id as usize).copied());
-            let fx_shader = fx_shader_id.and_then(|id| source.fx_shaders.get(id as usize)).cloned();
+            let fx_shader = fx_shader_id
+                .and_then(|id| source.fx_shaders.get(id as usize))
+                .cloned();
             batches.push(GpuMaterialBatch {
-                pass_index, shader_id, texture_id, fx_shader_id, shader, fx_shader,
-                texture_name, texture_stage_names: stage_names,
-                stage_count: texture_ids.len() as u32, mesh,
+                pass_index,
+                shader_id,
+                texture_id,
+                fx_shader_id,
+                shader,
+                fx_shader,
+                texture_name,
+                texture_stage_names: stage_names,
+                stage_count: texture_ids.len() as u32,
+                mesh,
             });
         }
         Ok(batches)
@@ -563,13 +767,25 @@ impl GpuMesh {
         bone_layout: &wgpu::BindGroupLayout,
     ) -> Result<Self, RenderError> {
         if vertices.is_empty() || indices.is_empty() {
-            return Err(RenderError::InvalidMesh("render mesh cannot be empty".into()));
+            return Err(RenderError::InvalidMesh(
+                "render mesh cannot be empty".into(),
+            ));
         }
-        if indices.iter().any(|index| *index as usize >= vertices.len()) {
-            return Err(RenderError::InvalidMesh("index buffer references a missing vertex".into()));
+        if indices
+            .iter()
+            .any(|index| *index as usize >= vertices.len())
+        {
+            return Err(RenderError::InvalidMesh(
+                "index buffer references a missing vertex".into(),
+            ));
         }
-        if vertices.iter().any(|vertex| vertex.bone_index as usize >= MAX_SKIN_BONES) {
-            return Err(RenderError::InvalidMesh("vertex bone index exceeds renderer limit".into()));
+        if vertices
+            .iter()
+            .any(|vertex| vertex.bone_index as usize >= MAX_SKIN_BONES)
+        {
+            return Err(RenderError::InvalidMesh(
+                "vertex bone index exceeds renderer limit".into(),
+            ));
         }
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sage-render-vertices"),
@@ -610,8 +826,13 @@ impl GpuMesh {
             }],
         });
         Ok(Self {
-            vertex_buffer, index_buffer, transform_buffer, transform_bind_group,
-            bone_buffer, bone_bind_group, index_count: indices.len() as u32,
+            vertex_buffer,
+            index_buffer,
+            transform_buffer,
+            transform_bind_group,
+            bone_buffer,
+            bone_bind_group,
+            index_count: indices.len() as u32,
         })
     }
 
@@ -632,7 +853,8 @@ impl GpuMesh {
     ) -> Result<(), RenderError> {
         if matrices.len() > MAX_SKIN_BONES {
             return Err(RenderError::InvalidMesh(format!(
-                "{} bone matrices exceed limit {MAX_SKIN_BONES}", matrices.len()
+                "{} bone matrices exceed limit {MAX_SKIN_BONES}",
+                matrices.len()
             )));
         }
         let mut palette = [Mat4::IDENTITY.to_cols_array_2d(); MAX_SKIN_BONES];
@@ -655,7 +877,8 @@ impl GpuMesh {
         let expected = self.vertex_buffer.size() as usize / std::mem::size_of::<RenderVertex>();
         if vertices.len() != expected {
             return Err(RenderError::InvalidMesh(format!(
-                "dynamic vertex update has {} vertices, expected {expected}", vertices.len()
+                "dynamic vertex update has {} vertices, expected {expected}",
+                vertices.len()
             )));
         }
         queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(vertices));
@@ -664,12 +887,22 @@ impl GpuMesh {
 
     /// Returns the number of triangle indices in this mesh.
     #[must_use]
-    pub const fn index_count(&self) -> u32 { self.index_count }
+    pub const fn index_count(&self) -> u32 {
+        self.index_count
+    }
 
-    pub(crate) fn vertex_buffer(&self) -> &wgpu::Buffer { &self.vertex_buffer }
-    pub(crate) fn index_buffer(&self) -> &wgpu::Buffer { &self.index_buffer }
-    pub(crate) fn transform_bind_group(&self) -> &wgpu::BindGroup { &self.transform_bind_group }
-    pub(crate) fn bone_bind_group(&self) -> &wgpu::BindGroup { &self.bone_bind_group }
+    pub(crate) fn vertex_buffer(&self) -> &wgpu::Buffer {
+        &self.vertex_buffer
+    }
+    pub(crate) fn index_buffer(&self) -> &wgpu::Buffer {
+        &self.index_buffer
+    }
+    pub(crate) fn transform_bind_group(&self) -> &wgpu::BindGroup {
+        &self.transform_bind_group
+    }
+    pub(crate) fn bone_bind_group(&self) -> &wgpu::BindGroup {
+        &self.bone_bind_group
+    }
 }
 
 #[cfg(test)]
@@ -682,8 +915,13 @@ mod mapper_tests {
             name: "mapper-test".into(),
             info: Some(W3dVertexMaterialInfo {
                 attributes,
-                ambient: [0; 3], diffuse: [255; 3], specular: [0; 3],
-                emissive: [0; 3], shininess: 0.0, opacity: 1.0, translucency: 0.0,
+                ambient: [0; 3],
+                diffuse: [255; 3],
+                specular: [0; 3],
+                emissive: [0; 3],
+                shininess: 0.0,
+                opacity: 1.0,
+                translucency: 0.0,
             }),
             mapper_args0: Some(args0.into()),
             mapper_args1: Some(args1.into()),
@@ -692,7 +930,11 @@ mod mapper_tests {
 
     #[test]
     fn mapper_flags_use_upstream_stage_zero_and_stage_one_bit_ranges() {
-        let material = material((4 << 16) | (6 << 8), "UScale=2 VScale=3 UPerSec=0.5", "UScale=4 VScale=5");
+        let material = material(
+            (4 << 16) | (6 << 8),
+            "UScale=2 VScale=3 UPerSec=0.5",
+            "UScale=4 VScale=5",
+        );
         let stage0 = mapper_config(Some(&material), 0).unwrap();
         let stage1 = mapper_config(Some(&material), 1).unwrap();
         assert_eq!(stage0.code, 4);

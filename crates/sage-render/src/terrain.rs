@@ -36,22 +36,32 @@ impl TerrainMesh {
         splat_weights: &[[f32; 4]],
     ) -> Result<Self, RenderError> {
         if width < 2 || depth < 2 {
-            return Err(RenderError::InvalidTerrain("heightmap must be at least 2x2".into()));
+            return Err(RenderError::InvalidTerrain(
+                "heightmap must be at least 2x2".into(),
+            ));
         }
-        let count = (width as usize).checked_mul(depth as usize)
+        let count = (width as usize)
+            .checked_mul(depth as usize)
             .ok_or_else(|| RenderError::InvalidTerrain("heightmap dimensions overflow".into()))?;
         if heights.len() != count {
             return Err(RenderError::InvalidTerrain(format!(
-                "heightmap has {} samples, expected {count}", heights.len()
+                "heightmap has {} samples, expected {count}",
+                heights.len()
             )));
         }
-        if !horizontal_scale.is_finite() || horizontal_scale <= 0.0
-            || !vertical_scale.is_finite() || vertical_scale <= 0.0
+        if !horizontal_scale.is_finite()
+            || horizontal_scale <= 0.0
+            || !vertical_scale.is_finite()
+            || vertical_scale <= 0.0
         {
-            return Err(RenderError::InvalidTerrain("height scales must be finite and positive".into()));
+            return Err(RenderError::InvalidTerrain(
+                "height scales must be finite and positive".into(),
+            ));
         }
         if !splat_weights.is_empty() && splat_weights.len() != count {
-            return Err(RenderError::InvalidTerrain("splat weight count does not match heightmap".into()));
+            return Err(RenderError::InvalidTerrain(
+                "splat weight count does not match heightmap".into(),
+            ));
         }
         let w = width as usize;
         let d = depth as usize;
@@ -63,15 +73,27 @@ impl TerrainMesh {
                 let right = height_at((x + 1).min(w - 1), z);
                 let north = height_at(x, z.saturating_sub(1));
                 let south = height_at(x, (z + 1).min(d - 1));
-                let dx = (right - left) / (if x == 0 || x + 1 == w { horizontal_scale } else { 2.0 * horizontal_scale });
-                let dz = (south - north) / (if z == 0 || z + 1 == d { horizontal_scale } else { 2.0 * horizontal_scale });
+                let dx = (right - left)
+                    / (if x == 0 || x + 1 == w {
+                        horizontal_scale
+                    } else {
+                        2.0 * horizontal_scale
+                    });
+                let dz = (south - north)
+                    / (if z == 0 || z + 1 == d {
+                        horizontal_scale
+                    } else {
+                        2.0 * horizontal_scale
+                    });
                 let normal = glam::Vec3::new(-dx, 1.0, -dz).normalize().to_array();
                 let weights = if splat_weights.is_empty() {
                     [1.0, 0.0, 0.0, 0.0]
                 } else {
                     let raw = splat_weights[z * w + x];
                     if raw.iter().any(|value| !value.is_finite() || *value < 0.0) {
-                        return Err(RenderError::InvalidTerrain("splat weights must be finite and non-negative".into()));
+                        return Err(RenderError::InvalidTerrain(
+                            "splat weights must be finite and non-negative".into(),
+                        ));
                     }
                     let total = raw.iter().sum::<f32>();
                     if total <= f32::EPSILON {
@@ -81,11 +103,19 @@ impl TerrainMesh {
                     }
                 };
                 vertices.push(RenderVertex {
-                    position: [x as f32 * horizontal_scale, height_at(x, z), z as f32 * horizontal_scale],
+                    position: [
+                        x as f32 * horizontal_scale,
+                        height_at(x, z),
+                        z as f32 * horizontal_scale,
+                    ],
                     normal,
                     uv: [x as f32, z as f32],
-                    uv1: [x as f32, z as f32], uv2: [x as f32, z as f32], uv3: [x as f32, z as f32],
-                    color: [1.0; 4], ambient: [1.0; 3], emissive: [0.0; 3],
+                    uv1: [x as f32, z as f32],
+                    uv2: [x as f32, z as f32],
+                    uv3: [x as f32, z as f32],
+                    color: [1.0; 4],
+                    ambient: [1.0; 3],
+                    emissive: [0.0; 3],
                     specular: [0.0; 3],
                     splat_weights: weights,
                     bone_index: 0,
@@ -108,7 +138,12 @@ impl TerrainMesh {
                 indices.extend_from_slice(&[a, c, b, b, c, e]);
             }
         }
-        Ok(Self { vertices, indices, width, depth })
+        Ok(Self {
+            vertices,
+            indices,
+            width,
+            depth,
+        })
     }
 
     /// Uploads the generated terrain buffers to the selected renderer.
@@ -117,8 +152,12 @@ impl TerrainMesh {
     /// Returns an error when the GPU rejects the generated buffers.
     pub fn upload(&self, renderer: &WgpuRenderer, transform: Mat4) -> Result<GpuMesh, RenderError> {
         GpuMesh::from_vertices(
-            renderer.device(), &self.vertices, &self.indices, transform,
-            renderer.transform_layout(), renderer.bone_layout(),
+            renderer.device(),
+            &self.vertices,
+            &self.indices,
+            transform,
+            renderer.transform_layout(),
+            renderer.bone_layout(),
         )
     }
 }

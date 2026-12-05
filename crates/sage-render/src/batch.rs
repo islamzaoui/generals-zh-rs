@@ -11,8 +11,12 @@ fn upload(
     transform: Mat4,
 ) -> Result<GpuMesh, RenderError> {
     GpuMesh::from_vertices(
-        renderer.device(), vertices, indices, transform,
-        renderer.transform_layout(), renderer.bone_layout(),
+        renderer.device(),
+        vertices,
+        indices,
+        transform,
+        renderer.transform_layout(),
+        renderer.bone_layout(),
     )
 }
 
@@ -22,10 +26,14 @@ fn ribbon(
     color: [f32; 4],
 ) -> Result<(Vec<RenderVertex>, Vec<u32>), RenderError> {
     if points.len() < 2 || !half_width.is_finite() || half_width <= 0.0 {
-        return Err(RenderError::InvalidBatch("ribbon needs two points and a positive finite width".into()));
+        return Err(RenderError::InvalidBatch(
+            "ribbon needs two points and a positive finite width".into(),
+        ));
     }
     if points.iter().flatten().any(|value| !value.is_finite()) {
-        return Err(RenderError::InvalidBatch("ribbon points must be finite".into()));
+        return Err(RenderError::InvalidBatch(
+            "ribbon points must be finite".into(),
+        ));
     }
     let mut vertices = Vec::with_capacity(points.len() * 2);
     let mut indices = Vec::with_capacity((points.len() - 1) * 6);
@@ -37,7 +45,9 @@ fn ribbon(
         let dz = next[2] - previous[2];
         let length = dx.hypot(dz);
         if length <= f32::EPSILON {
-            return Err(RenderError::InvalidBatch("ribbon contains a zero-length segment".into()));
+            return Err(RenderError::InvalidBatch(
+                "ribbon contains a zero-length segment".into(),
+            ));
         }
         let side = [-dz / length * half_width, 0.0, dx / length * half_width];
         if index > 0 {
@@ -121,9 +131,12 @@ impl BridgeMesh {
         color: [f32; 4],
     ) -> Result<Self, RenderError> {
         if !deck_offset.is_finite() {
-            return Err(RenderError::InvalidBatch("bridge deck offset must be finite".into()));
+            return Err(RenderError::InvalidBatch(
+                "bridge deck offset must be finite".into(),
+            ));
         }
-        let raised: Vec<[f32; 3]> = points.iter()
+        let raised: Vec<[f32; 3]> = points
+            .iter()
             .map(|point| [point[0], point[1] + deck_offset, point[2]])
             .collect();
         let (vertices, indices) = ribbon(&raised, half_width, color)?;
@@ -165,10 +178,17 @@ impl WaterMesh {
         level: f32,
         color: [f32; 4],
     ) -> Result<Self, RenderError> {
-        if columns < 2 || rows < 2 || !width.is_finite() || !depth.is_finite()
-            || width <= 0.0 || depth <= 0.0 || !level.is_finite()
+        if columns < 2
+            || rows < 2
+            || !width.is_finite()
+            || !depth.is_finite()
+            || width <= 0.0
+            || depth <= 0.0
+            || !level.is_finite()
         {
-            return Err(RenderError::InvalidBatch("water grid dimensions and level must be valid".into()));
+            return Err(RenderError::InvalidBatch(
+                "water grid dimensions and level must be valid".into(),
+            ));
         }
         let mut vertices = Vec::with_capacity((columns * rows) as usize);
         let mut base_heights = Vec::with_capacity((columns * rows) as usize);
@@ -192,14 +212,26 @@ impl WaterMesh {
                 indices.extend_from_slice(&[a, c, b, b, c, d]);
             }
         }
-        Ok(Self { vertices, indices, base_heights, columns, rows, width, depth })
+        Ok(Self {
+            vertices,
+            indices,
+            base_heights,
+            columns,
+            rows,
+            width,
+            depth,
+        })
     }
 
     /// Updates wave displacement and normals in-place for the supplied time.
     ///
     /// The function is deterministic for a fixed time and does not use wall-clock state.
     pub fn update_waves(&mut self, time: f32, amplitude: f32, wavelength: f32) {
-        if !time.is_finite() || !amplitude.is_finite() || !wavelength.is_finite() || wavelength <= 0.0 {
+        if !time.is_finite()
+            || !amplitude.is_finite()
+            || !wavelength.is_finite()
+            || wavelength <= 0.0
+        {
             return;
         }
         let k = std::f32::consts::TAU / wavelength;
@@ -215,14 +247,17 @@ impl WaterMesh {
                 self.vertices[index].position[1] = self.base_heights[index] + amplitude * sx * cz;
                 let dydx = amplitude * k * phase_x.cos() * cz;
                 let dydz = -amplitude * k * sx * phase_z.sin();
-                self.vertices[index].normal = glam::Vec3::new(-dydx, 1.0, -dydz).normalize().to_array();
+                self.vertices[index].normal =
+                    glam::Vec3::new(-dydx, 1.0, -dydz).normalize().to_array();
             }
         }
     }
 
     /// Returns the authored water surface dimensions.
     #[must_use]
-    pub const fn dimensions(&self) -> (f32, f32) { (self.width, self.depth) }
+    pub const fn dimensions(&self) -> (f32, f32) {
+        (self.width, self.depth)
+    }
 
     /// Uploads the current wave state.
     ///
@@ -255,22 +290,33 @@ impl ShadowMesh {
         plane_height: f32,
         alpha: f32,
     ) -> Result<Self, RenderError> {
-        if caster_vertices.is_empty() || indices.is_empty()
-            || indices.iter().any(|index| *index as usize >= caster_vertices.len())
-            || caster_vertices.iter().flatten().any(|value| !value.is_finite())
+        if caster_vertices.is_empty()
+            || indices.is_empty()
+            || indices
+                .iter()
+                .any(|index| *index as usize >= caster_vertices.len())
+            || caster_vertices
+                .iter()
+                .flatten()
+                .any(|value| !value.is_finite())
             || light_direction.iter().any(|value| !value.is_finite())
-            || !plane_height.is_finite() || !alpha.is_finite()
+            || !plane_height.is_finite()
+            || !alpha.is_finite()
         {
             return Err(RenderError::InvalidBatch("shadow input is invalid".into()));
         }
         if light_direction[1].abs() < 0.0001 {
-            return Err(RenderError::InvalidBatch("shadow light direction is parallel to receiver".into()));
+            return Err(RenderError::InvalidBatch(
+                "shadow light direction is parallel to receiver".into(),
+            ));
         }
         let mut vertices = Vec::with_capacity(caster_vertices.len());
         for point in caster_vertices {
             let t = (plane_height - point[1]) / light_direction[1];
             if t < 0.0 {
-                return Err(RenderError::InvalidBatch("light rays do not intersect receiver in forward direction".into()));
+                return Err(RenderError::InvalidBatch(
+                    "light rays do not intersect receiver in forward direction".into(),
+                ));
             }
             let projected = [
                 point[0] + light_direction[0] * t,
@@ -281,7 +327,10 @@ impl ShadowMesh {
             vertex.color = [0.0, 0.0, 0.0, alpha.clamp(0.0, 1.0)];
             vertices.push(vertex);
         }
-        Ok(Self { vertices, indices: indices.to_vec() })
+        Ok(Self {
+            vertices,
+            indices: indices.to_vec(),
+        })
     }
 
     /// Uploads the projected shadow geometry.
@@ -322,12 +371,20 @@ impl SpriteBatch {
     /// # Errors
     /// Returns an error for non-finite coordinates or non-positive dimensions.
     pub fn push(&mut self, quad: SpriteQuad) -> Result<(), RenderError> {
-        if quad.position.iter().chain(quad.size.iter()).chain(quad.uv_min.iter())
-            .chain(quad.uv_max.iter()).chain(quad.color.iter())
+        if quad
+            .position
+            .iter()
+            .chain(quad.size.iter())
+            .chain(quad.uv_min.iter())
+            .chain(quad.uv_max.iter())
+            .chain(quad.color.iter())
             .any(|value| !value.is_finite())
-            || quad.size[0] <= 0.0 || quad.size[1] <= 0.0
+            || quad.size[0] <= 0.0
+            || quad.size[1] <= 0.0
         {
-            return Err(RenderError::InvalidBatch("sprite rectangle or tint is invalid".into()));
+            return Err(RenderError::InvalidBatch(
+                "sprite rectangle or tint is invalid".into(),
+            ));
         }
         let x = quad.position[0];
         let y = quad.position[1];
@@ -344,13 +401,16 @@ impl SpriteBatch {
             vertex.color = quad.color;
             self.vertices.push(vertex);
         }
-        self.indices.extend_from_slice(&[base, base + 2, base + 1, base + 1, base + 2, base + 3]);
+        self.indices
+            .extend_from_slice(&[base, base + 2, base + 1, base + 1, base + 2, base + 3]);
         Ok(())
     }
 
     /// Returns the number of quads in the batch.
     #[must_use]
-    pub fn quad_count(&self) -> usize { self.indices.len() / 6 }
+    pub fn quad_count(&self) -> usize {
+        self.indices.len() / 6
+    }
 
     /// Uploads the batch using a pixel-space orthographic projection.
     ///
@@ -362,12 +422,17 @@ impl SpriteBatch {
         viewport_width: f32,
         viewport_height: f32,
     ) -> Result<GpuMesh, RenderError> {
-        if !viewport_width.is_finite() || !viewport_height.is_finite()
-            || viewport_width <= 0.0 || viewport_height <= 0.0
+        if !viewport_width.is_finite()
+            || !viewport_height.is_finite()
+            || viewport_width <= 0.0
+            || viewport_height <= 0.0
         {
-            return Err(RenderError::InvalidBatch("sprite viewport dimensions must be positive".into()));
+            return Err(RenderError::InvalidBatch(
+                "sprite viewport dimensions must be positive".into(),
+            ));
         }
-        let projection = Mat4::orthographic_rh(0.0, viewport_width, viewport_height, 0.0, -1.0, 1.0);
+        let projection =
+            Mat4::orthographic_rh(0.0, viewport_width, viewport_height, 0.0, -1.0, 1.0);
         upload(renderer, &self.vertices, &self.indices, projection)
     }
 }
@@ -397,18 +462,32 @@ mod tests {
     fn shadow_projection_hits_receiver_plane() {
         let shadow = ShadowMesh::project_to_plane(
             &[[0.0, 4.0, 0.0], [1.0, 4.0, 0.0], [0.0, 4.0, 1.0]],
-            &[0, 1, 2], [0.5, -1.0, 0.25], 0.0, 0.4,
-        ).unwrap();
-        assert!(shadow.vertices.iter().all(|vertex| (vertex.position[1] - 0.001).abs() < 0.0001));
+            &[0, 1, 2],
+            [0.5, -1.0, 0.25],
+            0.0,
+            0.4,
+        )
+        .unwrap();
+        assert!(
+            shadow
+                .vertices
+                .iter()
+                .all(|vertex| (vertex.position[1] - 0.001).abs() < 0.0001)
+        );
     }
 
     #[test]
     fn sprite_batch_emits_six_indices_per_quad() {
         let mut batch = SpriteBatch::default();
-        batch.push(SpriteQuad {
-            position: [4.0, 8.0], size: [100.0, 24.0],
-            uv_min: [0.0, 0.0], uv_max: [1.0, 1.0], color: [1.0; 4],
-        }).unwrap();
+        batch
+            .push(SpriteQuad {
+                position: [4.0, 8.0],
+                size: [100.0, 24.0],
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                color: [1.0; 4],
+            })
+            .unwrap();
         assert_eq!(batch.quad_count(), 1);
         assert_eq!(batch.vertices.len(), 4);
         assert_eq!(batch.indices.len(), 6);

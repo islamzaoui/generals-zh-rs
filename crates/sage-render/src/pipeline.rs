@@ -57,7 +57,6 @@ pub enum RenderPassKind {
     Sprite,
 }
 
-
 /// Scene lighting and fog inputs consumed by W3D material shading.
 ///
 /// Values use linear color space. The renderer never invents a light direction
@@ -101,18 +100,28 @@ impl RenderLighting {
     /// Returns an error when the direction is zero, values are non-finite,
     /// light colors are negative, or enabled fog has an invalid interval.
     pub fn validate(self) -> Result<(), RenderError> {
-        let finite = self.direction_to_light.iter()
+        let finite = self
+            .direction_to_light
+            .iter()
             .chain(self.directional_color.iter())
             .chain(self.ambient_color.iter())
             .chain(self.fog_color.iter())
             .all(|value| value.is_finite())
-            && self.fog_start.is_finite() && self.fog_end.is_finite();
+            && self.fog_start.is_finite()
+            && self.fog_end.is_finite();
         let direction_length_squared = self.direction_to_light.iter().map(|v| v * v).sum::<f32>();
-        if !finite || direction_length_squared <= 1.0e-12
-            || self.directional_color.iter().chain(self.ambient_color.iter()).any(|v| *v < 0.0)
+        if !finite
+            || direction_length_squared <= 1.0e-12
+            || self
+                .directional_color
+                .iter()
+                .chain(self.ambient_color.iter())
+                .any(|v| *v < 0.0)
             || (self.fog_enabled && self.fog_end <= self.fog_start)
         {
-            return Err(RenderError::InvalidBatch("invalid scene lighting or fog parameters".into()));
+            return Err(RenderError::InvalidBatch(
+                "invalid scene lighting or fog parameters".into(),
+            ));
         }
         Ok(())
     }
@@ -143,7 +152,13 @@ pub(crate) struct MaterialUniform {
 }
 
 impl MaterialUniform {
-    pub(crate) fn from_shader(shader: W3dShader, stage_count: u32, pass_kind: RenderPassKind, time_seconds: f32, lighting: RenderLighting) -> Self {
+    pub(crate) fn from_shader(
+        shader: W3dShader,
+        stage_count: u32,
+        pass_kind: RenderPassKind,
+        time_seconds: f32,
+        lighting: RenderLighting,
+    ) -> Self {
         Self {
             flags0: [
                 u32::from(shader.primary_gradient),
@@ -157,13 +172,38 @@ impl MaterialUniform {
                 u32::from(shader.detail_alpha_function),
                 u32::from(shader.post_detail_color_function),
             ],
-            flags2: [u32::from(shader.post_detail_alpha_function), pass_kind as u32, 0, 0],
+            flags2: [
+                u32::from(shader.post_detail_alpha_function),
+                pass_kind as u32,
+                0,
+                0,
+            ],
             mapper_time: [time_seconds, 0.0, 0.0, 0.0],
-            light_direction: [lighting.direction_to_light[0], lighting.direction_to_light[1], lighting.direction_to_light[2], 0.0],
-            light_color: [lighting.directional_color[0], lighting.directional_color[1], lighting.directional_color[2], 1.0],
-            ambient_color: [lighting.ambient_color[0], lighting.ambient_color[1], lighting.ambient_color[2], 1.0],
+            light_direction: [
+                lighting.direction_to_light[0],
+                lighting.direction_to_light[1],
+                lighting.direction_to_light[2],
+                0.0,
+            ],
+            light_color: [
+                lighting.directional_color[0],
+                lighting.directional_color[1],
+                lighting.directional_color[2],
+                1.0,
+            ],
+            ambient_color: [
+                lighting.ambient_color[0],
+                lighting.ambient_color[1],
+                lighting.ambient_color[2],
+                1.0,
+            ],
             fog_color: lighting.fog_color,
-            fog_range: [lighting.fog_start, lighting.fog_end, if lighting.fog_enabled { 1.0 } else { 0.0 }, 0.0],
+            fog_range: [
+                lighting.fog_start,
+                lighting.fog_end,
+                if lighting.fog_enabled { 1.0 } else { 0.0 },
+                0.0,
+            ],
         }
     }
 }
@@ -212,18 +252,27 @@ pub(crate) fn create_material_pipeline_for_pass(
     state: W3dShader,
     pass_kind: RenderPassKind,
 ) -> Result<wgpu::RenderPipeline, RenderError> {
-    let depth = depth_compare(state.depth_compare)
-        .ok_or(RenderError::InvalidShaderState("unknown depth comparison value"))?;
-    if state.depth_mask > 1 || state.alpha_test > 1
-        || state.texturing > 1 || state.primary_gradient > 5 || state.secondary_gradient > 1
-        || state.post_detail_color_function > 12 || state.post_detail_alpha_function > 3
+    let depth = depth_compare(state.depth_compare).ok_or(RenderError::InvalidShaderState(
+        "unknown depth comparison value",
+    ))?;
+    if state.depth_mask > 1
+        || state.alpha_test > 1
+        || state.texturing > 1
+        || state.primary_gradient > 5
+        || state.secondary_gradient > 1
+        || state.post_detail_color_function > 12
+        || state.post_detail_alpha_function > 3
     {
-        return Err(RenderError::InvalidShaderState("unknown W3D shader flag or detail operation"));
+        return Err(RenderError::InvalidShaderState(
+            "unknown W3D shader flag or detail operation",
+        ));
     }
-    let source = source_blend_factor(state.source_blend)
-        .ok_or(RenderError::InvalidShaderState("unknown source blend value"))?;
-    let destination = destination_blend_factor(state.destination_blend)
-        .ok_or(RenderError::InvalidShaderState("unknown destination blend value"))?;
+    let source = source_blend_factor(state.source_blend).ok_or(RenderError::InvalidShaderState(
+        "unknown source blend value",
+    ))?;
+    let destination = destination_blend_factor(state.destination_blend).ok_or(
+        RenderError::InvalidShaderState("unknown destination blend value"),
+    )?;
     let w3d_blend = if source == wgpu::BlendFactor::One && destination == wgpu::BlendFactor::Zero {
         None
     } else {
@@ -232,7 +281,10 @@ pub(crate) fn create_material_pipeline_for_pass(
             dst_factor: destination,
             operation: wgpu::BlendOperation::Add,
         };
-        Some(wgpu::BlendState { color: component, alpha: component })
+        Some(wgpu::BlendState {
+            color: component,
+            alpha: component,
+        })
     };
     let alpha_blend = Some(wgpu::BlendState::ALPHA_BLENDING);
     let blend = match pass_kind {
@@ -253,48 +305,58 @@ pub(crate) fn create_material_pipeline_for_pass(
                 && matches!(pass_kind, RenderPassKind::Opaque | RenderPassKind::Terrain),
             depth_compare: if matches!(pass_kind, RenderPassKind::Water | RenderPassKind::Shadow) {
                 wgpu::CompareFunction::LessEqual
-            } else { depth },
+            } else {
+                depth
+            },
             stencil: Default::default(),
             bias: if pass_kind == RenderPassKind::Shadow {
-                wgpu::DepthBiasState { constant: -2, slope_scale: -1.0, clamp: 0.0 }
-            } else { Default::default() },
+                wgpu::DepthBiasState {
+                    constant: -2,
+                    slope_scale: -1.0,
+                    clamp: 0.0,
+                }
+            } else {
+                Default::default()
+            },
         })
     };
-    Ok(device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(match pass_kind {
-            RenderPassKind::Opaque => "sage-render-opaque-pipeline",
-            RenderPassKind::Terrain => "sage-render-terrain-pipeline",
-            RenderPassKind::Water => "sage-render-water-pipeline",
-            RenderPassKind::Shadow => "sage-render-shadow-pipeline",
-            RenderPassKind::Sprite => "sage-render-sprite-pipeline",
+    Ok(
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(match pass_kind {
+                RenderPassKind::Opaque => "sage-render-opaque-pipeline",
+                RenderPassKind::Terrain => "sage-render-terrain-pipeline",
+                RenderPassKind::Water => "sage-render-water-pipeline",
+                RenderPassKind::Shadow => "sage-render-shadow-pipeline",
+                RenderPassKind::Sprite => "sage-render-sprite-pipeline",
+            }),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[vertex_layout],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview: None,
+            cache: None,
         }),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            compilation_options: Default::default(),
-            buffers: &[vertex_layout],
-        },
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil,
-        multisample: Default::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_main"),
-            compilation_options: Default::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        multiview: None,
-        cache: None,
-    }))
+    )
 }
 
 #[cfg(test)]
@@ -308,7 +370,8 @@ mod shader_validation_tests {
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),
         );
-        validator.validate(&module)
+        validator
+            .validate(&module)
             .unwrap_or_else(|error| panic!("W3D scene shader failed validation: {error}"));
     }
 }
@@ -396,9 +459,8 @@ mod lighting_tests {
             fog_end: 300.0,
             fog_enabled: true,
         };
-        let uniform = MaterialUniform::from_shader(
-            shader(), 3, RenderPassKind::Terrain, 12.5, lighting,
-        );
+        let uniform =
+            MaterialUniform::from_shader(shader(), 3, RenderPassKind::Terrain, 12.5, lighting);
         assert_eq!(uniform.flags0, [1, 1, 0, 1]);
         assert_eq!(uniform.flags1[0], 3);
         assert_eq!(uniform.flags2[0], 1);

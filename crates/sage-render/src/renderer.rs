@@ -14,14 +14,14 @@ struct CameraUniform {
 }
 
 use crate::pipeline::{
-    create_depth_target, create_material_pipeline_for_pass, MaterialBinding, MaterialUniform,
-    RenderLighting, RenderPassKind, VERTEX_ATTRIBUTES,
+    MaterialBinding, MaterialUniform, RenderLighting, RenderPassKind, VERTEX_ATTRIBUTES,
+    create_depth_target, create_material_pipeline_for_pass,
 };
 
 use crate::{
+    RenderError,
     mesh::{GpuMaterialBatch, GpuMesh},
     texture::{GpuTexture, GpuTextureSet, TextureImage},
-    RenderError,
 };
 
 /// Adapter selection and presentation preferences.
@@ -33,7 +33,12 @@ pub struct RendererConfig {
     pub prefer_mailbox: bool,
 }
 impl Default for RendererConfig {
-    fn default() -> Self { Self { high_performance: true, prefer_mailbox: true } }
+    fn default() -> Self {
+        Self {
+            high_performance: true,
+            prefer_mailbox: true,
+        }
+    }
 }
 
 /// One GPU mesh and optional albedo texture to draw.
@@ -70,11 +75,22 @@ pub struct RenderScene<'a> {
 
 fn default_w3d_shader() -> W3dShader {
     W3dShader {
-        depth_compare: 3, depth_mask: 1, color_mask: 0, destination_blend: 0,
-        fog_function: 0, primary_gradient: 1, secondary_gradient: 0,
-        source_blend: 1, texturing: 1, detail_color_function: 0,
-        detail_alpha_function: 0, shader_preset: 0, alpha_test: 0,
-        post_detail_color_function: 0, post_detail_alpha_function: 0, reserved: 0,
+        depth_compare: 3,
+        depth_mask: 1,
+        color_mask: 0,
+        destination_blend: 0,
+        fog_function: 0,
+        primary_gradient: 1,
+        secondary_gradient: 0,
+        source_blend: 1,
+        texturing: 1,
+        detail_color_function: 0,
+        detail_alpha_function: 0,
+        shader_preset: 0,
+        alpha_test: 0,
+        post_detail_color_function: 0,
+        post_detail_alpha_function: 0,
+        reserved: 0,
     }
 }
 
@@ -123,30 +139,38 @@ impl WgpuRenderer {
         options: RendererConfig,
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::default();
-        let surface = instance.create_surface(window.clone())
+        let surface = instance
+            .create_surface(window.clone())
             .map_err(|error| RenderError::Surface(error.to_string()))?;
-        let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: if options.high_performance {
-                wgpu::PowerPreference::HighPerformance
-            } else {
-                wgpu::PowerPreference::LowPower
-            },
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        }).await.ok_or(RenderError::NoAdapter)?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: if options.high_performance {
+                    wgpu::PowerPreference::HighPerformance
+                } else {
+                    wgpu::PowerPreference::LowPower
+                },
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+            })
+            .await
+            .ok_or(RenderError::NoAdapter)?;
         let features = adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC;
-        let (device, queue) = adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("sage-render-device"),
-                required_features: features,
-                required_limits: wgpu::Limits::default(),
-                memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
-        ).await.map_err(|error| RenderError::Device(error.to_string()))?;
+        let (device, queue) = adapter
+            .request_device(
+                &wgpu::DeviceDescriptor {
+                    label: Some("sage-render-device"),
+                    required_features: features,
+                    required_limits: wgpu::Limits::default(),
+                    memory_hints: wgpu::MemoryHints::Performance,
+                },
+                None,
+            )
+            .await
+            .map_err(|error| RenderError::Device(error.to_string()))?;
 
         let size = window.inner_size();
-        let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1))
+        let mut config = surface
+            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or(RenderError::NoSurfaceFormat)?;
         let caps = surface.get_capabilities(&adapter);
         if options.prefer_mailbox && caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
@@ -235,26 +259,70 @@ impl WgpuRenderer {
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sage-render-texture-layout"),
             entries: &[
-                wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
-                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
-                wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
-                wgpu::BindGroupLayoutEntry { binding: 3, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
-                wgpu::BindGroupLayoutEntry { binding: 4, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
-                wgpu::BindGroupLayoutEntry { binding: 5, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
-                wgpu::BindGroupLayoutEntry { binding: 6, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
-                wgpu::BindGroupLayoutEntry { binding: 7, visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -281,7 +349,13 @@ impl WgpuRenderer {
         };
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sage-render-pipeline-layout"),
-            bind_group_layouts: &[&camera_layout, &transform_layout, &bone_layout, &texture_layout, &material_layout],
+            bind_group_layouts: &[
+                &camera_layout,
+                &transform_layout,
+                &bone_layout,
+                &texture_layout,
+                &material_layout,
+            ],
             push_constant_ranges: &[],
         });
         let mesh_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -326,17 +400,35 @@ impl WgpuRenderer {
             .map_err(|error| RenderError::Texture(error.to_string()))?;
 
         Ok(Self {
-            window, surface, adapter, device, queue, config, camera_buffer, camera_bind_group,
-            _sprite_camera_buffer: sprite_camera_buffer, sprite_camera_bind_group,
-            _depth_texture: depth_texture, depth_view, transform_layout, bone_layout,
-            texture_layout, material_layout, pipeline_layout, shader_module: shader,
-            mesh_pipeline, material_pipelines: HashMap::new(), white_texture,
+            window,
+            surface,
+            adapter,
+            device,
+            queue,
+            config,
+            camera_buffer,
+            camera_bind_group,
+            _sprite_camera_buffer: sprite_camera_buffer,
+            sprite_camera_bind_group,
+            _depth_texture: depth_texture,
+            depth_view,
+            transform_layout,
+            bone_layout,
+            texture_layout,
+            material_layout,
+            pipeline_layout,
+            shader_module: shader,
+            mesh_pipeline,
+            material_pipelines: HashMap::new(),
+            white_texture,
         })
     }
 
     /// Resizes the swapchain and depth target after a physical window resize.
     pub fn resize(&mut self, size: PhysicalSize<u32>) {
-        if size.width == 0 || size.height == 0 { return; }
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(&self.device, &self.config);
@@ -354,7 +446,12 @@ impl WgpuRenderer {
     /// Returns an error for unrecoverable surface acquisition or presentation failures.
     pub fn render(&mut self, clear: [f64; 4], draws: &[MeshDraw<'_>]) -> Result<(), RenderError> {
         let scene = RenderScene {
-            opaque: draws, terrain: &[], shadows: &[], water: &[], sprites: &[], time_seconds: 0.0,
+            opaque: draws,
+            terrain: &[],
+            shadows: &[],
+            water: &[],
+            sprites: &[],
+            time_seconds: 0.0,
             lighting: RenderLighting::default(),
         };
         self.render_scene(clear, &scene)
@@ -376,7 +473,9 @@ impl WgpuRenderer {
     ) -> Result<(), RenderError> {
         scene.lighting.validate()?;
         if !scene.time_seconds.is_finite() || scene.time_seconds < 0.0 {
-            return Err(RenderError::InvalidBatch("render time must be finite and non-negative".into()));
+            return Err(RenderError::InvalidBatch(
+                "render time must be finite and non-negative".into(),
+            ));
         }
         let passes = [
             (RenderPassKind::Opaque, scene.opaque),
@@ -396,8 +495,12 @@ impl WgpuRenderer {
                 let key = (shader, *kind);
                 if !self.material_pipelines.contains_key(&key) {
                     let pipeline = create_material_pipeline_for_pass(
-                        &self.device, &self.pipeline_layout, &self.shader_module,
-                        self.config.format, shader, *kind,
+                        &self.device,
+                        &self.pipeline_layout,
+                        &self.shader_module,
+                        self.config.format,
+                        shader,
+                        *kind,
                     )?;
                     self.material_pipelines.insert(key, pipeline);
                 }
@@ -406,35 +509,55 @@ impl WgpuRenderer {
                 let key = (shader, *kind);
                 if !self.material_pipelines.contains_key(&key) {
                     let pipeline = create_material_pipeline_for_pass(
-                        &self.device, &self.pipeline_layout, &self.shader_module,
-                        self.config.format, shader, *kind,
+                        &self.device,
+                        &self.pipeline_layout,
+                        &self.shader_module,
+                        self.config.format,
+                        shader,
+                        *kind,
                     )?;
                     self.material_pipelines.insert(key, pipeline);
                 }
             }
         }
 
-        let material_bindings: Vec<MaterialBinding> = ordered_draws.iter().map(|(kind, draw)| {
-            let shader = draw.shader.unwrap_or_else(default_w3d_shader);
-            let stage_count = if draw.stage_count == 0 && draw.texture.is_some() {
-                1
-            } else { draw.stage_count };
-            let uniform = MaterialUniform::from_shader(shader, stage_count, *kind, scene.time_seconds, scene.lighting);
-            let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("sage-render-material-uniform"),
-                contents: bytemuck::bytes_of(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-            let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("sage-render-material-bind-group"),
-                layout: &self.material_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: buffer.as_entire_binding(),
-                }],
-            });
-            MaterialBinding { _buffer: buffer, bind_group }
-        }).collect();
+        let material_bindings: Vec<MaterialBinding> = ordered_draws
+            .iter()
+            .map(|(kind, draw)| {
+                let shader = draw.shader.unwrap_or_else(default_w3d_shader);
+                let stage_count = if draw.stage_count == 0 && draw.texture.is_some() {
+                    1
+                } else {
+                    draw.stage_count
+                };
+                let uniform = MaterialUniform::from_shader(
+                    shader,
+                    stage_count,
+                    *kind,
+                    scene.time_seconds,
+                    scene.lighting,
+                );
+                let buffer = self
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("sage-render-material-uniform"),
+                        contents: bytemuck::bytes_of(&uniform),
+                        usage: wgpu::BufferUsages::UNIFORM,
+                    });
+                let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("sage-render-material-bind-group"),
+                    layout: &self.material_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    }],
+                });
+                MaterialBinding {
+                    _buffer: buffer,
+                    bind_group,
+                }
+            })
+            .collect();
 
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
@@ -445,10 +568,14 @@ impl WgpuRenderer {
             }
             Err(error) => return Err(RenderError::Surface(error.to_string())),
         };
-        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("sage-render-frame-encoder"),
-        });
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("sage-render-frame-encoder"),
+            });
         let mut binding_index = 0_usize;
         for (kind, draws) in passes {
             if kind != RenderPassKind::Opaque && draws.is_empty() {
@@ -456,7 +583,10 @@ impl WgpuRenderer {
             }
             let clear_color = if kind == RenderPassKind::Opaque {
                 wgpu::LoadOp::Clear(wgpu::Color {
-                    r: clear[0], g: clear[1], b: clear[2], a: clear[3],
+                    r: clear[0],
+                    g: clear[1],
+                    b: clear[2],
+                    a: clear[3],
                 })
             } else {
                 wgpu::LoadOp::Load
@@ -464,7 +594,10 @@ impl WgpuRenderer {
             let color_attachments = [Some(wgpu::RenderPassColorAttachment {
                 view: &view,
                 resolve_target: None,
-                ops: wgpu::Operations { load: clear_color, store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load: clear_color,
+                    store: wgpu::StoreOp::Store,
+                },
             })];
             let depth_attachment = if kind == RenderPassKind::Sprite {
                 None
@@ -474,7 +607,9 @@ impl WgpuRenderer {
                     depth_ops: Some(wgpu::Operations {
                         load: if kind == RenderPassKind::Opaque {
                             wgpu::LoadOp::Clear(1.0)
-                        } else { wgpu::LoadOp::Load },
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
@@ -499,23 +634,31 @@ impl WgpuRenderer {
                     let pipeline = if draw.shader.is_none() && kind == RenderPassKind::Opaque {
                         &self.mesh_pipeline
                     } else {
-                        self.material_pipelines.get(&(shader, kind))
+                        self.material_pipelines
+                            .get(&(shader, kind))
                             .expect("pipeline was created before render-pass encoding")
                     };
                     pass.set_pipeline(pipeline);
                     let camera = if kind == RenderPassKind::Sprite {
                         &self.sprite_camera_bind_group
-                    } else { &self.camera_bind_group };
+                    } else {
+                        &self.camera_bind_group
+                    };
                     pass.set_bind_group(0, camera, &[]);
                     pass.set_bind_group(1, draw.mesh.transform_bind_group(), &[]);
                     pass.set_bind_group(2, draw.mesh.bone_bind_group(), &[]);
-                    let texture_group = draw.texture_set.map(GpuTextureSet::bind_group)
+                    let texture_group = draw
+                        .texture_set
+                        .map(GpuTextureSet::bind_group)
                         .or_else(|| draw.texture.map(GpuTexture::bind_group))
                         .unwrap_or_else(|| self.white_texture.bind_group());
                     pass.set_bind_group(3, texture_group, &[]);
                     pass.set_bind_group(4, &material_bindings[binding_index].bind_group, &[]);
                     pass.set_vertex_buffer(0, draw.mesh.vertex_buffer().slice(..));
-                    pass.set_index_buffer(draw.mesh.index_buffer().slice(..), wgpu::IndexFormat::Uint32);
+                    pass.set_index_buffer(
+                        draw.mesh.index_buffer().slice(..),
+                        wgpu::IndexFormat::Uint32,
+                    );
                     pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..1);
                     binding_index += 1;
                 }
@@ -560,7 +703,11 @@ impl WgpuRenderer {
         pass_index: usize,
     ) -> Result<Vec<GpuMaterialBatch>, RenderError> {
         GpuMesh::from_w3d_full_material_pass_batches(
-            &self.device, mesh, pass_index, &self.transform_layout, &self.bone_layout,
+            &self.device,
+            mesh,
+            pass_index,
+            &self.transform_layout,
+            &self.bone_layout,
         )
     }
 
@@ -575,7 +722,11 @@ impl WgpuRenderer {
         texture_cache: &HashMap<String, GpuTexture>,
     ) -> Result<(), RenderError> {
         self.render_material_batches_in_pass(
-            clear, batches, texture_cache, RenderPassKind::Opaque, 0.0,
+            clear,
+            batches,
+            texture_cache,
+            RenderPassKind::Opaque,
+            0.0,
         )
     }
 
@@ -596,7 +747,12 @@ impl WgpuRenderer {
         time_seconds: f32,
     ) -> Result<(), RenderError> {
         self.render_material_batches_in_pass_with_lighting(
-            clear, batches, texture_cache, pass_kind, time_seconds, RenderLighting::default(),
+            clear,
+            batches,
+            texture_cache,
+            pass_kind,
+            time_seconds,
+            RenderLighting::default(),
         )
     }
 
@@ -613,42 +769,76 @@ impl WgpuRenderer {
         time_seconds: f32,
         lighting: RenderLighting,
     ) -> Result<(), RenderError> {
-        let texture_sets: Vec<GpuTextureSet> = batches.iter().map(|batch| {
-            let layers: [&GpuTexture; 4] = std::array::from_fn(|stage_index| {
-                batch.texture_stage_names.get(stage_index)
-                    .and_then(Option::as_ref)
-                    .and_then(|name| texture_cache.get(name))
-                    .unwrap_or(&self.white_texture)
-            });
-            self.create_texture_set(layers)
-        }).collect();
-        let draws: Vec<MeshDraw<'_>> = batches.iter().zip(&texture_sets).map(|(batch, texture_set)| MeshDraw {
-            mesh: &batch.mesh,
-            texture: None,
-            texture_set: Some(texture_set),
-            shader: batch.shader,
-            stage_count: batch.stage_count,
-        }).collect();
+        let texture_sets: Vec<GpuTextureSet> = batches
+            .iter()
+            .map(|batch| {
+                let layers: [&GpuTexture; 4] = std::array::from_fn(|stage_index| {
+                    batch
+                        .texture_stage_names
+                        .get(stage_index)
+                        .and_then(Option::as_ref)
+                        .and_then(|name| texture_cache.get(name))
+                        .unwrap_or(&self.white_texture)
+                });
+                self.create_texture_set(layers)
+            })
+            .collect();
+        let draws: Vec<MeshDraw<'_>> = batches
+            .iter()
+            .zip(&texture_sets)
+            .map(|(batch, texture_set)| MeshDraw {
+                mesh: &batch.mesh,
+                texture: None,
+                texture_set: Some(texture_set),
+                shader: batch.shader,
+                stage_count: batch.stage_count,
+            })
+            .collect();
         let empty: [MeshDraw<'_>; 0] = [];
         let scene = match pass_kind {
             RenderPassKind::Opaque => RenderScene {
-                opaque: &draws, terrain: &empty, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
+                opaque: &draws,
+                terrain: &empty,
+                shadows: &empty,
+                water: &empty,
+                sprites: &empty,
+                time_seconds,
                 lighting,
             },
             RenderPassKind::Terrain => RenderScene {
-                opaque: &empty, terrain: &draws, shadows: &empty, water: &empty, sprites: &empty, time_seconds,
+                opaque: &empty,
+                terrain: &draws,
+                shadows: &empty,
+                water: &empty,
+                sprites: &empty,
+                time_seconds,
                 lighting: RenderLighting::default(),
             },
             RenderPassKind::Shadow => RenderScene {
-                opaque: &empty, terrain: &empty, shadows: &draws, water: &empty, sprites: &empty, time_seconds,
+                opaque: &empty,
+                terrain: &empty,
+                shadows: &draws,
+                water: &empty,
+                sprites: &empty,
+                time_seconds,
                 lighting: RenderLighting::default(),
             },
             RenderPassKind::Water => RenderScene {
-                opaque: &empty, terrain: &empty, shadows: &empty, water: &draws, sprites: &empty, time_seconds,
+                opaque: &empty,
+                terrain: &empty,
+                shadows: &empty,
+                water: &draws,
+                sprites: &empty,
+                time_seconds,
                 lighting: RenderLighting::default(),
             },
             RenderPassKind::Sprite => RenderScene {
-                opaque: &empty, terrain: &empty, shadows: &empty, water: &empty, sprites: &draws, time_seconds,
+                opaque: &empty,
+                terrain: &empty,
+                shadows: &empty,
+                water: &empty,
+                sprites: &draws,
+                time_seconds,
                 lighting: RenderLighting::default(),
             },
         };
@@ -658,41 +848,61 @@ impl WgpuRenderer {
     /// Replaces the view-projection matrix used for all meshes in subsequent frames.
     pub fn set_view_projection(&self, matrix: glam::Mat4) {
         let data = matrix.to_cols_array_2d();
-        self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&data));
+        self.queue
+            .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&data));
     }
 
     /// Updates view-projection and eye position for environment and reflection mappers.
     ///
     /// # Errors
     /// Returns an error when the supplied camera position is non-finite.
-    pub fn set_camera(&self, view_projection: glam::Mat4, position: glam::Vec3) -> Result<(), RenderError> {
+    pub fn set_camera(
+        &self,
+        view_projection: glam::Mat4,
+        position: glam::Vec3,
+    ) -> Result<(), RenderError> {
         if !position.is_finite() {
-            return Err(RenderError::InvalidBatch("camera position must be finite".into()));
+            return Err(RenderError::InvalidBatch(
+                "camera position must be finite".into(),
+            ));
         }
         let uniform = CameraUniform {
             view_projection: view_projection.to_cols_array_2d(),
             view_position: [position.x, position.y, position.z, 1.0],
         };
-        self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
+        self.queue
+            .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
         Ok(())
     }
 
     /// Returns the window whose surface is presented.
     #[must_use]
-    pub fn window(&self) -> &Arc<Window> { &self.window }
+    pub fn window(&self) -> &Arc<Window> {
+        &self.window
+    }
     /// Returns the active GPU adapter description.
     #[must_use]
-    pub fn adapter_info(&self) -> wgpu::AdapterInfo { self.adapter.get_info() }
+    pub fn adapter_info(&self) -> wgpu::AdapterInfo {
+        self.adapter.get_info()
+    }
     /// Returns the logical device.
     #[must_use]
-    pub fn device(&self) -> &wgpu::Device { &self.device }
+    pub fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
     /// Returns the submission queue.
     #[must_use]
-    pub fn queue(&self) -> &wgpu::Queue { &self.queue }
+    pub fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
     /// Returns the transform buffer layout for custom uploaders.
     #[must_use]
-    pub fn transform_layout(&self) -> &wgpu::BindGroupLayout { &self.transform_layout }
+    pub fn transform_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.transform_layout
+    }
     /// Returns the skin palette layout for custom uploaders.
     #[must_use]
-    pub fn bone_layout(&self) -> &wgpu::BindGroupLayout { &self.bone_layout }
+    pub fn bone_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.bone_layout
+    }
 }
