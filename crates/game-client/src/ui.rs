@@ -5,6 +5,7 @@
 //! manager and forwards callback/message traffic to the game shell.
 
 use sage_render::{RenderError, SpriteBatch, SpriteQuad};
+use sage_ui::MappedImageCollection;
 use sage_ui::{
     ColorRgba, DrawData, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
     MouseEvent, WindowCallbackDispatcher,
@@ -81,18 +82,20 @@ impl GameClientUi {
         self.windows.draw(dispatcher);
     }
 
-    /// Builds solid-color window quads in retained WND z-order.
+    /// Builds contiguous, z-ordered WND sprite batches with optional atlas textures.
     ///
-    /// The initial renderer slice handles fill and one-pixel border colors from
-    /// enabled, disabled, and hilited draw states. Mapped-image textures and text
-    /// glyphs are intentionally emitted by their separate resource-backed paths.
+    /// Each batch binds at most one mapped-image texture. Consecutive draws with the
+    /// same texture are combined without reordering windows or their border passes.
     ///
     /// # Errors
     ///
     /// Returns an error when a WND rectangle cannot be represented as a valid
     /// finite sprite quad.
-    pub fn build_sprite_batch(&self) -> Result<SpriteBatch, RenderError> {
-        let mut batch = SpriteBatch::default();
+    pub fn build_sprite_batches(
+        &self,
+        images: &MappedImageCollection,
+    ) -> Result<Vec<UiSpriteBatch>, RenderError> {
+        let mut batches = Vec::new();
         for id in self.windows.draw_order() {
             if self.windows.is_hidden(id) {
                 continue;
@@ -124,14 +127,29 @@ impl GameClientUi {
             };
             for draw in draw_data {
                 push_window_draw_data(
-                    &mut batch,
+                    &mut batches,
                     bounds,
                     draw,
                     status.contains(WindowStatus::BORDER),
+                    images,
                 )?;
             }
         }
-        Ok(batch)
+        Ok(batches)
+    }
+
+    /// Builds the color-only compatibility batch when no mapped-image collection is supplied.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a WND rectangle cannot be represented as a valid
+    /// finite sprite quad.
+    pub fn build_sprite_batch(&self) -> Result<SpriteBatch, RenderError> {
+        let batches = self.build_sprite_batches(&MappedImageCollection::default())?;
+        Ok(batches
+            .into_iter()
+            .find(|batch| batch.texture.is_none())
+            .map_or_else(SpriteBatch::default, |batch| batch.batch))
     }
 
     /// Routes one platform-neutral mouse event through the retained window tree
@@ -388,20 +406,61 @@ impl GameClientUi {
     }
 }
 
+/// One contiguous set of WND sprites sharing a single texture binding.
+#[derive(Debug, Default)]
+pub struct UiSpriteBatch {
+    /// Mounted virtual texture path, or None for solid-color quads.
+    pub texture: Option<String>,
+    /// Pixel-space quads in their original draw order.
+    pub batch: SpriteBatch,
+}
+
+fn batch_for_texture<'a>(
+    batches: &'a mut Vec<UiSpriteBatch>,
+    texture: Option<&str>,
+) -> &'a mut SpriteBatch {
+    let matches_last = batches
+        .last()
+        .is_some_and(|batch| batch.texture.as_deref() == texture);
+    if !matches_last {
+        batches.push(UiSpriteBatch {
+            texture: texture.map(str::to_owned),
+            batch: SpriteBatch::default(),
+        });
+    }
+    &mut batches.last_mut().expect("batch was just inserted").batch
+}
+
 #[allow(clippy::cast_precision_loss)]
 fn push_window_draw_data(
-    batch: &mut SpriteBatch,
+    batches: &mut Vec<UiSpriteBatch>,
     bounds: sage_ui::WindowBounds,
     draw: &DrawData,
     draw_border: bool,
+    images: &MappedImageCollection,
 ) -> Result<(), RenderError> {
     let x = bounds.x as f32;
     let y = bounds.y as f32;
     let width = bounds.width as f32;
     let height = bounds.height as f32;
+
+    let mapped_image = images.get(&draw.image);
     let color = rgba_color(draw.color);
-    if color[3] > 0.0 {
-        batch.push(SpriteQuad {
+    if let Some(image) = mapped_image {
+        let command = image.draw_command(x, y, color);
+        let texture_batch = batch_for_texture(batches, Some(&command.texture));
+        texture_batch.push_with_uvs(
+            SpriteQuad {
+                position: [x, y],
+                size: [width, height],
+                uv_min: command.uv_min,
+                uv_max: command.uv_max,
+                color: command.color,
+            },
+            command.uv_corners,
+        )?;
+    } else if color[3] > 0.0 {
+        batch_for_texture(batches, None).push(SpriteQuad {
             position: [x, y],
             size: [width, height],
             uv_min: [0.0, 0.0],
@@ -418,6 +477,7 @@ fn push_window_draw_data(
     if border[3] == 0.0 {
         return Ok(());
     }
+    let batch = batch_for_texture(batches, None);
     push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], border)?;
     if height > 1.0 {
         push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], border)?;
