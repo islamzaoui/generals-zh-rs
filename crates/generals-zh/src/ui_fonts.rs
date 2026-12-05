@@ -68,6 +68,7 @@ impl UiFontAssets {
 
         let mut required = BTreeSet::<FontKey>::new();
         required.insert(configuration.default_window_font.clone());
+        required.insert(configuration.tooltip_font.clone());
         let mut characters = BTreeSet::<char>::new();
         characters.extend((32_u8..=126).map(char::from));
         characters.extend(['\u{fffd}', '?', '\n', '\t']);
