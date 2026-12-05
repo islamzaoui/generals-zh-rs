@@ -65,15 +65,25 @@ impl GameClientUi {
             let Some(gadget) = self.windows.gadget(id) else {
                 continue;
             };
-            let text = match gadget.gadget_type() {
-                GadgetType::EntryField => gadget
-                    .entry_display_text()
-                    .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Owned),
-                GadgetType::ComboBox => gadget
-                    .combo_box_text()
-                    .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Borrowed),
-                _ => Cow::Borrowed(gadget.label()),
+            let text = if let Some(value) = transition.count_up_value {
+                Cow::Owned(value.to_string())
+            } else {
+                match gadget.gadget_type() {
+                    GadgetType::EntryField => gadget
+                        .entry_display_text()
+                        .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Owned),
+                    GadgetType::ComboBox => gadget
+                        .combo_box_text()
+                        .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Borrowed),
+                    _ => Cow::Borrowed(gadget.label()),
+                }
             };
+            if transition.hide_window_content
+                && transition.text_reveal_characters.is_none()
+                && transition.count_up_value.is_none()
+            {
+                continue;
+            }
             let text = if let Some(character_count) = transition.text_reveal_characters {
                 Cow::Owned(text.chars().take(character_count).collect())
             } else {
