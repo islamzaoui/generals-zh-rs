@@ -7,7 +7,7 @@ use sage_render::{
     GpuMesh, MeshDraw, RenderLighting, RenderPassKind, RenderScene, W3dAnimationRef,
     evaluate_pose,
 };
-use tracing::{error, warn};
+use tracing::error;
 use winit::dpi::PhysicalSize;
 
 use crate::{LoadedAnimation, LoadedModel, ui_assets::UiImageAssets, ui_fonts::UiFontAssets};
