@@ -28,6 +28,8 @@ pub fn load_main_menu_layout(
     let Some(layout) = load_layout_from_vfs(path, vfs, ui, callbacks, size, game_text) else {
         return;
     };
+    let transition_groups = crate::ui_transitions::load_and_register(vfs, ui);
+    tracing::info!(transition_groups, "Registered WindowTransitions for the Main Menu");
     callbacks.main_menu_root = ui
         .window_manager()
         .layout_roots(layout)
