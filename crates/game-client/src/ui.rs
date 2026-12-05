@@ -135,30 +135,6 @@ impl GameClientUi {
         }
     }
 
-    /// Returns true once a window has remained hovered for its WND tooltip delay.
-    #[must_use]
-    pub fn tooltip_ready(&self, id: WindowId, delay_frames: u32) -> bool {
-        self.windows
-            .gadget(id)
-            .is_some_and(|gadget| gadget.is_hovered())
-            && self
-                .tooltip_hover_frames
-                .get(&id)
-                .is_some_and(|frames| *frames >= delay_frames)
-    }
-
-    /// Returns the visible static or callback-supplied tooltip text for a hovered window.
-    #[must_use]
-    pub fn tooltip_text(&self, id: WindowId) -> Option<&str> {
-        let window = self.windows.window(id)?;
-        if window.definition().callbacks.tooltip.is_empty() {
-            let label = window.definition().tooltip_label.as_str();
-            (!label.is_empty()).then_some(label)
-        } else {
-            self.tooltip_overrides.get(&id).and_then(Option::as_deref)
-        }
-    }
-
     /// Dispatches draw callbacks using the retained manager's WND z-order.
     pub fn draw<D: WindowCallbackDispatcher>(&self, dispatcher: &mut D) {
         self.windows.draw(dispatcher);
