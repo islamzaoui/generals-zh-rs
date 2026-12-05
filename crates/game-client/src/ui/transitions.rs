@@ -45,7 +45,12 @@ impl UiTransitionStyle {
     /// Resolves a style token from the WindowTransitions INI files.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name.trim().to_ascii_uppercase().as_str() {
+        let normalized = name
+            .chars()
+            .filter(|character| character.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_ascii_uppercase();
+        Some(match normalized.as_str() {
             "FLASH" => Self::Flash,
             "BUTTONFLASH" => Self::ButtonFlash,
             "WINFADE" => Self::WindowFade,
@@ -466,5 +471,13 @@ impl GameClientUi {
     #[must_use]
     pub fn transition_group_count(&self) -> usize {
         self.transitions.definitions.len()
+    }
+
+    /// Returns whether a named transition group was registered from the mounted INI assets.
+    #[must_use]
+    pub fn has_transition_group(&self, name: &str) -> bool {
+        self.transitions
+            .definitions
+            .contains_key(&name.to_ascii_lowercase())
     }
 }
