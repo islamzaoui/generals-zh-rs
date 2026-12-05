@@ -84,7 +84,7 @@ List boxes expose item add/remove/clear operations, bounded capacity with option
 
 Tests cover entry filtering, length enforcement, secret masking, programmatic text replacement, backspace and commit messages; list capacity, purge, selection policy, pointer mapping, keyboard navigation, scrolling, and invalid indices. Configuration is explicit through typed APIs. The pinned source marks the historical parseData routine obsolete, so this work does not reintroduce an undocumented WND DATA grammar.
 
-ComboBox and TabControl remain the next gadget controls. Renderer integration, list row visual presentation, and game-shell translation of typed gadget notifications are also pending.
+ComboBox and TabControl have since landed with selection, dropdown, pane visibility, and keyboard/pointer behavior. Basic retained rendering now includes checkbox/radio markers, slider tracks/thumbs, progress fills, list selection rows, combo dropdown rows, and tab strips. Exact retail control skins, list-column/cell formatting, and the remaining upstream shell callback semantics remain.
 
 
 ### Phase 3.4 follow-on: combo boxes and tab controls
@@ -95,7 +95,7 @@ Tab controls model the upstream eight-pane limit, tab count, dimensions, orienta
 
 Tests cover editable and read-only combo behavior, option add/clear/selection, text filtering and limits, pointer/drop-down behavior, keyboard navigation and commit, tab hit regions on each edge, disabled/all-disabled tabs, invalid configuration, and manager pane visibility updates.
 
-The controls are now state/input complete at the engine abstraction level, but not visually complete. Combo popup placement/size and list-row/cell rendering, tab-label drawing, button/checkbox/radio/slider draw-state visuals, and translation of typed GadgetMessage values into game-client callback messages remain follow-up work.
+The controls are now state/input complete at the engine abstraction level, with a first visible draw pass for checkboxes, radio buttons, sliders, progress bars, list selection rows, combo dropdown rows, and tab strips. Exact upstream styles, list column/cell presentation, and dynamic shell callback/message parity remain follow-up work.
 
 
 ### Phase 3.4 client bridge: retained UI runtime in game-client
@@ -129,9 +129,20 @@ The remaining Phase 3 work is still substantial: the OS font rasterizer and GPU 
 
 The launcher now adapts native Winit pointer movement, button presses/releases, line and pixel wheel deltas, Tab/Shift+Tab, arrow/activation/backspace keys, and committed text into the platform-neutral GameClientUi input API. Fractional trackpad movement is accumulated instead of discarded. MainMenu.wnd is located in the mounted VFS, parsed at the live window resolution, localized through the already-loaded GameText table (window TEXT and TOOLTIPTEXT labels), and its TABSTOP windows are registered in file order with an initial focus candidate.
 
-The first renderer integration is in place for WND enabled/disabled/hilited fill colors and borders: GameClientUi builds ordered SpriteBatch geometry, the launcher uploads it to wgpu, and GameClientRenderer composites it after the world pass in the same presentation. Hidden and SEE_THRU windows are excluded. This is deliberately a first drawable slice: mapped-image texture bindings, font rasterization/glyph atlas rendering, tooltip presentation, control-specific visuals, shell actions/transitions, and cursor drawing are still incomplete and remain open Phase 3 requirements.
+The retained draw path now emits ordered fill/border, mapped-image, glyph-atlas, tooltip, and basic gadget-control batches; the launcher uploads texture resources per renderer/device lifetime and composites them after the world pass. Hidden and SEE_THRU windows are excluded. The remaining visual work is full retail skin/callback parity and the actual shell-map scene.
 
 
 ### Phase 3.3: platform OpenType glyph rasterizer
 
 `sage-platform::PlatformFontRasterizer` now implements the `sage-ui::GlyphRasterizer` boundary using `ab_glyph`. The platform adapter accepts font files or font bytes registered under a logical face name and weight, resolves exact face/weight matches with a regular-face fallback for bold requests, and rasterizes requested Unicode scalars into grayscale coverage bitmaps with baseline bearings, horizontal advances, and line metrics. The adapter deliberately keeps font discovery explicit so the launcher can source files from `Language.ini`, configured local fonts, or the host OS without putting OS APIs into `sage-ui`. Tests cover invalid face names, invalid font data, and normalized face keys. Launcher resource discovery and GPU atlas/text drawing are still pending; this does not yet claim the full Phase 3.3 milestone.
+
+
+### Phase 3 implementation update: resource-backed Main Menu UI and gadget visuals
+
+The launcher now discovers Language.ini font settings and local/VFS/host OpenType font files, rasterizes the glyphs needed by loaded WND labels and tooltips through PlatformFontRasterizer, uploads grayscale glyph atlases, and renders localized text. MappedImages definitions are preprocessed from the VFS, referenced TGA/DDS textures are decoded/uploaded, and rotated atlas entries preserve their per-corner UV orientation in ordered texture batches. Mouse.ini 2D cursor sequences are decoded and applied as animated native Winit cursors with their authored hotspots.
+
+GameClientUi now builds visible state-driven gadget visuals for checkboxes, radio buttons, sliders, progress bars, scroll-list selection rows, combo-box dropdown rows, and tab strips. Static TOOLTIPTEXT strings render after each window's TOOLTIPDELAY; the hover-frame counter resets as soon as the pointer leaves. Dynamic TOOLTIPCALLBACK output is not yet implemented.
+
+The Main Menu loader localizes TEXT/TOOLTIPTEXT IDs, registers TABSTOP controls, and adapts native mouse/keyboard/text input. Button selection now routes main/single-player/multiplayer/replay dropdowns and attempts to push the mounted Skirmish, Replay, SaveLoad, Credits, Options, and LAN Lobby WND destinations. Online remains a separate Phase 6 Steamworks destination; LAN lobby network discovery/transport itself is not claimed. Back/Cancel destroys the pushed layout, restores the Main Menu, and refreshes its tab order.
+
+The remaining Phase 3 blockers are the exact upstream WindowTransitions groups/message semantics, dynamic tooltip/draw callbacks and complete retail gadget skins, the dynamic options-layout integration, W3D model cursors, the actual Shell::showShellMap game-scene startup path, and presentation of intro video frames (retail Bink decode remains unavailable).
