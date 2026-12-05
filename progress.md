@@ -53,3 +53,14 @@ The input layer ports the core manager contract from `GameWindowManager.cpp`: ro
 Regression coverage exercises lifecycle callback ordering, absolute bounds, name lookup, z-order and hit-testing, parent bubbling, focus negotiation, modal restrictions, capture, tab cycling, visibility/enabled propagation, deferred child-before-parent destruction, draw order, and layout shutdown. The implementation is engine-only and does not add dependencies or modify deterministic game logic.
 
 **Remaining Phase 3.2 work:** full upstream window-message coverage and transition-handler semantics, tooltip policy, list-box/border/image rendering hooks, and integration of the manager with shell callbacks. Fonts, cursors, mapped-image atlases, and concrete gadget behavior remain in 3.3–3.4; the menu vertical slice remains 3.5. No game-logic or game-client code was changed.
+
+
+## Phase 3.3: Font, cursor, and mapped-image foundations (in progress)
+
+The first engine-side UI-resource layer now lives in sage-ui::font, sage-ui::cursor, and sage-ui::image. The font module keys fonts by normalized face, clamped point size (1..=512), and bold state; implements all four GlobalLanguage resolution scaling methods; accepts a platform-supplied GlyphRasterizer; deterministically packs rasterized coverage into CPU glyph atlases; exposes white-RGBA/coverage pixels for TextureImage::rgba8; and measures text, line breaks, word wrapping, optional hard wrapping, centered lines, prefix widths, and mutable DisplayString text state. The renderer-independent API deliberately leaves OS font loading/rasterization to a platform backend rather than introducing GDI or platform APIs into sage-ui.
+
+The 2D cursor reader follows the pinned Zero Hour source: Mouse.ini provides Texture, Frames, FPS, Loop, HotSpot, Image, direction count, cursor text/colors, and optional W3D model/animation properties. The W3D device loads a single Texture.tga or numbered Texture0000.tga sequences, bounded to 21 frames. This is not a standalone RIFF ANI decoder. Cursor animation frame selection is deterministic for a supplied elapsed duration.
+
+MappedImage stores normalized UVs and logical dimensions from the authored texture rectangle, applies the upstream clockwise-rotation size swap, and emits per-corner UVs that undo packed rotation. sage-render::SpriteBatch now accepts independent UVs at all four displayed corners while preserving the existing axis-aligned push API.
+
+Synthetic tests cover atlas packing/overflow/fallbacks, text measurement/wrapping/scaling, DisplayString edits and reset, font registration/rasterizer loading, cursor frame selection and limits, mapped-image validation/rotation, and renderer sprite UV orientation. Remaining work is an actual platform font rasterizer implementation, GPU font-atlas upload/draw integration, W3D model/animation cursor rendering, and wiring these resources into the shell/gadgets.

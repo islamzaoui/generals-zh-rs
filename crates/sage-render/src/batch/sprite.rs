@@ -29,12 +29,40 @@ pub struct SpriteBatch {
     /// Accumulated sprite triangle indices.
     pub indices: Vec<u32>,
 }
+
 impl SpriteBatch {
-    /// Appends one quad to the batch.
+    /// Appends a standard axis-aligned UV quad to the batch.
     ///
     /// # Errors
     /// Returns an error for non-finite coordinates or non-positive dimensions.
     pub fn push(&mut self, quad: SpriteQuad) -> Result<(), RenderError> {
+        let uv = quad.uv_min;
+        let max = quad.uv_max;
+        self.push_with_uvs(
+            quad,
+            [
+                uv,
+                [max[0], uv[1]],
+                [uv[0], max[1]],
+                max,
+            ],
+        )
+    }
+
+    /// Appends a quad with independent UVs for each displayed corner.
+    ///
+    /// Corner order is top-left, top-right, bottom-left, bottom-right. This
+    /// supports atlas entries packed with a 90-degree rotation without
+    /// changing the authored source rectangle.
+    ///
+    /// # Errors
+    /// Returns an error for non-finite coordinates, UVs, or tint values,
+    /// non-positive dimensions, or an exhausted u32 index space.
+    pub fn push_with_uvs(
+        &mut self,
+        quad: SpriteQuad,
+        uv_corners: [[f32; 2]; 4],
+    ) -> Result<(), RenderError> {
         if quad
             .position
             .iter()
@@ -42,28 +70,29 @@ impl SpriteBatch {
             .chain(quad.uv_min.iter())
             .chain(quad.uv_max.iter())
             .chain(quad.color.iter())
+            .chain(uv_corners.iter().flatten())
             .any(|value| !value.is_finite())
             || quad.size[0] <= 0.0
             || quad.size[1] <= 0.0
         {
             return Err(RenderError::InvalidBatch(
-                "sprite rectangle or tint is invalid".into(),
+                "sprite rectangle, UV coordinates, or tint is invalid".into(),
             ));
         }
+
+        let base = u32::try_from(self.vertices.len()).map_err(|_| {
+            RenderError::InvalidBatch("sprite batch exceeds the u32 index space".into())
+        })?;
+        base.checked_add(3).ok_or_else(|| {
+            RenderError::InvalidBatch("sprite batch exceeds the u32 index space".into())
+        })?;
+
         let x = quad.position[0];
         let y = quad.position[1];
         let w = quad.size[0];
         let h = quad.size[1];
-        // Sprite batches are u32-indexed; overflowing the index space would
-        // require more vertices than any GPU buffer can hold.
-        #[allow(clippy::cast_possible_truncation)]
-        let base = self.vertices.len() as u32;
-        for (position, uv) in [
-            ([x, y, 0.0], [quad.uv_min[0], quad.uv_min[1]]),
-            ([x + w, y, 0.0], [quad.uv_max[0], quad.uv_min[1]]),
-            ([x, y + h, 0.0], [quad.uv_min[0], quad.uv_max[1]]),
-            ([x + w, y + h, 0.0], [quad.uv_max[0], quad.uv_max[1]]),
-        ] {
+        let positions = [[x, y, 0.0], [x + w, y, 0.0], [x, y + h, 0.0], [x + w, y + h, 0.0]];
+        for (position, uv) in positions.into_iter().zip(uv_corners) {
             let mut vertex = RenderVertex::new(position, [0.35, 0.8, 0.45], uv);
             vertex.color = quad.color;
             self.vertices.push(vertex);
