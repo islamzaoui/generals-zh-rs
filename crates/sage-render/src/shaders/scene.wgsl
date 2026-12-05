@@ -90,6 +90,29 @@ fn environment_uv(direction: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(d.x / denominator + 0.5, d.y / denominator + 0.5);
 }
 
+fn inverse_transpose_3x3(matrix: mat3x3<f32>) -> mat3x3<f32> {
+    let column0 = matrix[0];
+    let column1 = matrix[1];
+    let column2 = matrix[2];
+    let cofactor0 = cross(column1, column2);
+    let cofactor1 = cross(column2, column0);
+    let cofactor2 = cross(column0, column1);
+    let determinant = dot(column0, cofactor0);
+    if abs(determinant) < 0.0000001 {
+        return mat3x3<f32>(
+            vec3<f32>(1.0, 0.0, 0.0),
+            vec3<f32>(0.0, 1.0, 0.0),
+            vec3<f32>(0.0, 0.0, 1.0)
+        );
+    }
+    let inverse_determinant = 1.0 / determinant;
+    return mat3x3<f32>(
+        cofactor0 * inverse_determinant,
+        cofactor1 * inverse_determinant,
+        cofactor2 * inverse_determinant
+    );
+}
+
 fn map_uv(
     mapper: u32,
     uv: vec2<f32>,
@@ -194,12 +217,17 @@ fn map_uv(
 fn vs_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
     let skin = bone_matrices[input.bone_index];
-    let world_position = transform.model * skin * vec4<f32>(input.position, 1.0);
-    let normal_matrix = transpose(inverse(transform.model * skin));
-    let world_normal = normal_matrix * vec4<f32>(input.normal, 0.0);
+    let world_matrix = transform.model * skin;
+    let world_position = world_matrix * vec4<f32>(input.position, 1.0);
+    let normal_matrix = inverse_transpose_3x3(mat3x3<f32>(
+        world_matrix[0].xyz,
+        world_matrix[1].xyz,
+        world_matrix[2].xyz
+    ));
+    let world_normal = normal_matrix * input.normal;
     output.clip_position = camera.view_projection * world_position;
-    output.normal = normalize(world_normal.xyz);
-    let normal = normalize(world_normal.xyz);
+    output.normal = normalize(world_normal);
+    let normal = normalize(world_normal);
     let time_seconds = material.mapper_time.x;
     let view_direction = camera.view_position.xyz - world_position.xyz;
     output.uv0 = map_uv(input.mapper_codes.x, input.uv0, normal, view_direction, world_position.xyz,
