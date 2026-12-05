@@ -1,9 +1,10 @@
 //! VFS loader for the upstream WindowTransitions group definitions.
 
-use game_client::GameClientUi;
+use game_client::{
+    GameClientUi, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionWindowDefinition,
+};
 use game_logic::ini::nested::{NestedBlock, parse_nested};
 use sage_ini::IniPreprocessor;
-use sage_ui::{UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionWindowDefinition};
 use sage_vfs::VirtualFileSystem;
 use tracing::{debug, warn};
 
