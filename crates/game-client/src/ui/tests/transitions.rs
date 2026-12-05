@@ -35,6 +35,11 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     let faded = ui.transition_visual(panel).expect("active fade");
     assert!((faded.opacity - 0.5).abs() < 0.001);
     ui.advance_transitions(5.0);
+    let final_frame = ui.transition_visual(panel).expect("completed fade frame");
+    assert!((final_frame.opacity - 1.0).abs() < 0.001);
+    ui.advance_transitions(1.0);
+    assert!((ui.transition_visual(panel).unwrap().opacity - 1.0).abs() < 0.001);
+    ui.advance_transitions(1.0);
     assert!(ui.transition_visual(panel).is_none());
 
     ui.register_transition_group(UiTransitionGroupDefinition {
