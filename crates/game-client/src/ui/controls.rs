@@ -66,7 +66,8 @@ pub(super) fn append_control_visuals(
                 gadget.is_checked().unwrap_or(false),
                 enabled,
                 hovered,
-            , transition.opacity)?,
+                transition.opacity,
+            )?,
             GadgetType::RadioButton => detail::draw_radio_button(
                 batches,
                 bounds,
@@ -92,7 +93,8 @@ pub(super) fn append_control_visuals(
                     fonts,
                     configuration,
                     text_color,
-                , transition.opacity)?;
+                    transition.opacity,
+                )?;
             }
             GadgetType::ComboBox => {
                 detail::draw_combo_box(
