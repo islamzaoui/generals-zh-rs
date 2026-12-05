@@ -1,4 +1,4 @@
-use super::super::*
+use super::super::*;
 use crate::{
     window_manager::{WindowBounds, WindowManager, WindowPoint},
     window_style::{WindowCallbacks, WindowStatus, WindowStyle, WindowType},
