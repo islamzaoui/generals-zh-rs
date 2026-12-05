@@ -152,7 +152,8 @@ impl UiTransitionStyle {
             | Self::ControlBarArrow
             | Self::ReverseSound => UiTransitionVisual::default(),
         }
-    }}
+    }
+}
 
 /// Visual transform applied to one retained window while a transition is active.
 #[derive(Debug, Clone, Copy, PartialEq)]
