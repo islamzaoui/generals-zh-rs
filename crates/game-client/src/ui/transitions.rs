@@ -184,6 +184,7 @@ struct WindowTransitionState {
     style: UiTransitionStyle,
     frame_delay: u32,
     visual: UiTransitionVisual,
+    started: bool,
     finished: bool,
 }
 
@@ -206,7 +207,8 @@ impl TransitionGroupState {
                     window,
                     style: definition.style,
                     frame_delay: definition.frame_delay,
-                    visual: definition.style.visual(0),
+                    visual: UiTransitionVisual::default(),
+                    started: false,
                     finished: false,
                 })
             })
@@ -247,6 +249,7 @@ impl TransitionGroupState {
             } else {
                 window.style.visual(0)
             };
+            window.started = true;
             window.finished = true;
         }
     }
@@ -278,6 +281,7 @@ impl TransitionGroupState {
                     continue;
                 }
                 window.visual = window.style.visual(u32::try_from(local).unwrap_or(0));
+                window.started = true;
                 if self.direction > 0 && local >= length {
                     window.finished = true;
                 } else if self.direction < 0 && local <= 0 {
@@ -293,7 +297,7 @@ impl TransitionGroupState {
 
     fn append_visuals(&self, visuals: &mut BTreeMap<WindowId, UiTransitionVisual>) {
         for window in &self.windows {
-            if !window.finished {
+            if window.started {
                 visuals.insert(window.window, window.visual);
             }
         }
