@@ -1,8 +1,10 @@
 //! Font-atlas text batching for retained WND windows.
 
-use super::{GameClientUi, UiSpriteBatch, sprites};
+use std::borrow::Cow;
+
+use super::{GameClientUi, UiSpriteBatch, controls, sprites};
 use sage_render::RenderError;
-use sage_ui::{FontConfiguration, FontKey, FontLibrary, MappedImageCollection, WindowColor, WindowStatus};
+use sage_ui::{FontConfiguration, FontKey, FontLibrary, GadgetType, MappedImageCollection, WindowColor, WindowStatus};
 
 impl GameClientUi {
     /// Builds mapped-image and font-atlas sprite batches in retained WND order.
@@ -34,8 +36,17 @@ impl GameClientUi {
             if bounds.width <= 0 || bounds.height <= 0 {
                 continue;
             }
-            let Some(text) = self.windows.gadget(id).map(|gadget| gadget.label()) else {
+            let Some(gadget) = self.windows.gadget(id) else {
                 continue;
+            };
+            let text = match gadget.gadget_type() {
+                GadgetType::EntryField => gadget
+                    .entry_display_text()
+                    .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Owned),
+                GadgetType::ComboBox => gadget
+                    .combo_box_text()
+                    .map_or_else(|| Cow::Borrowed(gadget.label()), Cow::Borrowed),
+                _ => Cow::Borrowed(gadget.label()),
             };
             if text.trim().is_empty() || text.starts_with("GUI:") {
                 continue;
@@ -104,6 +115,13 @@ impl GameClientUi {
                 status.contains(WindowStatus::ONE_LINE),
             )?;
         }
+        controls::append_control_visuals(
+            self,
+            &mut batches,
+            fonts,
+            configuration,
+            display_size,
+        )?;
         Ok(batches)
     }
 
