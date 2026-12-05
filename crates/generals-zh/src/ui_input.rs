@@ -1,7 +1,7 @@
 //! Native Winit-to-retained-UI input adaptation for the desktop launcher.
 
 use game_client::{GameClientUi, GameClientUiDispatcher};
-use sage_ui::{WindowStatus, WindowStyle};
+use sage_ui::{GameText, WindowDefinition, WindowStatus, WindowStyle};
 use sage_vfs::VirtualFileSystem;
 use winit::dpi::PhysicalSize;
 use sage_ui::{
@@ -283,6 +283,7 @@ pub fn load_main_menu_layout(
     ui: &mut GameClientUi,
     callbacks: &mut UiShellCallbacks,
     size: PhysicalSize<u32>,
+    game_text: &GameText,
 ) {
     if !ui.window_manager().roots().is_empty() {
         return;
@@ -311,6 +312,8 @@ pub fn load_main_menu_layout(
             return;
         }
     };
+    let mut layout = layout;
+    resolve_window_labels(&mut layout.windows, game_text);
     ui.load_layout(&layout, callbacks);
     let tab_order: Vec<_> = ui.window_manager().draw_order().into_iter().filter(|id| {
         ui.window_manager().window(*id).is_some_and(|window| {
@@ -328,3 +331,15 @@ pub fn load_main_menu_layout(
     tracing::info!(path, windows = ui.window_manager().draw_order().len(), "Loaded MainMenu.wnd into the retained UI runtime");
 }
 
+
+fn resolve_window_labels(windows: &mut [WindowDefinition], game_text: &GameText) {
+    for window in windows {
+        if let Some(text) = game_text.lookup(&window.text_label) {
+            window.text_label = text.to_owned();
+        }
+        if let Some(text) = game_text.lookup(&window.tooltip_label) {
+            window.tooltip_label = text.to_owned();
+        }
+        resolve_window_labels(&mut window.children, game_text);
+    }
+}
