@@ -290,11 +290,17 @@ impl PlatformEventHandler for ClientApplication {
         }
     }
 
-    fn window_event(&mut self, _window: &Window, event: &winit::event::WindowEvent) {
+    fn window_event(&mut self, window: &Window, event: &winit::event::WindowEvent) {
         if let Err(failure) = self.ui_events.route(&mut self.ui, &mut self.ui_callbacks, event) {
             warn!(%failure, "Could not route native input to retained UI");
         }
-        apply_main_menu_commands(&mut self.ui, &mut self.ui_callbacks);
+        apply_main_menu_commands(
+            &mut self.ui,
+            &mut self.ui_callbacks,
+            &self.vfs,
+            window.inner_size(),
+            &self.game_text,
+        );
     }
 
     fn window_event_with_loop(
