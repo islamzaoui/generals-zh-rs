@@ -181,7 +181,7 @@ fn physical_pointer_coordinates_are_finite_rounded_and_saturated() {
 
 
 #[test]
-fn MainMenu_controls_map_to_distinct_destination_actions() {
+fn main_menu_controls_map_to_distinct_destination_actions() {
     let (_ui, mut callbacks) = menu_ui();
     let cases = [
         ("ButtonSkirmish", MainMenuCommand::SelectSkirmish),
@@ -206,7 +206,7 @@ fn MainMenu_controls_map_to_distinct_destination_actions() {
 
 
 #[test]
-fn MainMenu_faction_hover_starts_and_reverses_configured_transitions() {
+fn main_menu_faction_hover_starts_and_reverses_configured_transitions() {
     let (_ui, mut callbacks) = menu_ui();
     let cases = [
         ("ButtonChallenge", MainMenuCommand::HoverTraining, MainMenuCommand::LeaveTraining),
