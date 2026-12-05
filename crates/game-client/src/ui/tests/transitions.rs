@@ -77,7 +77,8 @@ fn transition_groups_can_reverse_and_remove_pending_work() {
 
     ui.set_transition_group("Back", false);
     ui.remove_transition_group("Back", false);
-    ui.advance_transitions(3.0);
+    assert!(ui.transition_visual(panel).is_some());
+    ui.remove_transition_group("Forward", false);
     assert!(ui.transition_visual(panel).is_none());
 }
 
