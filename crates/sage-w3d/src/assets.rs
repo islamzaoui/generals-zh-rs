@@ -4,11 +4,8 @@
 
 use crate::{W3dChunk, W3dError};
 
-#[path = "asset-modules/types_animation.rs"]
 mod animation_types;
-#[path = "asset-modules/types_mesh.rs"]
 mod mesh_types;
-#[path = "asset-modules/types_objects.rs"]
 mod object_types;
 
 pub use animation_types::*;
@@ -45,22 +42,16 @@ pub enum W3dAsset {
     },
 }
 
-#[path = "asset-modules/animation.rs"]
 mod animation;
-#[path = "asset-modules/collision.rs"]
 mod collision;
-#[path = "asset-modules/common.rs"]
 mod common;
-#[path = "asset-modules/mesh/mod.rs"]
 mod mesh;
-#[path = "asset-modules/objects.rs"]
 mod objects;
 #[cfg(test)]
 use animation::{
     decode_adaptive_delta_channel, decode_classic_bit_channels, decode_compressed_bit_channels,
 };
 #[cfg(test)]
-#[path = "asset-modules/tests/mod.rs"]
 mod tests;
 
 /// Maximum number of decoded scalar values accepted in a single animation channel.
