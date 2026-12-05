@@ -1,17 +1,17 @@
 # SAGE Engine Porting Guide (Phases 1–3)
 
-This guide covers porting the minimum viable **SAGE** engine from `external/generals-game-code/Core/` and `GeneralsMD/Code/GameEngineDevice/` before game logic/client.
+This guide covers porting the minimum viable **SAGE** engine from `external/generals-game-code/Core/` (including `Core/GameEngineDevice/`) and the engine parts of `GeneralsMD/Code/` before game logic/client. Upstream reference: tag `weekly-2026-11-20` (`1f876ba4bf6e582a6d50e37b6ebc715f2a573137`).
 
 ## 1. Subsystem Initialization Order
 
-Mirror `GameEngine::init()` (`GeneralsMD/Code/GameEngine/Source/Common/GameEngine.cpp`):
+Mirror `GameEngine::init()` (`GeneralsMD/Code/GameEngine/Source/Common/GameEngine.cpp`; read it for the authoritative order, the list below is a simplification):
 1. `sage-core`: Initialize logging, `NameKeyGenerator`, `CRC32` tables, `GameRandom`.
 2. `sage-platform`: Create `winit` window and OS filesystem context.
 3. `sage-vfs`: Discover Generals + Zero Hour directories, mount `.big` archives and `./mods/`.
 4. `sage-ui` (Text): Load `generals.csf` string table from VFS.
 5. `sage-ini`: Parse `Data/INI/GameData.ini`, `Water.ini`, `Weather.ini`, `CommandMap.ini`.
 6. `sage-render`: Initialize `wgpu` surface, swapchain, default pipelines, and font atlas.
-7. `sage-audio`: Initialize `kira` audio manager and load `GameAudio.ini`.
+7. `sage-audio`: Initialize the `kira`-backed audio manager (port of the `MilesAudioManager` semantics in `Core/GameEngineDevice/Source/MilesAudioDevice/`) and load `GameAudio.ini`.
 8. `sage-video`: Initialize video player for `EA_logo.bik` / `sizzle.bik` (or graceful skip).
 
 ## 2. WWVegas (`WWMath`, `WWLib`, `WW3D2`) Porting Notes
@@ -38,7 +38,7 @@ The Phase 1 foundation crates now expose the following compatibility layers:
 ### Compatibility boundaries
 
 - The original `AsciiString` uses the active Windows ANSI code page. The Rust port fixes this to Windows-1252 so the same bytes are produced independent of the host OS; a future game-data locale layer can make this policy configurable if other code pages are required.
-- The original build links its separate `GameMath` implementation. Rust currently uses the `libm` software routines and generates lookup tables at startup. Function coverage and numerical behavior are ported, but bit-exact parity must be established against reference-generated golden vectors on Windows/MSVC before multiplayer or replay compatibility is asserted.
+- The original build links the external `TheSuperHackers/GameMath` library (see `cmake/gamemath.cmake`). Rust uses the `libm` software routines and generates lookup tables at startup. Function coverage is ported, but results are not required to match `GameMath` bit-for-bit: this project is not retail compatible, and only self-consistency across Rust builds matters (see [`determinism-and-sync.md`](determinism-and-sync.md)).
 - `Matrix3D` is stored as three rows by four columns (3x4 affine), not a 4x4 alias. `Mat4` remains available for render-facing 4x4 matrices.
 - OBB transforms assume an orthogonal rotation/scale transform; arbitrary shear cannot be represented by an orthogonal box and must be converted to an enclosing AABB.
 

@@ -251,7 +251,10 @@ pub fn evaluate_pose(
             }
         };
         if !translation_delta.is_finite()
-            || !rotation_delta.to_array().iter().all(|value| value.is_finite())
+            || !rotation_delta
+                .to_array()
+                .iter()
+                .all(|value| value.is_finite())
             || !rotation_delta.length_squared().is_finite()
             || rotation_delta.length_squared() <= 1.0e-12
         {
@@ -266,7 +269,10 @@ pub fn evaluate_pose(
         .normalize();
         let animated_rotation = (bind_rotation * rotation_delta).normalize();
         let translation = Vec3::from_array(pivot.translation) + translation_delta;
-        if !animated_rotation.to_array().iter().all(|value| value.is_finite())
+        if !animated_rotation
+            .to_array()
+            .iter()
+            .all(|value| value.is_finite())
             || !translation.is_finite()
         {
             return Err(PoseError::InvalidBindTransform);
@@ -286,7 +292,12 @@ pub fn evaluate_pose(
         .map(pivot_matrix)
         .collect::<Result<Vec<_>, _>>()?;
     let mut bind_visibility = vec![true; count];
-    resolve_worlds(hierarchy, &bind_locals, &mut bind_world, &mut bind_visibility)?;
+    resolve_worlds(
+        hierarchy,
+        &bind_locals,
+        &mut bind_world,
+        &mut bind_visibility,
+    )?;
 
     let mut skinning = Vec::with_capacity(count);
     for index in 0..count {

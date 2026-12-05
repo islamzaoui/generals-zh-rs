@@ -285,7 +285,7 @@ pub(crate) fn validate_shader_state(state: W3dShader) -> Result<(), RenderError>
     Ok(())
 }
 
- pub(crate) fn create_material_pipeline_for_pass(
+pub(crate) fn create_material_pipeline_for_pass(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,
@@ -303,7 +303,7 @@ pub(crate) fn validate_shader_state(state: W3dShader) -> Result<(), RenderError>
     let destination = destination_blend_factor(state.destination_blend).ok_or(
         RenderError::InvalidShaderState("unknown destination blend value"),
     )?;
- 
+
     let w3d_blend = if source == wgpu::BlendFactor::One && destination == wgpu::BlendFactor::Zero {
         None
     } else {
@@ -473,7 +473,10 @@ mod shader_state_tests {
         assert_eq!(source_blend_factor(3), Some(wgpu::BlendFactor::Dst));
         assert_eq!(source_blend_factor(4), None);
         assert_eq!(destination_blend_factor(2), Some(wgpu::BlendFactor::Src));
-        assert_eq!(destination_blend_factor(5), Some(wgpu::BlendFactor::OneMinusSrcAlpha));
+        assert_eq!(
+            destination_blend_factor(5),
+            Some(wgpu::BlendFactor::OneMinusSrcAlpha)
+        );
         assert_eq!(destination_blend_factor(6), None);
         assert_eq!(destination_blend_factor(7), None);
     }
@@ -523,7 +526,7 @@ mod w3d_enum_tests {
 
 #[cfg(test)]
 mod lighting_tests {
-    use super::{retail_fog_function, MaterialUniform, RenderLighting, RenderPassKind};
+    use super::{MaterialUniform, RenderLighting, RenderPassKind, retail_fog_function};
     use sage_w3d::W3dShader;
 
     fn shader() -> W3dShader {

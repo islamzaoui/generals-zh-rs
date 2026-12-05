@@ -122,7 +122,12 @@ fn mapper_axis(arguments: Option<&str>) -> f32 {
             continue;
         };
         if key.trim().eq_ignore_ascii_case("Axis") {
-            return match value.trim().trim_end_matches(';').to_ascii_uppercase().as_str() {
+            return match value
+                .trim()
+                .trim_end_matches(';')
+                .to_ascii_uppercase()
+                .as_str()
+            {
                 "X" => 0.0,
                 "Y" => 1.0,
                 "Z" => 2.0,
@@ -230,7 +235,11 @@ fn mapper_config(
             let log2_width = value("Log2Width", 1.0).floor().clamp(0.0, 10.0);
             let width = 2.0_f32.powf(log2_width);
             let last = value("Last", 0.0);
-            let last = if last <= 0.0 { width * width } else { last.floor() };
+            let last = if last <= 0.0 {
+                width * width
+            } else {
+                last.floor()
+            };
             params = [
                 value("FPS", 1.0),
                 width,
@@ -387,17 +396,15 @@ fn material_vertex_colors(
     dig: Option<[u8; 3]>,
     usage: MaterialColorUsage,
 ) -> MaterialVertexColors {
-    let (diffuse, ambient, emissive, opacity) = material.map_or(
-        ([1.0; 3], [1.0; 3], [0.0; 3], 1.0),
-        |info| {
+    let (diffuse, ambient, emissive, opacity) =
+        material.map_or(([1.0; 3], [1.0; 3], [0.0; 3], 1.0), |info| {
             (
                 info.diffuse.map(|value| f32::from(value) / 255.0),
                 info.ambient.map(|value| f32::from(value) / 255.0),
                 info.emissive.map(|value| f32::from(value) / 255.0),
                 info.opacity.clamp(0.0, 1.0),
             )
-        },
-    );
+        });
     let mut result = MaterialVertexColors {
         diffuse: [diffuse[0], diffuse[1], diffuse[2], opacity],
         ambient,
@@ -767,13 +774,15 @@ impl GpuMesh {
                         mapper0.code,
                         mapper1.code,
                         mapper0.flags | (mapper1.flags << 1),
-                        material.map_or(1.0, |info| {
-                            if info.shininess.is_finite() {
-                                info.shininess.max(1.0)
-                            } else {
-                                1.0
-                            }
-                        }).to_bits(),
+                        material
+                            .map_or(1.0, |info| {
+                                if info.shininess.is_finite() {
+                                    info.shininess.max(1.0)
+                                } else {
+                                    1.0
+                                }
+                            })
+                            .to_bits(),
                     ],
                     mapper_params0: mapper0.params,
                     mapper_params1: mapper1.params,
@@ -938,13 +947,15 @@ impl GpuMesh {
                         mapper0.code,
                         mapper1.code,
                         mapper0.flags | (mapper1.flags << 1),
-                        material.map_or(1.0, |info| {
-                            if info.shininess.is_finite() {
-                                info.shininess.max(1.0)
-                            } else {
-                                1.0
-                            }
-                        }).to_bits(),
+                        material
+                            .map_or(1.0, |info| {
+                                if info.shininess.is_finite() {
+                                    info.shininess.max(1.0)
+                                } else {
+                                    1.0
+                                }
+                            })
+                            .to_bits(),
                     ],
                     mapper_params0: mapper0.params,
                     mapper_params1: mapper1.params,
@@ -1144,7 +1155,11 @@ impl GpuMesh {
         queue.write_buffer(&self.bone_buffer, 0, bytemuck::cast_slice(&palette));
 
         if visible.is_empty() {
-            queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&self.base_indices));
+            queue.write_buffer(
+                &self.index_buffer,
+                0,
+                bytemuck::cast_slice(&self.base_indices),
+            );
         } else {
             let indices = indices_for_visibility(&self.base_indices, &self.vertex_bones, visible);
             queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(&indices));
@@ -1195,14 +1210,14 @@ impl GpuMesh {
 #[cfg(test)]
 mod visibility_tests {
     use super::{
-        indices_for_visibility, material_vertex_colors, validate_skin_palette, MaterialColorUsage,
+        MaterialColorUsage, indices_for_visibility, material_vertex_colors, validate_skin_palette,
     };
     use crate::RenderError;
     use sage_w3d::W3dVertexMaterialInfo;
 
     #[test]
     fn w3d_material_passes_follow_the_two_stage_ww3d2_limit() {
-        use super::{validate_w3d_texture_stage_count, MAX_W3D_TEXTURE_STAGES};
+        use super::{MAX_W3D_TEXTURE_STAGES, validate_w3d_texture_stage_count};
 
         assert_eq!(MAX_W3D_TEXTURE_STAGES, 2);
         assert!(validate_w3d_texture_stage_count(0).is_ok());
@@ -1292,19 +1307,8 @@ mod visibility_tests {
                 emissive: false,
             },
         );
-        assert_eq!(
-            colors.diffuse,
-            [
-                128.0 / 255.0,
-                192.0 / 255.0,
-                1.0,
-                0.75,
-            ]
-        );
-        assert_eq!(
-            colors.ambient,
-            [64.0 / 255.0, 128.0 / 255.0, 1.0]
-        );
+        assert_eq!(colors.diffuse, [128.0 / 255.0, 192.0 / 255.0, 1.0, 0.75,]);
+        assert_eq!(colors.ambient, [64.0 / 255.0, 128.0 / 255.0, 1.0]);
     }
 
     #[test]
@@ -1461,7 +1465,11 @@ mod mapper_tests {
 
     #[test]
     fn mapper_config_uses_retail_rotate_and_edge_arguments() {
-        let rotate = material(8 << 16, "Speed=0.25 UCenter=0.2 VCenter=0.3 UScale=2 VScale=3", "");
+        let rotate = material(
+            8 << 16,
+            "Speed=0.25 UCenter=0.2 VCenter=0.3 UScale=2 VScale=3",
+            "",
+        );
         let edge = material(17 << 16, "VPerSec=0.5 VStart=0.25 UseReflect=true", "");
         let rotate_config = mapper_config(Some(&rotate), 0).unwrap();
         let edge_config = mapper_config(Some(&edge), 0).unwrap();

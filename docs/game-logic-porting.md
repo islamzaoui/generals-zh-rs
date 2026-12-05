@@ -1,31 +1,48 @@
 # Game Logic Porting Guide (Phase 4)
 
-Reference: `external/generals-game-code/GeneralsMD/Code/GameEngine/Source/GameLogic/`
+Reference (look in both trees, they split the code):
+- `external/generals-game-code/Core/GameEngine/Source/GameLogic/`
+- `external/generals-game-code/GeneralsMD/Code/GameEngine/Source/GameLogic/` (`AI/`, `Object/`, `ScriptEngine/`, `System/GameLogic.cpp`)
+- Shared infrastructure: `Core/GameEngine/Source/Common/System/Xfer*.cpp`, `Snapshot.cpp`, `Common/Dict.cpp`, `Common/Thing/`, `Common/RTS/`
+
+Non-retail rule: wherever the source uses `#if RETAIL_COMPATIBLE_*` (`CRC`, `XFER_SAVE`, `PATHFINDING`, `PATHFINDING_ALLOCATION`, `AIGROUP`, `CIRCLE_FILL_ALGORITHM`, `DATA`, `GAME`), port the non-retail (`#else`) behavior. Retail save/replay/network compatibility is not a goal.
 
 ## 1. Fixed-Timestep Simulation
 
-- SAGE runs game logic at **30 logic frames per second** (`LOGICFRAMES_PER_SECOND = 30`, ~33.33ms per frame).
-- `GameLogic::update()` advances:
-  1. `Network` / `Recorder` command dispatch for the current `LogicFrame`.
-  2. `ScriptEngine` triggers & actions.
-  3. `PartitionManager` spatial queries.
-  4. `Object` updates (all active `UpdateModule`s in deterministic `ObjectID` order).
-  5. `Weapon` / `Damage` / `Die` resolution.
-  6. `Pathfinder` incremental requests.
+- Logic runs at **30 frames per second**: `LOGICFRAMES_PER_SECOND = WWSyncPerSecond` (`Core/GameEngine/Include/Common/GameCommon.h`), with `WWSyncPerSecond = 30` (`Core/Libraries/Source/WWVegas/WWLib/WWCommon.h`).
+- **Port the real order of `GameLogic::update()`** in `GameLogic.cpp` and do not reorder it. At the pin it is, in order (conditions and pause/state checks omitted; read the source for them):
+  1. `TheScriptEngine->UPDATE()` and `TheTerrainLogic->UPDATE()`.
+  2. Logic CRC generation on the CRC-interval frames (multiplayer/replay: `TheGameInfo->getCRCInterval()`; solo: `REPLAY_CRC_INTERVAL`), appended as a `MSG_LOGIC_CRC` / `MSG_LOGIC_CRC_PLAYBACK` message.
+  3. `TheStatsCollector->update()`, `TheRecorder->UPDATE()`.
+  4. `processCommandList(TheCommandList)`: network/recorded commands for this frame become object actions.
+  5. Non-sleepy module updates (`m_normalUpdates`, only when `ALLOW_NONSLEEPY_UPDATES` is defined).
+  6. The **sleepy-update heap**: modules are kept in a priority queue ordered by wake frame (and phase); each iteration takes the front update whose wake frame has arrived, calls `update()`, and re-inserts it with the sleep length it returned (`rebalanceSleepyUpdate`). Objects are **not** updated in `ObjectID` order, and every update must return a sleep length `> 0` (`UPDATE_SLEEP_NONE` = wake next frame).
+  7. `TheAI->UPDATE()`, `TheBuildAssistant->UPDATE()`, `ThePartitionManager->UPDATE()`.
+  8. `TheWeaponStore->UPDATE()`, `TheLocomotorStore->UPDATE()`, `TheVictoryConditions->UPDATE()`.
+  9. The frame counter increments.
+- The exact tie-break rules of the sleepy heap (wake frame, then phase, then insertion behavior) are part of the simulation's determinism contract. Port the heap algorithm itself rather than substituting `BinaryHeap` or a sort.
 
 ## 2. Object & Module Architecture in Rust
 
-In C++, `Object` holds lists of `BehaviorModule` (`UpdateModule`, `BodyModule`, `DieModule`, `DamageModule`, `CollideModule`, `ContainModule`, `CreateModule`).
+In C++, `Object` holds lists of `BehaviorModule` (`UpdateModule`, `BodyModule`, `DieModule`, `DamageModule`, `CollideModule`, `ContainModule`, `CreateModule`, ...).
 In Rust, avoid `Rc<RefCell<...>>` graphs:
-- Store `Object`s in a deterministic generational arena (`ObjectArena` indexed by `ObjectID(u32)`).
-- Store module state either as typed component vectors or an enum-dispatched `BehaviorModule` list per `Object`.
+- Store `Object`s in a deterministic generational arena (`ObjectArena` indexed by `ObjectID(u32)`), preserving the C++ ID allocation order.
+- Store module state either as typed component vectors or an enum-dispatched module list per `Object`.
 - Pass a mutable `WorldContext` (or split borrows) during `update()` so modules can query `PartitionManager`, spawn objects, and emit `ClientEvent`s without aliasing panics.
+- `ThingFactory` / `ModuleFactory` map INI template names and module tags to constructors; port them as explicit registries (no global mutable state beyond the single logic context).
 
-## 3. `.map` Binary Format
+## 3. Save/Load, Snapshots, Dict, Data Chunks
 
-Port `WorldHeightMap::readFromFile` (`DataChunkInput` chunk stream):
-- `HeightMapData`: grid width, height, border size, elevations (`u8` / `i16`).
-- `BlendTileData`: texture indices, blend info, cliff state (including `TheSuperHackers` PR #3634 cliff-state retail compatibility fix).
-- `ObjectsList`: placed map objects, properties (`Dict`), waypoints.
-- `PolygonTriggers` (including version 4 retail compatibility from PR #3634).
-- `Scripts` / `SidesList` / `Teams`.
+The C++ `Xfer` / `Snapshot` framework drives save games, CRC computation (`XferCRC`), and replay state. `Dict` (typed key/value property bags) and `DataChunk` (the `.map` and save container format) are used by everything. These are prerequisites for `.map` loading, saves, and the logic CRC, so they are scheduled before Phase 4.4 (see `plan.md`).
+
+The Rust port may choose its own on-disk save format and version number (retail saves are not loaded) but must keep the same field coverage so a loaded game continues the same simulation.
+
+## 4. `.map` Binary Format
+
+Port the map loaders (`WorldHeightMap` / `DataChunkInput` chunk stream):
+- `HeightMapData`: grid width, height, border size, elevations.
+- `BlendTileData`: texture indices, blend info, cliff state.
+- `ObjectsList`: placed map objects with `Dict` properties; waypoints.
+- `PolygonTriggers`, `Scripts`, `SidesList`, `Teams`.
+
+At the pinned commit the TheSuperHackers retail-compat fixes for cliff state and polygon-trigger version 4 (upstream PR #3634) are **not present** (they landed after `weekly-2026-11-20`). Port the format as the pinned source reads it; do not add those fixes from memory.

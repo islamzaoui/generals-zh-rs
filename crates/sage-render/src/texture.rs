@@ -724,10 +724,22 @@ mod tests {
                 max_mip_levels: Some(2),
             }
         );
-        assert_eq!(w3d_texture_sampler_options(Some(0x0080)).max_mip_levels, Some(3));
-        assert_eq!(w3d_texture_sampler_options(Some(0x00c0)).max_mip_levels, Some(4));
-        assert_eq!(w3d_texture_sampler_options(Some(0x0004)).max_mip_levels, Some(1));
-        assert_eq!(w3d_texture_sampler_options(Some(0x1000)).max_mip_levels, Some(1));
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x0080)).max_mip_levels,
+            Some(3)
+        );
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x00c0)).max_mip_levels,
+            Some(4)
+        );
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x0004)).max_mip_levels,
+            Some(1)
+        );
+        assert_eq!(
+            w3d_texture_sampler_options(Some(0x1000)).max_mip_levels,
+            Some(1)
+        );
     }
 
     #[test]

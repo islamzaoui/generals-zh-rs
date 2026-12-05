@@ -1,11 +1,11 @@
 $ErrorActionPreference = "Stop"
 
-$PinnedCommit = "a54a976724b7d794ce348160396f55fc38a861a5"
+$PinnedCommit = "1f876ba4bf6e582a6d50e37b6ebc715f2a573137"
 $SubmodulePath = "external/generals-game-code"
 $RepoUrl = "https://github.com/TheSuperHackers/GeneralsGameCode.git"
 
 if (-not (Test-Path "$SubmodulePath/.git")) {
-    git submodule add -b weekly-2026-11-27 $RepoUrl $SubmodulePath
+    git submodule add -b weekly-2026-11-20 $RepoUrl $SubmodulePath
     if ($LASTEXITCODE -ne 0) {
         git submodule update --init --recursive $SubmodulePath
     }

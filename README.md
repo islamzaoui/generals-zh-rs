@@ -1,18 +1,20 @@
 # Generals: Zero Hour — Rust Port (`generals-zh-rs`)
 
-A 1:1 clean-architecture Rust port of **Command & Conquer: Generals – Zero Hour** based on the [TheSuperHackers/GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode/tree/weekly-2026-11-27) community release (`weekly-2026-11-27`, commit `a54a976724b7d794ce348160396f55fc38a861a5`).
+A 1:1 Rust port of **Command & Conquer: Generals – Zero Hour**, based on the [TheSuperHackers/GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode/tree/weekly-2026-11-20) community code at tag `weekly-2026-11-20` (commit `1f876ba4bf6e582a6d50e37b6ebc715f2a573137`).
+
+It is an **enhanced standalone game, not a retail-compatible build**: it does not load retail saves or replays and does not join retail lobbies.
 
 ## Core Goals
 
-1. **1:1 Behavioral Parity**: Port the SAGE engine first, then `GeneralsMD` game logic and client, matching `weekly-2026-11-27` (excluding commits after `a54a976724b7d794ce348160396f55fc38a861a5`).
-2. **Standalone Executable (No EA Assets Shipped)**: Imports base **Generals** and **Zero Hour** assets (`.big` archives, maps, INI, W3D, audio, video) from a user's existing legal installation—just like retail Zero Hour layers over Generals.
-3. **Separate Online and Network modes**: The **Online** tab is the Steamworks internet multiplayer experience (Steam Lobbies, friend invites, lobby browser, and Steam P2P/NetworkingSockets). The Main Menu **Multiplayer** button opens **Online**. The separate **Network** tab remains intact with its existing local/direct networking behavior.
-4. **`/mods` Directory Modding**: Preserves standard `.big` and loose-file override semantics, loading mods from `./mods/` instead of the game root.
-5. **Windows 10/11 Primary, Cross-Platform Ready**: Targets `x86_64-pc-windows-msvc` first while isolating OS/graphics/audio behind `sage-platform`, `sage-render`, and `sage-audio` for future Linux, macOS, and Android support.
+1. **1:1 Behavioral Parity with Upstream**: Port the SAGE engine first, then `GeneralsMD` game logic and client, matching `weekly-2026-11-20` (nothing after commit `1f876ba4bf6e582a6d50e37b6ebc715f2a573137`). Where upstream has `RETAIL_COMPATIBLE_*` switches, the non-retail behavior is ported.
+2. **Standalone Executable (No EA Assets Shipped)**: The game requires a legal **Generals** and **Zero Hour** install and imports their assets (`.big` archives, maps, INI, W3D, audio, video) at runtime.
+3. **Multiplayer = Network + Online**: The Main Menu **Multiplayer** button opens a drop-down with **Network** (upstream LAN/direct play, ported as-is) and **Online** (remade on the Steam network: lobbies, friend invites, Steam Networking Sockets). Online is tested with Steam App ID 480 (Spacewar).
+4. **`/mods` Directory Modding**: Standard `.big` and loose-file override semantics, loaded from `./mods/` instead of the game root.
+5. **Windows 10/11 Primary, Cross-Platform Ready**: Targets `x86_64-pc-windows-msvc` first while isolating OS/graphics/audio behind `sage-platform`, `sage-render`, and `sage-audio` for later Linux, macOS, and Android support.
 
 ## Quickstart
 
-1. Initialize the C++ reference submodule at the pinned `weekly-2026-11-27` commit:
+1. Initialize the C++ reference submodule at the pinned commit:
    - Windows (PowerShell): `./scripts/init-submodule.ps1`
    - Linux/macOS: `./scripts/init-submodule.sh`
 2. Build and run unit tests:
@@ -24,8 +26,16 @@ A 1:1 clean-architecture Rust port of **Command & Conquer: Generals – Zero Hou
    ```powershell
    cargo run -p generals-zh -- --generals-dir "C:\Games\Generals" --zh-dir "C:\Games\Zero Hour"
    ```
-   The same paths can be stored in the platform config file under `[paths]`; see [`docs/assets-and-modding.md`](docs/assets-and-modding.md) for Steam/EA discovery, `./mods`, and the Documents Maps override.
+   The same paths can be stored in the platform config file under `[paths]`; see [`docs/assets-and-modding.md`](docs/assets-and-modding.md).
 4. See [`plan.md`](plan.md) for the phased porting checklist and [`AGENTS.md`](AGENTS.md) for contributor/agent conventions.
+
+## Developer check script
+
+`./scripts/check.ps1` (Windows) or `./scripts/check.sh` (Linux/macOS) runs `cargo fmt`, the file-length lint, `cargo clippy -D warnings`, `cargo test`, then `cargo build` (add `-Release` / `--release` for a release build). It is for human developers; agents and CI do not use it. Every script in `scripts/` has a `.ps1` and a `.sh` version.
+
+## CI
+
+GitHub Actions runs the file-length lint (`scripts/check-file-length.sh`, max 500 lines per `.rs` file), `cargo clippy`, and `cargo test` over this repo's own crates and uploads the output as the `ci-report` artifact (start with `summary.md`). It exists so agents without a Rust toolchain can read lint/test errors.
 
 ## Legal Notice
 

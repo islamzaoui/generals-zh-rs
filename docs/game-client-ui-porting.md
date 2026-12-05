@@ -1,20 +1,27 @@
 # Game Client & UI Porting Guide (Phases 3 & 5)
 
-Reference: `external/generals-game-code/GeneralsMD/Code/GameEngine/Source/GameClient/`
+Reference:
+- `external/generals-game-code/Core/GameEngine/Source/GameClient/` (`GameText.cpp`, `GUI/`, `Drawable/`, `Input/`, `Terrain/`, `FXList.cpp`, `View.cpp`, `VideoPlayer.cpp`, ...)
+- `external/generals-game-code/GeneralsMD/Code/GameEngine/Source/GameClient/` (`Drawable.cpp`, `GameClient.cpp`, `InGameUI.cpp`, `GUI/GUICallbacks/Menus/`, ...)
 
 ## 1. `.wnd` GUI System (`sage-ui`)
 
 - `.wnd` files define nested `GameWindow` trees with `WINDOWTYPE`, `SCREENRECT`, `STATUS`, `STYLE`, `ENABLEDRAWDATA`, `DISABLEDRAWDATA`, `HILITEDRAWDATA`, and callback names (`SYSTEMCALLBACK`, `INPUTCALLBACK`, `TOOLTIPCALLBACK`).
 - Port `GameWindowManager` as a retained widget tree with explicit callback dispatchers registered by `game-client`.
+- Fonts: the original draws through Windows GDI-backed `DisplayString`/font code. `sage-ui` needs its own font path (rasterized font atlas via `sage-render`) that reproduces the retail metrics closely enough for layout. Track this explicitly; it blocks every menu.
+- Mouse cursors (`.ani`) and the `MappedImage` atlas definitions are also required before menus look right.
+- Localization: `generals.csf` via `GameText.cpp`.
 
 ## 2. `GeneralsMD` Drawables & Client State
 
 - `Thing` splits into `Object` (authoritative simulation in `game-logic`) and `Drawable` (visual interpolation, W3D model instance, shadows, selection decals, health bars in `game-client`).
-- `game-logic` must never read `Drawable` state—communication is strictly one-way (`game-logic` -> `game-client` events/snapshots).
+- `game-logic` must never read `Drawable` state. Communication is strictly one-way (`game-logic` -> `game-client` events/snapshots), as in the dependency graph in [`architecture-overview.md`](architecture-overview.md).
 
 ## 3. Main Menu & Multiplayer Destinations
 
-- **Main Menu (`MainMenu.wnd`)** keeps the SinglePlayer, Multiplayer, Online, Network, Replay, Options, and Exit entries where present in the source UI.
-- Clicking **Multiplayer** opens the **Online** screen.
-- **Online** is the Steamworks internet multiplayer experience: Steam sign-in availability, lobbies, friend invites, lobby browser, and Steam P2P transport.
-- **Network** remains a separate screen and retains its existing local/direct networking behavior. Do not remove it, merge it into Online, or change its transport while implementing Steam Online.
+Mirror upstream `MainMenu.cpp` / `MainMenu.wnd` flow:
+
+- The **Multiplayer** button does not open a screen directly. It reveals the multiplayer drop-down (`DROPDOWN_MULTIPLAYER`) whose entries are **Online** (`MainMenu.wnd:ButtonOnline`) and **Network** (`MainMenu.wnd:ButtonNetwork`). Keep this structure, its transitions, and the shell script hooks (`SHELL_SCRIPT_HOOK_MAIN_MENU_NETWORK_SELECTED`, etc.).
+- **Network** pushes `Menus/LanLobbyMenu.wnd` and keeps upstream LAN/direct-connect behavior unchanged.
+- **Online** is the Steamworks internet experience that replaces the GameSpy/WOL screens (`StartPatchCheck()` and other GameSpy-only steps are dropped). Its screens are new Rust-side layouts/callbacks listed in [`steamworks-multiplayer.md`](steamworks-multiplayer.md).
+- Do not merge Network and Online, and do not change Network's transport.

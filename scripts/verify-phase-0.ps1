@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Continue"
 
 $Root = (Get-Location).Path
-$PinnedCommit = "a54a976724b7d794ce348160396f55fc38a861a5"
+$PinnedCommit = "1f876ba4bf6e582a6d50e37b6ebc715f2a573137"
 $Submodule = Join-Path $Root "external/generals-game-code"
 
 $Passed = 0
@@ -89,14 +89,14 @@ $SteamDll = $DllCandidates | Where-Object { Test-Path $_ } |
 Check "Steamworks steam_api64.dll found" `
     ($null -ne $SteamDll) $SteamDll
 
-# 9. Workspace formatting
+# 9. Workspace lint
 Write-Host "`nChecking Cargo workspace..." -ForegroundColor Cyan
 
 cargo metadata --no-deps --format-version 1 *> $null
 Check "Cargo workspace metadata" ($LASTEXITCODE -eq 0)
 
-cargo fmt --all -- --check
-Check "Cargo formatting" ($LASTEXITCODE -eq 0)
+& "$PSScriptRoot/check-file-length.ps1" -MaxLines 500
+Check "File-length lint (max 500 lines)" ($LASTEXITCODE -eq 0)
 
 # 10. Summary
 Write-Host "`n========== SUMMARY ==========" -ForegroundColor Cyan

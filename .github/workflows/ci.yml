@@ -1,12 +1,17 @@
 name: CI
 
+# Purpose: produce a `ci-report` artifact with file-length / clippy / test output for this
+# repository's own crates, so agents without a Rust toolchain can read the errors.
+# Nothing is built for release and nothing is published. Start with summary.md.
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
-# Keep only the newest validation run for a branch; superseded builds waste Actions minutes.
+# Only the newest run per ref matters; cancel superseded ones.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,26 +20,88 @@ permissions:
   contents: read
 
 env:
-  CARGO_TERM_COLOR: always
+  CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+  # Faster compile + link; CI never runs the produced binaries for performance.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_DEV_OPT_LEVEL: "0"
+  CARGO_NET_RETRY: "5"
 
 jobs:
-  check-windows:
-    name: Windows (x86_64-pc-windows-msvc)
+  report:
+    name: lint + test report
     runs-on: avrea-windows-latest-2-vcpu
+    timeout-minutes: 15
     steps:
+      # No `submodules:` on purpose: the multi-GB upstream C++ repo is not needed by any crate.
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+
+      # Only main writes the cache; PR runs restore it. Failed runs still save it on main.
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
 
-      # Compile the complete dependency graph and lint phase 2.3 crates.
-      # Clippy warnings remain visible but do not block compiler/test failures.
-      # --no-deps avoids unrelated parser lint debt; --all-targets includes tests.
-      # Formatting and Cargo.lock synchronization are intentionally not CI gates.
-      - name: Check renderer, client, and executable errors
-        run: cargo clippy --no-deps --package sage-render --package game-client --package generals-zh --all-targets
+      - name: Run lints and tests (never stops early)
+        shell: bash
+        run: |
+          set +e
+          mkdir -p ci-report
 
-      - name: Run renderer, client, and executable tests
-        run: cargo test --package sage-render --package game-client --package generals-zh --no-fail-fast
+          bash scripts/check-file-length.sh 500 > ci-report/file-length.txt 2>&1
+          length_rc=$?
+
+          # --no-deps: lint only this repo's crates, not dependencies.
+          cargo clippy --workspace --all-targets --no-deps > ci-report/clippy.txt 2>&1
+          clippy_rc=$?
+
+          cargo test --workspace --no-fail-fast > ci-report/test.txt 2>&1
+          test_rc=$?
+
+          status() { if [ "$1" -eq 0 ]; then echo PASS; else echo "FAIL (exit $1)"; fi; }
+
+          {
+            echo "# CI report"
+            echo
+            echo "- commit: ${GITHUB_SHA}"
+            echo "- ref: ${GITHUB_REF}"
+            echo "- toolchain: $(rustc --version)"
+            echo
+            echo "| check | result | details |"
+            echo "| --- | --- | --- |"
+            echo "| file-length | $(status $length_rc) | $(grep -c '^error' ci-report/file-length.txt) files over 500 lines (file-length.txt) |"
+            echo "| clippy | $(status $clippy_rc) | $(grep -cE '^error' ci-report/clippy.txt) errors, $(grep -cE '^warning' ci-report/clippy.txt) warnings (clippy.txt) |"
+            echo "| test | $(status $test_rc) | $(grep -cE '^test .* \.\.\. FAILED' ci-report/test.txt) failed tests (test.txt) |"
+            echo
+            echo "## Compiler / clippy errors and warnings (first 150 lines, with locations)"
+            echo '```'
+            grep -E -A1 '^(error|warning)(\[|:)' ci-report/clippy.txt | grep -v '^--$' | grep -v 'generated [0-9]* warning' | head -150
+            echo '```'
+            echo
+            echo "## Failed tests"
+            echo '```'
+            grep -E '^test .* \.\.\. FAILED|^---- .* stdout ----|panicked at' ci-report/test.txt | head -100
+            echo '```'
+            echo
+            echo "## Test result lines"
+            echo '```'
+            grep -E '^test result:|Running |error: ' ci-report/test.txt | head -100
+            echo '```'
+          } > ci-report/summary.md
+
+          cat ci-report/summary.md
+          # Report is written; now reflect the outcome in the job status.
+          [ "$length_rc" -eq 0 ] && [ "$clippy_rc" -eq 0 ] && [ "$test_rc" -eq 0 ]
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-report
+          path: ci-report/
+          retention-days: 7
+          if-no-files-found: warn

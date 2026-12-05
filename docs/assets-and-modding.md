@@ -1,5 +1,7 @@
 # Standalone Assets & /mods Loading Specification
 
+The game is a standalone executable that **requires a legal Generals install and a legal Zero Hour install** and imports assets from them at runtime. No EA assets are shipped or committed. This is a deliberate deviation from upstream, which runs from inside the game directory.
+
 ## 1. Installation discovery
 
 The executable ships no EA game data. At startup, call the public sage_vfs::discover_asset_locations API. It resolves both the original Generals installation and the Zero Hour installation using this precedence:
