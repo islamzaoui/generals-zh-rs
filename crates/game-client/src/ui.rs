@@ -12,6 +12,9 @@ use sage_ui::MappedImageCollection;
 mod controls;
 mod sprites;
 mod text;
+mod transitions;
+pub use transitions::{UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
+use transitions::TransitionHandler;
 pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
     GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
@@ -38,6 +41,7 @@ pub trait GameClientUiDispatcher: WindowCallbackDispatcher {
 pub struct GameClientUi {
     windows: WindowManager,
     tooltip_hover_frames: BTreeMap<WindowId, u32>,
+    transitions: TransitionHandler,
 }
 
 impl GameClientUi {
@@ -148,7 +152,9 @@ impl GameClientUi {
             let Some(bounds) = self.windows.bounds(id) else {
                 continue;
             };
-            if bounds.width <= 0 || bounds.height <= 0 {
+            let transition = self.transition_visual(id).unwrap_or_default();
+            let bounds = transition.transform_bounds(bounds);
+            if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
                 continue;
             }
             let draw_data = if !self.windows.is_enabled(id) {
@@ -170,6 +176,7 @@ impl GameClientUi {
                     draw,
                     status.contains(WindowStatus::BORDER),
                     images,
+                    transition.opacity,
                 )?;
             }
         }
