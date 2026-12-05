@@ -31,7 +31,11 @@ pub(super) fn append_control_visuals(
         };
         let transition = ui.transition_visual(id).unwrap_or_default();
         let bounds = transition.transform_bounds(bounds);
-        if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
+        if bounds.width <= 0
+            || bounds.height <= 0
+            || transition.opacity <= 0.0
+            || transition.hide_window_content
+        {
             continue;
         }
 
