@@ -213,7 +213,7 @@ impl LauncherAudio {
                         }
                     }
                     Err(failure) => {
-                        warn!(%failure, %path, "Could not parse the sound-effect table")
+                        warn!(%failure, %path, "Could not parse the sound-effect table");
                     }
                 },
                 Err(failure) => warn!(%failure, %path, "Could not tokenize the sound-effect table"),

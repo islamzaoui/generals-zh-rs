@@ -190,10 +190,10 @@ fn parse_nugget(child: &NestedBlock, list: &str) -> Result<OclNugget, OclError> 
             // Upstream `parseObject` accumulates `ObjectNames` tokens; `Name` is the legacy alias.
             "OBJECTNAMES" | "NAME" => nugget.object_names.extend(entry.values.iter().cloned()),
             "PARTICLESYSTEM" => {
-                nugget.particle_system = parse_text(&entry.values).map_err(reject)?
+                nugget.particle_system = parse_text(&entry.values).map_err(reject)?;
             }
             "PUTINCONTAINER" => {
-                nugget.put_in_container = parse_text(&entry.values).map_err(reject)?
+                nugget.put_in_container = parse_text(&entry.values).map_err(reject)?;
             }
             "COUNT" => nugget.count = parse_int(&entry.values).map_err(reject)?,
             "OFFSET" => nugget.offset = parse_coord3(&entry.values).map_err(reject)?,
@@ -208,7 +208,7 @@ fn parse_nugget(child: &NestedBlock, list: &str) -> Result<OclNugget, OclError> 
             "FADEIN" => nugget.fade_in = parse_bool(&entry.values).map_err(reject)?,
             "FADEOUT" => nugget.fade_out = parse_bool(&entry.values).map_err(reject)?,
             "FADETIME" => {
-                nugget.fade_frames = parse_duration_frames(&entry.values).map_err(reject)?
+                nugget.fade_frames = parse_duration_frames(&entry.values).map_err(reject)?;
             }
             "FADESOUND" => nugget.fade_sound = parse_text(&entry.values).map_err(reject)?,
             "PRESERVELAYER" => nugget.preserve_layer = parse_bool(&entry.values).map_err(reject)?,

@@ -20,6 +20,13 @@ use crate::window_style::{
     WindowStyle, WindowType,
 };
 
+mod colors;
+mod flags;
+mod geometry;
+use colors::*;
+use flags::*;
+use geometry::*;
+
 /// Draw-data slots per window state (`MAX_DRAW_DATA`).
 pub const MAX_DRAW_DATA: usize = 9;
 
@@ -312,122 +319,6 @@ fn parse_children(
     Ok(())
 }
 
-fn parse_screen_rect(value: &str, display_width: i32, display_height: i32) -> Result<ScreenRect, WndError> {
-    let mut numbers: Vec<i32> = Vec::new();
-    let mut labels: Vec<String> = Vec::new();
-    for piece in value.split([',', ':', ' ', '=']).filter(|piece| !piece.is_empty()) {
-        if let Ok(number) = piece.parse::<i32>() {
-            numbers.push(number);
-        } else {
-            labels.push(piece.to_ascii_uppercase());
-        }
-    }
-    if numbers.len() < 6
-        || !labels.iter().any(|label| label == "UPPERLEFT")
-        || !labels.iter().any(|label| label == "BOTTOMRIGHT")
-        || !labels.iter().any(|label| label == "CREATIONRESOLUTION")
-    {
-        return Err(WndError::InvalidScreenRect(value.trim().to_owned()));
-    }
-    let creation_width = numbers[4];
-    let creation_height = numbers[5];
-    let left = scale(numbers[0], display_width, creation_width);
-    let top = scale(numbers[1], display_height, creation_height);
-    let right = scale(numbers[2], display_width, creation_width);
-    let bottom = scale(numbers[3], display_height, creation_height);
-    Ok(ScreenRect {
-        x: left,
-        y: top,
-        width: right - left,
-        height: bottom - top,
-        creation_width,
-        creation_height,
-    })
-}
-
-/// Scales a coordinate by `display / creation` with C's truncating division.
-fn scale(value: i32, display: i32, creation: i32) -> i32 {
-    if creation <= 0 || display <= 0 {
-        return value;
-    }
-    let scaled = i64::from(value) * i64::from(display) / i64::from(creation);
-    i32::try_from(scaled).unwrap_or(if scaled < 0 { i32::MIN } else { i32::MAX })
-}
-
-/// Splits a bit string (`A+B+C`) over the given name table.
-fn parse_bits(value: &str, names: &[&str]) -> u32 {
-    let trimmed = value.trim();
-    if trimmed.eq_ignore_ascii_case("NULL") || trimmed.is_empty() {
-        return 0;
-    }
-    let mut bits = 0_u32;
-    for flag in trimmed.split('+') {
-        let flag = flag.trim();
-        if let Some(index) = names
-            .iter()
-            .position(|name| name.eq_ignore_ascii_case(flag))
-        {
-            bits |= 1 << index;
-        }
-    }
-    bits
-}
-
-const STATUS_NAMES: [&str; 26] = [
-    "ACTIVE",
-    "TOGGLE",
-    "DRAGABLE",
-    "ENABLED",
-    "HIDDEN",
-    "ABOVE",
-    "BELOW",
-    "IMAGE",
-    "TABSTOP",
-    "NOINPUT",
-    "NOFOCUS",
-    "DESTROYED",
-    "BORDER",
-    "SMOOTH_TEXT",
-    "ONE_LINE",
-    "NO_FLUSH",
-    "SEE_THRU",
-    "RIGHT_CLICK",
-    "WRAP_CENTERED",
-    "CHECK_LIKE",
-    "HOTKEY_TEXT",
-    "USE_OVERLAY_STATES",
-    "NOT_READY",
-    "FLASHING",
-    "ALWAYS_COLOR",
-    "ON_MOUSE_DOWN",
-];
-
-const STYLE_NAMES: [&str; 16] = [
-    "PUSHBUTTON",
-    "RADIOBUTTON",
-    "CHECKBOX",
-    "VERTSLIDER",
-    "HORZSLIDER",
-    "SCROLLLISTBOX",
-    "ENTRYFIELD",
-    "STATICTEXT",
-    "PROGRESSBAR",
-    "USER",
-    "MOUSETRACK",
-    "ANIMATED",
-    "TABSTOP",
-    "TABCONTROL",
-    "TABPANE",
-    "COMBOBOX",
-];
-
-fn parse_status(value: &str) -> WindowStatus {
-    WindowStatus::from_bits_truncate(parse_bits(value, &STATUS_NAMES))
-}
-
-fn parse_style(value: &str) -> WindowStyle {
-    WindowStyle::from_bits_truncate(parse_bits(value, &STYLE_NAMES))
-}
 
 /// Reads the value inside the first pair of double quotes.
 fn quoted(value: &str) -> String {
@@ -467,88 +358,6 @@ fn parse_font(value: &str) -> Option<FontSpec> {
     })
 }
 
-/// `parseDefaultColor`: `TRANSPARENT` or three channel numbers.
-fn parse_color_value(value: &str) -> WindowColor {
-    if value.trim().eq_ignore_ascii_case("TRANSPARENT") {
-        return WindowColor::Undefined;
-    }
-    let channels = rgba_channels(value);
-    let get = |index: usize| channels.get(index).copied().unwrap_or(0);
-    WindowColor::Rgb(get(0), get(1), get(2))
-}
-
-fn rgba_channels(value: &str) -> Vec<u8> {
-    value
-        .split([' ', ',', ':', '='])
-        .filter_map(|piece| piece.parse::<i32>().ok())
-        .filter_map(|channel| u8::try_from(channel).ok())
-        .collect()
-}
-
-/// `parseTextColor`: three states, each a color and a border color.
-fn parse_text_colors(value: &str) -> Option<TextColors> {
-    let numbers: Vec<u8> = value
-        .split([' ', ',', ':', '='])
-        .filter_map(|piece| piece.parse::<i32>().ok())
-        .filter_map(|channel| u8::try_from(channel).ok())
-        .collect();
-    if numbers.len() < 24 {
-        return None;
-    }
-    let color = |start: usize| ColorRgba::new(numbers[start], numbers[start + 1], numbers[start + 2], numbers[start + 3]);
-    Some(TextColors {
-        enabled: color(0),
-        enabled_border: color(4),
-        disabled: color(8),
-        disabled_border: color(12),
-        hilite: color(16),
-        hilite_border: color(20),
-    })
-}
-
-/// `parseDrawData`: up to [`MAX_DRAW_DATA`] `IMAGE`/`COLOR`/`BORDERCOLOR` triples.
-fn parse_draw_data(value: &str) -> Vec<DrawData> {
-    let pieces: Vec<&str> = value
-        .split([' ', ',', ':', '='])
-        .filter(|piece| !piece.is_empty())
-        .collect();
-    let mut entries = Vec::new();
-    let mut index = 0;
-    while index + 8 < pieces.len() && entries.len() < MAX_DRAW_DATA {
-        if !pieces[index].eq_ignore_ascii_case("IMAGE") {
-            break;
-        }
-        let image = pieces[index + 1].to_owned();
-        index += 2;
-        if !pieces[index].eq_ignore_ascii_case("COLOR") {
-            break;
-        }
-        index += 1;
-        let color = read_rgba(&pieces, &mut index);
-        if !pieces.get(index).is_some_and(|piece| piece.eq_ignore_ascii_case("BORDERCOLOR")) {
-            break;
-        }
-        index += 1;
-        let border_color = read_rgba(&pieces, &mut index);
-        entries.push(DrawData {
-            image,
-            color,
-            border_color,
-        });
-    }
-    entries
-}
-
-fn read_rgba(pieces: &[&str], index: &mut usize) -> ColorRgba {
-    let mut channels = [0_u8; 4];
-    for channel in &mut channels {
-        if let Some(piece) = pieces.get(*index) {
-            *channel = piece.parse::<u8>().unwrap_or(0);
-            *index += 1;
-        }
-    }
-    ColorRgba::new(channels[0], channels[1], channels[2], channels[3])
-}
 
 struct Scanner<'a> {
     text: &'a str,

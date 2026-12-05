@@ -34,7 +34,7 @@ pub fn load_game_text(vfs: &VirtualFileSystem, language: &str) -> GameText {
             "Game text loaded"
         ),
         Err(failure) => {
-            warn!(%failure, "No localized string table is mounted; labels will be missing")
+            warn!(%failure, "No localized string table is mounted; labels will be missing");
         }
     }
     let shell_labels = text.labels_with_prefix("GUI:").len();
