@@ -4,6 +4,26 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod data_chunk;
+pub mod dict;
+pub mod ini;
+pub mod launch;
+pub mod xfer;
+
+pub use data_chunk::{
+    CHUNK_HEADER_BYTES, DataChunkError, DataChunkInfo, DataChunkInput, DataChunkOutput,
+    DataChunkReader, DataChunkTableOfContents,
+};
+pub use dict::{DICT_MAX_LEN, Dict, DictDataType, DictError, DictValue};
+pub use launch::{
+    CommandLine, CommandLineError, GameData, GlobalData, LaunchOverrides, OptionPreferences,
+    PreferenceFile, PreferencesError, Resolution, UserPreferences,
+};
+pub use xfer::{
+    NameSource, Snapshot, Xfer, XferBlockSize, XferCrc, XferError, XferLoad, XferMode, XferSave,
+    XferVersion,
+};
+
 /// Fixed simulation tick rate (30 Hz, matching `LOGICFRAMES_PER_SECOND`).
 pub const LOGIC_FRAMES_PER_SECOND: u32 = 30;
 
