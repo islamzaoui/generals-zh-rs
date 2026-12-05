@@ -6,7 +6,7 @@ use game_client::GameClientUi;
 use sage_render::RenderError;
 use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, WindowBounds, WindowColor};
 
-use super::{UiSpriteBatch, sprites};
+use super::UiSpriteBatch;
 
 /// Adds visible geometry for retained controls that carry mutable gadget state.
 pub(super) fn append_control_visuals(
