@@ -209,7 +209,7 @@ impl GameClientRenderer {
     ///
     /// # Errors
     /// Returns an error for malformed geometry, invalid material references,
-    /// or more than four texture stages.
+    /// or more than two texture stages in a retail WW3D2 material pass.
     pub fn upload_material_pass(
         &self,
         mesh: &sage_w3d::W3dMesh,
