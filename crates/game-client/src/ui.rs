@@ -185,6 +185,17 @@ impl GameClientUi {
         dispatcher: &mut D,
     ) -> Result<Vec<GadgetMessage>, WindowManagerError> {
         let Some(window) = self.windows.keyboard_focus() else {
+            if state == GadgetKeyState::Down {
+                match key {
+                    GadgetKey::FocusNext => {
+                        self.windows.focus_next(false, dispatcher)?;
+                    }
+                    GadgetKey::FocusPrevious => {
+                        self.windows.focus_next(true, dispatcher)?;
+                    }
+                    _ => {}
+                }
+            }
             return Ok(Vec::new());
         };
         self.process_gadget_input(window, GadgetInput::Key { key, state }, dispatcher)
