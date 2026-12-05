@@ -146,7 +146,9 @@ impl UiTransitionStyle {
                     ..UiTransitionVisual::default()
                 }
             }
-            Self::TextType
+            Self::ScreenFade
+            | Self::FullFade
+            | Self::TextType
             | Self::CountUp
             | Self::TextOnFrame
             | Self::ControlBarArrow
