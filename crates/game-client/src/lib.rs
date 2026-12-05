@@ -5,6 +5,9 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod ui;
+pub use ui::{GameClientUi, GameClientUiDispatcher};
+
 use std::{collections::HashMap, sync::Arc};
 
 use sage_render::{

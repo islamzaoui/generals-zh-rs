@@ -1,0 +1,261 @@
+use super::*;
+use sage_ui::{
+    GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, WindowCallbacks,
+    WindowCallbackResult, WindowInputEvent, WindowSystemMessage, WindowType, ScreenRect,
+    WindowDefinition,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum RecordedEvent {
+    System(String, WindowSystemMessage),
+    Input(String, WindowInputEvent),
+    Draw(String),
+    Layout(String, LayoutCallbackPhase),
+    Gadget(WindowId, GadgetMessage),
+}
+
+#[derive(Default)]
+struct Recorder {
+    events: Vec<RecordedEvent>,
+}
+
+impl WindowCallbackDispatcher for Recorder {
+    fn system(
+        &mut self,
+        _window: WindowId,
+        callback: &str,
+        message: WindowSystemMessage,
+    ) -> WindowCallbackResult {
+        self.events
+            .push(RecordedEvent::System(callback.to_owned(), message));
+        match message {
+            WindowSystemMessage::FocusChanged(true) => WindowCallbackResult::WantsFocus(true),
+            _ => WindowCallbackResult::Handled,
+        }
+    }
+
+    fn input(
+        &mut self,
+        _window: WindowId,
+        callback: &str,
+        event: WindowInputEvent,
+    ) -> WindowCallbackResult {
+        self.events
+            .push(RecordedEvent::Input(callback.to_owned(), event));
+        WindowCallbackResult::Handled
+    }
+
+    fn draw(&mut self, _window: WindowId, callback: &str) {
+        self.events.push(RecordedEvent::Draw(callback.to_owned()));
+    }
+
+    fn layout(
+        &mut self,
+        _layout: WindowLayoutId,
+        callback: &str,
+        phase: LayoutCallbackPhase,
+    ) {
+        self.events
+            .push(RecordedEvent::Layout(callback.to_owned(), phase));
+    }
+}
+
+impl GameClientUiDispatcher for Recorder {
+    fn gadget_message(&mut self, window: WindowId, message: GadgetMessage) {
+        self.events.push(RecordedEvent::Gadget(window, message));
+    }
+}
+
+fn window(
+    name: &str,
+    kind: WindowType,
+    system: &str,
+    input: &str,
+    draw: &str,
+) -> WindowDefinition {
+    WindowDefinition {
+        type_name: kind.name().to_owned(),
+        window_type: Some(kind),
+        name: name.to_owned(),
+        status: WindowStatus::ACTIVE | WindowStatus::ENABLED,
+        style: kind.base_style(),
+        rect: ScreenRect {
+            x: 10,
+            y: 10,
+            width: 120,
+            height: 24,
+            creation_width: 800,
+            creation_height: 600,
+        },
+        text_label: format!("GUI:{name}"),
+        tooltip_label: String::new(),
+        tooltip_delay: 0,
+        font: None,
+        text_colors: None,
+        enabled_draw: Vec::new(),
+        disabled_draw: Vec::new(),
+        hilite_draw: Vec::new(),
+        callbacks: WindowCallbacks {
+            system: system.to_owned(),
+            input: input.to_owned(),
+            draw: draw.to_owned(),
+            ..WindowCallbacks::default()
+        },
+        children: Vec::new(),
+    }
+}
+
+fn layout(windows: Vec<WindowDefinition>) -> LayoutScript {
+    LayoutScript {
+        version: 1,
+        init: "LayoutInit".to_owned(),
+        update: "LayoutUpdate".to_owned(),
+        shutdown: "LayoutShutdown".to_owned(),
+        windows,
+        ..LayoutScript::default()
+    }
+}
+
+#[test]
+fn runtime_forwards_layout_window_and_draw_lifecycle() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let parsed = layout(vec![window(
+        "Button",
+        WindowType::PushButton,
+        "ButtonSystem",
+        "ButtonInput",
+        "ButtonDraw",
+    )]);
+
+    let layout_id = ui.load_layout(&parsed, &mut recorder);
+    let root = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    assert!(recorder.events.contains(&RecordedEvent::Layout(
+        "LayoutInit".to_owned(),
+        LayoutCallbackPhase::Initialize,
+    )));
+    assert!(recorder.events.contains(&RecordedEvent::System(
+        "ButtonSystem".to_owned(),
+        WindowSystemMessage::Created,
+    )));
+
+    ui.draw(&mut recorder);
+    assert!(recorder
+        .events
+        .contains(&RecordedEvent::Draw("ButtonDraw".to_owned())));
+    ui.update(&mut recorder);
+    assert!(recorder.events.contains(&RecordedEvent::Layout(
+        "LayoutUpdate".to_owned(),
+        LayoutCallbackPhase::Update,
+    )));
+
+    ui.destroy_layout(layout_id, &mut recorder)
+        .expect("destroy layout");
+    ui.update(&mut recorder);
+    assert!(recorder.events.contains(&RecordedEvent::Layout(
+        "LayoutShutdown".to_owned(),
+        LayoutCallbackPhase::Shutdown,
+    )));
+    assert!(ui.window_manager().window(root).is_none());
+}
+
+#[test]
+fn mouse_routing_uses_manager_hit_testing_grabs_and_named_input_callbacks() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window(
+            "Button",
+            WindowType::PushButton,
+            "",
+            "ButtonInput",
+            "",
+        )]),
+        &mut recorder,
+    );
+    let root = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    assert_eq!(ui.hit_test(WindowPoint::new(20, 20)), Some(root));
+
+    assert!(ui.process_mouse(
+        MouseEvent::ButtonDown {
+            position: WindowPoint::new(20, 20),
+            button: MouseButton::Left,
+        },
+        &mut recorder,
+    ));
+    assert!(ui.process_mouse(
+        MouseEvent::ButtonUp {
+            position: WindowPoint::new(20, 20),
+            button: MouseButton::Left,
+        },
+        &mut recorder,
+    ));
+    assert!(recorder.events.iter().any(|event| matches!(
+        event,
+        RecordedEvent::Input(
+            callback,
+            WindowInputEvent::MouseButtonDown {
+                button: MouseButton::Left,
+                ..
+            }
+        ) if callback == "ButtonInput"
+    )));
+}
+
+#[test]
+fn gadget_messages_reach_shell_and_focus_requests_use_registered_tab_order() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let first = window("First", WindowType::PushButton, "FocusSystem", "", "");
+    let second = window("Second", WindowType::PushButton, "FocusSystem", "", "");
+    let layout_id = ui.load_layout(&layout(vec![first, second]), &mut recorder);
+    let roots = ui.window_manager().layout_roots(layout_id).unwrap().to_vec();
+    ui.register_tab_order(&roots).expect("register tab order");
+    assert!(ui.set_focus(Some(roots[0]), &mut recorder).unwrap());
+
+    let down = ui.process_gadget_input(
+        roots[0],
+        GadgetInput::LeftButtonDown {
+            position: WindowPoint::new(20, 20),
+        },
+        &mut recorder,
+    ).unwrap();
+    assert!(down.is_empty());
+
+    let selected = ui.process_gadget_input(
+        roots[0],
+        GadgetInput::LeftButtonUp {
+            position: WindowPoint::new(20, 20),
+        },
+        &mut recorder,
+    ).unwrap();
+    assert_eq!(selected, vec![GadgetMessage::Selected]);
+    assert!(recorder.events.contains(&RecordedEvent::Gadget(
+        roots[0],
+        GadgetMessage::Selected,
+    )));
+
+    let focus = ui.process_gadget_input(
+        roots[0],
+        GadgetInput::Key {
+            key: GadgetKey::FocusNext,
+            state: GadgetKeyState::Down,
+        },
+        &mut recorder,
+    ).unwrap();
+    assert_eq!(focus, vec![GadgetMessage::FocusNext]);
+    assert_eq!(ui.window_manager().keyboard_focus(), Some(roots[1]));
+    assert!(recorder.events.contains(&RecordedEvent::Gadget(
+        roots[0],
+        GadgetMessage::FocusNext,
+    )));
+}
+
+#[test]
+fn key_routing_without_focus_is_ignored() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    assert!(!ui.process_key(0, 1, &mut recorder));
+    assert!(!ui.process_key(13, 1, &mut recorder));
+    assert!(recorder.events.is_empty());
+}
