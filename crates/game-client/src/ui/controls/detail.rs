@@ -177,7 +177,7 @@ pub(super) fn draw_progress(
         [x + 1.0, y + 1.0],
         [width * f32::from(progress) / 100.0, height],
         ColorRgba::new(72, 132, 166, 255),
-    , opacity)
+    opacity)
 }
 
 #[allow(clippy::cast_precision_loss)]
