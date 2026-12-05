@@ -2,20 +2,29 @@
 
 #![warn(missing_docs)]
 
+mod launch_config;
+mod localization;
+mod media;
+mod media_audio;
+
 use std::{
     path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use game_client::{GameClientRenderer, PreparedMeshSubmission, PreparedW3dMesh};
 use glam::{Mat4, Vec3};
+use launch_config::configure_launch;
+use media::start_media;
+use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_render::{RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose};
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
+use sage_video::VideoPlayer;
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
 use winit::{dpi::PhysicalSize, window::Window};
@@ -39,10 +48,55 @@ struct ClientApplication {
     vfs: VirtualFileSystem,
     started_at: Instant,
     failed: Arc<AtomicBool>,
+    audio: LauncherAudio,
+    video: VideoPlayer,
+    last_tick: Instant,
+    focused: bool,
 }
 
 impl ClientApplication {
-    fn update_camera(&self, size: PhysicalSize<u32>) {
+    /// Advances audio and video with the frame clock and moves the listener with the camera.
+    fn tick_media(&mut self) {
+        let now = Instant::now();
+        let elapsed = now.saturating_duration_since(self.last_tick);
+        self.last_tick = now;
+        self.audio.tick(elapsed);
+        self.video.update(elapsed);
+        self.decode_movie_frame();
+        if self.video.stream_count() > 0 && !self.video.is_playing() {
+            info!("Movie finished; closing the video stream");
+            self.video.close_all_streams();
+        }
+    }
+
+    /// Decodes and advances the open movie, the way `VideoPlayer::update` feeds the device.
+    ///
+    /// Frame presentation (a full-screen quad upload) belongs to the shell's drawable path, which
+    /// arrives with the `.wnd` window manager in Phase 3.2; until then the launcher runs the real
+    /// decode path and stops a movie this build cannot decode instead of spinning on it.
+    fn decode_movie_frame(&mut self) {
+        let Some(stream) = self.video.first_stream() else {
+            return;
+        };
+        if !stream.is_frame_ready() {
+            return;
+        }
+        let name = stream.name().to_owned();
+        let outcome = stream.frame_decompress();
+        let mut failed = false;
+        match outcome {
+            Ok(()) => stream.frame_next(),
+            Err(failure) => {
+                warn!(%failure, movie = %name, "Movie cannot be decoded; closing the stream");
+                failed = true;
+            }
+        }
+        if failed {
+            self.video.close_all_streams();
+        }
+    }
+
+    fn update_camera(&mut self, size: PhysicalSize<u32>) {
         let (Some(renderer), Some(model)) = (self.renderer.as_ref(), self.model.as_ref()) else {
             return;
         };
@@ -52,6 +106,8 @@ impl ClientApplication {
         let aspect = size.width.max(1) as f32 / size.height.max(1) as f32;
         let radius = model.radius.max(0.25);
         let eye = Vec3::new(radius * 2.5, -radius * 3.5, radius * 1.7);
+        let forward = (Vec3::ZERO - eye).normalize_or_zero().to_array();
+        self.audio.set_listener(eye.to_array(), forward);
         let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::Z);
         let projection = Mat4::perspective_rh(
             50.0_f32.to_radians(),
@@ -217,6 +273,10 @@ impl ClientApplication {
 
 impl PlatformEventHandler for ClientApplication {
     fn resumed_shared(&mut self, window: Arc<Window>) {
+        if self.focused {
+            self.audio.resume();
+            self.video.regain_focus();
+        }
         match pollster::block_on(GameClientRenderer::new(window.clone())) {
             Ok(renderer) => {
                 info!("WGPU renderer initialized for the live game client");
@@ -249,7 +309,18 @@ impl PlatformEventHandler for ClientApplication {
         self.update_camera(size);
     }
 
+    fn focused(&mut self, focused: bool) {
+        self.focused = focused;
+        self.audio.set_focused(focused);
+        if focused {
+            self.video.regain_focus();
+        } else {
+            self.video.lose_focus();
+        }
+    }
+
     fn redraw_requested(&mut self, _window: &Window) {
+        self.tick_media();
         if self.model.is_some() {
             self.render_model();
             return;
@@ -275,8 +346,21 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn suspended(&mut self) {
+        self.audio.suspend();
+        self.video.lose_focus();
         self.renderer = None;
         self.model = None;
+    }
+
+    fn exiting(&mut self) {
+        self.audio.suspend();
+        self.video.deinit();
+        info!(
+            movies = self.video.num_videos(),
+            streams = self.video.stream_count(),
+            audio_playing = self.audio.playing_count(),
+            "Stopping audio and video before exit"
+        );
     }
 
     fn exit_requested(&self) -> bool {
@@ -292,6 +376,9 @@ fn main() {
     info!(
         "Starting generals-zh (1:1 port baseline: TheSuperHackers/GeneralsGameCode weekly-2026-11-27)"
     );
+
+    let (command_line, global_data, preferences) = configure_launch();
+    let resolution = global_data.resolution();
 
     let options = match AssetDiscoveryOptions::from_process_args() {
         Ok(options) => options,
@@ -324,6 +411,14 @@ fn main() {
         "Game asset VFS initialized"
     );
 
+    let (audio, video) = start_media(&command_line, preferences.as_ref(), &vfs);
+    let game_text = localization::load_game_text(&vfs, localization::DEFAULT_LANGUAGE);
+
+    if !command_line.interactive() {
+        info!("Headless run requested; assets are mounted, skipping the window event loop");
+        return;
+    }
+
     let failed = Arc::new(AtomicBool::new(false));
     let handler = ClientApplication {
         renderer: None,
@@ -331,8 +426,21 @@ fn main() {
         vfs,
         started_at: Instant::now(),
         failed: failed.clone(),
+        audio,
+        video,
+        last_tick: Instant::now(),
+        focused: true,
     };
-    if let Err(failure) = WindowRuntime::run(WindowConfig::default(), handler) {
+    let window = WindowConfig {
+        title: localization::window_title(&game_text, &WindowConfig::default().title),
+        width: f64::from(resolution.width),
+        height: f64::from(resolution.height),
+        frame_interval: global_data
+            .frame_rate_limit()
+            .map(|limit| Duration::from_secs_f64(1.0 / f64::from(limit))),
+        ..WindowConfig::default()
+    };
+    if let Err(failure) = WindowRuntime::run(window, handler) {
         error!(%failure, "Game window event loop failed");
         std::process::exit(1);
     }
