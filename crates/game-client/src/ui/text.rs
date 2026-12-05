@@ -165,7 +165,9 @@ fn append_tooltips(
         let Some(window) = ui.windows.window(id) else {
             continue;
         };
-        let tooltip = window.definition().tooltip_label.as_str();
+        let Some(tooltip) = ui.tooltip_text(id) else {
+            continue;
+        };
         if tooltip.trim().is_empty() || tooltip.starts_with("GUI:") {
             continue;
         }
