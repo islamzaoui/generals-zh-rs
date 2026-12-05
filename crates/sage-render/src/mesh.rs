@@ -116,7 +116,7 @@ fn mapper_config(
         ),
         _ => return Ok(MapperConfig::default()),
     };
-    if code > 20 {
+    if code > 22 {
         return Err(RenderError::InvalidMesh(format!(
             "W3D texture stage {stage} uses unknown mapper type {code}"
         )));
@@ -127,24 +127,34 @@ fn mapper_config(
             .copied()
             .unwrap_or(default)
     };
-    // Mapper parameters mirror WW3D2/mapper.cpp and MAPPERS.TXT.
-    // The second vec4 carries arguments that do not fit in the first four slots.
+    // Numeric IDs match WW3D2 TextureMapperClass::MAPPER_ID_* exactly.
+    // The second vec4 carries parameters that do not fit in the first four slots.
     let scale = [value("UScale", 1.0), value("VScale", 1.0)];
     let mut params = [scale[0], scale[1], 0.0, 0.0];
     let mut extra = [1.0, 1.0, 0.0, 0.0];
     match code {
-        0 | 1 | 2 | 5 | 12 | 13 => {}
-        3 => {}
-        4 => {
+        // LINEAR_OFFSET and SCREEN share the linear offset parameters.
+        1 | 4 => {
             params = [
                 scale[0],
                 scale[1],
                 value("UPerSec", 0.0),
                 value("VPerSec", 0.0),
             ];
+            extra = [
+                value("UOffset", 0.0),
+                value("VOffset", 0.0),
+                value("ClampFix", 0.0),
+                0.0,
+            ];
         }
-        6 => {}
-        7 | 14 | 15 | 19 | 20 => {
+        // CLASSIC_ENVIRONMENT, ENVIRONMENT, AXIAL, ANIMATING_1D and the
+        // obsolete SILHOUETTE mapper have no numeric arguments in WW3D2.
+        0 | 2 | 3 | 5 | 6 | 7 | 14 | 15 | 21 | 22 => {}
+        // SCALE.
+        8 => {}
+        // GRID and the four animated environment-grid variants.
+        9 | 16 | 17 | 21 | 22 => {
             let log2_width = value("Log2Width", 1.0).clamp(0.0, 10.0);
             let width = 2.0_f32.powf(log2_width);
             params = [
@@ -154,7 +164,8 @@ fn mapper_config(
                 value("Offset", 0.0),
             ];
         }
-        8 => {
+        // ROTATE.
+        10 => {
             params = [
                 value("Speed", 0.1),
                 value("UCenter", 0.0),
@@ -163,47 +174,53 @@ fn mapper_config(
             ];
             extra[0] = scale[1];
         }
-        9 => {
+        // SINE_LINEAR_OFFSET.
+        11 => {
             params = [
                 value("UAmp", 1.0),
                 value("UFreq", 1.0),
                 value("UPhase", 0.0),
                 value("VAmp", 1.0),
             ];
-            extra[0] = value("VFreq", 1.0);
-            extra[1] = value("VPhase", 0.0);
-            extra[2] = scale[0];
-            extra[3] = scale[1];
+            extra = [
+                value("VFreq", 1.0),
+                value("VPhase", 0.0),
+                scale[0],
+                scale[1],
+            ];
         }
-        10 => {
+        // STEP_LINEAR_OFFSET.
+        12 => {
             params = [
                 value("UStep", 0.0),
                 value("VStep", 0.0),
                 value("SPS", 0.0),
                 0.0,
             ];
-            extra[0] = scale[0];
-            extra[1] = scale[1];
+            extra = [scale[0], scale[1], value("ClampFix", 0.0), 0.0];
         }
-        11 => {
+        // ZIGZAG_LINEAR_OFFSET.
+        13 => {
             params = [
                 value("UPerSec", 0.0),
                 value("VPerSec", 0.0),
                 value("Period", 0.0).abs(),
                 0.0,
             ];
-            extra[0] = scale[0];
-            extra[1] = scale[1];
+            extra = [scale[0], scale[1], 0.0, 0.0];
         }
-        16 => {
+        // RANDOM.
+        18 => {
             params = [
                 value("FPS", 0.0),
                 value("UPerSec", 0.0),
                 value("VPerSec", 0.0),
                 0.0,
             ];
+            extra = [scale[0], scale[1], 0.0, 0.0];
         }
-        17 => {
+        // EDGE.
+        19 => {
             params = [
                 value("VPerSec", 0.0),
                 value("VStart", 0.0),
@@ -211,15 +228,15 @@ fn mapper_config(
                 0.0,
             ];
         }
-        18 => {
+        // BUMPENV (linear-offset UV matrix plus bump matrix parameters).
+        20 => {
             params = [
                 value("BumpRotation", 0.0),
                 value("BumpScale", 1.0),
                 value("UPerSec", 0.0),
                 value("VPerSec", 0.0),
             ];
-            extra[0] = scale[0];
-            extra[1] = scale[1];
+            extra = [scale[0], scale[1], 0.0, 0.0];
         }
         _ => {}
     }
