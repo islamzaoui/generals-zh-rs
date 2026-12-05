@@ -159,6 +159,39 @@ fn list_box_pointer_selection_and_keyboard_navigation_emit_messages() {
 }
 
 #[test]
+fn list_box_mouse_wheel_scrolls_and_clamps_to_the_visible_range() {
+    let mut gadget = list_box();
+    gadget.set_list_box_config(config(10, 2)).expect("config");
+    for item in ["zero", "one", "two", "three", "four"] {
+        gadget.add_list_box_item(item).expect("append");
+    }
+    let bounds = WindowBounds::default();
+
+    assert_eq!(
+        gadget.handle_input(GadgetInput::MouseWheel { delta: -1 }, bounds),
+        vec![GadgetMessage::ListScrolled { offset: 1 }]
+    );
+    assert_eq!(gadget.list_box_scroll_offset(), Some(1));
+    assert_eq!(
+        gadget.handle_input(GadgetInput::MouseWheel { delta: -20 }, bounds),
+        vec![GadgetMessage::ListScrolled { offset: 3 }]
+    );
+    assert_eq!(gadget.list_box_scroll_offset(), Some(3));
+    assert_eq!(
+        gadget.handle_input(GadgetInput::MouseWheel { delta: 1 }, bounds),
+        vec![GadgetMessage::ListScrolled { offset: 2 }]
+    );
+    assert_eq!(
+        gadget.handle_input(GadgetInput::MouseWheel { delta: 20 }, bounds),
+        vec![GadgetMessage::ListScrolled { offset: 0 }]
+    );
+    assert_eq!(
+        gadget.handle_input(GadgetInput::MouseWheel { delta: 1 }, bounds),
+        Vec::<GadgetMessage>::new()
+    );
+}
+
+#[test]
 fn list_box_rejects_invalid_geometry_and_selection_indices() {
     let mut gadget = list_box();
     assert_eq!(
