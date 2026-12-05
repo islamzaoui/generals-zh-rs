@@ -1077,34 +1077,50 @@ mod mapper_tests {
     #[test]
     fn mapper_flags_use_upstream_stage_zero_and_stage_one_bit_ranges() {
         let material = material(
-            (4 << 16) | (6 << 8),
-            "UScale=2 VScale=3 UPerSec=0.5",
+            (1 << 16) | (8 << 8),
+            "UScale=2 VScale=3 UPerSec=0.5 VPerSec=0.25 UOffset=0.1 VOffset=0.2 ClampFix=true",
             "UScale=4 VScale=5",
         );
         let stage0 = mapper_config(Some(&material), 0).unwrap();
         let stage1 = mapper_config(Some(&material), 1).unwrap();
-        assert_eq!(stage0.code, 4);
-        assert_eq!(stage0.params, [2.0, 3.0, 0.5, 0.0]);
-        assert_eq!(stage1.code, 6);
+        assert_eq!(stage0.code, 1);
+        assert_eq!(stage0.params, [2.0, 3.0, 0.5, 0.25]);
+        assert_eq!(stage0.extra, [0.1, 0.2, 1.0, 0.0]);
+        assert_eq!(stage1.code, 8);
         assert_eq!(stage1.params, [4.0, 5.0, 0.0, 0.0]);
     }
 
     #[test]
     fn every_w3d_mapper_code_is_accepted_and_grid_arguments_are_shared() {
-        for code in 0..=20 {
+        for code in 0..=22 {
             let material = material(code << 16, "FPS=2 Log2Width=2 Last=8 Offset=3", "");
             assert_eq!(mapper_config(Some(&material), 0).unwrap().code, code);
         }
-        for code in [7, 14, 15, 19, 20] {
+        for code in [9, 16, 17, 21, 22] {
             let material = material(code << 16, "FPS=2 Log2Width=2 Last=8 Offset=3", "");
-            assert_eq!(mapper_config(Some(&material), 0).unwrap().params, [2.0, 4.0, 8.0, 3.0]);
+            assert_eq!(
+                mapper_config(Some(&material), 0).unwrap().params,
+                [2.0, 4.0, 8.0, 3.0]
+            );
         }
     }
 
     #[test]
     fn mapper_codes_outside_the_w3d_format_are_rejected() {
-        let material = material(21 << 16, "", "");
+        let material = material(23 << 16, "", "");
         assert!(mapper_config(Some(&material), 0).is_err());
+    }
+
+    #[test]
+    fn mapper_config_uses_retail_rotate_and_edge_arguments() {
+        let rotate = material(10 << 16, "Speed=0.25 UCenter=0.2 VCenter=0.3 UScale=2 VScale=3", "");
+        let edge = material(19 << 16, "VPerSec=0.5 VStart=0.25 UseReflect=true", "");
+        let rotate_config = mapper_config(Some(&rotate), 0).unwrap();
+        let edge_config = mapper_config(Some(&edge), 0).unwrap();
+
+        assert_eq!(rotate_config.params, [0.25, 0.2, 0.3, 2.0]);
+        assert_eq!(rotate_config.extra[0], 3.0);
+        assert_eq!(edge_config.params, [0.5, 0.25, 1.0, 0.0]);
     }
 
     #[test]
