@@ -4,6 +4,8 @@
 //! MouseEvent and GadgetInput values in sage-ui. This layer owns the UI
 //! manager and forwards callback/message traffic to the game shell.
 
+use std::collections::BTreeMap;
+
 use sage_render::{RenderError, SpriteBatch};
 use sage_ui::MappedImageCollection;
 
@@ -35,6 +37,7 @@ pub trait GameClientUiDispatcher: WindowCallbackDispatcher {
 #[derive(Default)]
 pub struct GameClientUi {
     windows: WindowManager,
+    tooltip_hover_frames: BTreeMap<WindowId, u32>,
 }
 
 impl GameClientUi {
@@ -80,6 +83,36 @@ impl GameClientUi {
     /// Advances deferred destruction and each loaded layout's update callback.
     pub fn update<D: WindowCallbackDispatcher>(&mut self, dispatcher: &mut D) {
         self.windows.update(dispatcher);
+        self.tooltip_hover_frames.retain(|id, _| {
+            self.windows
+                .gadget(*id)
+                .is_some_and(|gadget| gadget.is_hovered())
+                && !self.windows.is_hidden(*id)
+        });
+        for id in self.windows.draw_order() {
+            if self.windows.is_hidden(id)
+                || !self
+                    .windows
+                    .gadget(id)
+                    .is_some_and(|gadget| gadget.is_hovered())
+            {
+                continue;
+            }
+            let frames = self.tooltip_hover_frames.entry(id).or_default();
+            *frames = frames.saturating_add(1);
+        }
+    }
+
+    /// Returns true once a window has remained hovered for its WND tooltip delay.
+    #[must_use]
+    pub fn tooltip_ready(&self, id: WindowId, delay_frames: u32) -> bool {
+        self.windows
+            .gadget(id)
+            .is_some_and(|gadget| gadget.is_hovered())
+            && self
+                .tooltip_hover_frames
+                .get(&id)
+                .is_some_and(|frames| *frames >= delay_frames)
     }
 
     /// Dispatches draw callbacks using the retained manager's WND z-order.
