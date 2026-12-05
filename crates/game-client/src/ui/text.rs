@@ -1,6 +1,6 @@
 //! Font-atlas text batching for retained WND windows.
 
-use super::GameClientUi;
+use super::{GameClientUi, sprites};
 use sage_render::RenderError;
 use sage_ui::{FontConfiguration, FontKey, FontLibrary, MappedImageCollection, WindowColor};
 
