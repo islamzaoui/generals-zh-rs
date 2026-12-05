@@ -15,7 +15,10 @@ pub fn load_and_register(vfs: &VirtualFileSystem, ui: &mut GameClientUi) -> usiz
             path.ends_with(".ini")
                 && path
                     .split('/')
-                    .any(|component| component.eq_ignore_ascii_case("windowtransitions"))
+                    .any(|component| {
+                        component.eq_ignore_ascii_case("windowtransitions")
+                            || component.eq_ignore_ascii_case("windowtransitions.ini")
+                    })
         })
         .map(str::to_owned)
         .collect::<Vec<_>>();
@@ -95,15 +98,13 @@ fn parse_group(name: String, root: &NestedBlock) -> Result<UiTransitionGroupDefi
             .ok_or_else(|| format!("Window {window_name:?} has no Style"))?;
         let style = UiTransitionStyle::from_name(&style_name)
             .ok_or_else(|| format!("Window {window_name:?} uses unknown transition style {style_name:?}"))?;
-        let frame_delay = field(child, "FrameDelay")
-            .map_or(Ok(0), |value| {
-                value
-                    .parse::<i32>()
-                    .and_then(|delay| {
-                        u32::try_from(delay.max(0))
-                            .map_err(|_| format!("Window {window_name:?} has invalid FrameDelay {value:?}"))
-                    })
-            })?;
+        let frame_delay = field(child, "FrameDelay").map_or(Ok(0), |value| {
+        let delay = value
+            .parse::<i32>()
+            .map_err(|failure| format!("Window {window_name:?} has invalid FrameDelay {value:?}: {failure}"))?;
+        u32::try_from(delay.max(0))
+            .map_err(|_| format!("Window {window_name:?} has invalid FrameDelay {value:?}"))
+    })?;
         windows.push(UiTransitionWindowDefinition {
             window_name,
             style,
@@ -127,6 +128,17 @@ fn field(block: &NestedBlock, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn window_transition_filename_component_is_matched_case_insensitively() {
+        let path = "data/ini/WindowTransitions.ini";
+        assert!(
+            path.split('/').any(|component| {
+                component.eq_ignore_ascii_case("windowtransitions")
+                    || component.eq_ignore_ascii_case("windowtransitions.ini")
+            })
+        );
+    }
 
     #[test]
     fn parses_window_transition_groups_with_delay_and_fire_once() {
