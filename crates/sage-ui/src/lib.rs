@@ -33,8 +33,9 @@ pub use image::{
     MappedImageStatus,
 };
 pub use gadget::{
-    EntryFieldConfig, EntryFilter, Gadget, GadgetError, GadgetInput, GadgetKey,
-    GadgetKeyState, GadgetMessage, GadgetType, ListBoxConfig,
+    ComboBoxConfig, ComboBoxItem, EntryFieldConfig, EntryFilter, Gadget, GadgetError,
+    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType, ListBoxConfig,
+    MAX_TAB_PANES, TabControlConfig, TabEdge, TabOrientation,
 };
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};

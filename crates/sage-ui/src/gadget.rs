@@ -3,18 +3,24 @@
 //! Control state follows the pinned Generals gadget callbacks. Platform input,
 //! rendering, and game-shell callback dispatch remain outside sage-ui.
 
+mod combo_box;
 mod entry_field;
 mod input;
 mod list_box;
+mod tab_control;
 #[cfg(test)]
 mod tests;
 
+pub use combo_box::{ComboBoxConfig, ComboBoxItem};
 pub use entry_field::{EntryFieldConfig, EntryFilter};
+pub use tab_control::{MAX_TAB_PANES, TabControlConfig, TabEdge, TabOrientation};
 pub use input::{GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage};
 pub use list_box::ListBoxConfig;
 
+use combo_box::ComboBoxState;
 use entry_field::EntryFieldState;
 use list_box::ListBoxState;
+use tab_control::TabControlState;
 
 use crate::{
     window_style::{WindowStatus, WindowStyle, WindowType},
@@ -59,6 +65,8 @@ pub(super) enum GadgetBehavior {
     },
     EntryField(EntryFieldState),
     ListBox(ListBoxState),
+    ComboBox(ComboBoxState),
+    TabControl(TabControlState),
     Unsupported,
 }
 
@@ -98,6 +106,18 @@ pub enum GadgetError {
     /// A requested list-box index is outside the current item range.
     #[error("list-box item index {0} is out of range")]
     InvalidListBoxIndex(usize),
+    /// A combo-box maximum character count or display-row count is zero.
+    #[error("combo-box character and display limits must be positive")]
+    InvalidComboBoxConfig,
+    /// A selected combo-box index is outside the option list.
+    #[error("combo-box item index {0} is out of range")]
+    InvalidComboBoxIndex(usize),
+    /// Tab dimensions/border are invalid or the pane count exceeds eight.
+    #[error("tab-control configuration is invalid")]
+    InvalidTabControlConfig,
+    /// A tab index is outside the configured pane count.
+    #[error("tab index {0} is outside the configured pane count")]
+    InvalidTabIndex(usize),
 }
 
 /// The concrete control family represented by a gadget.
@@ -121,6 +141,10 @@ pub enum GadgetType {
     EntryField,
     /// Scrollable list of text rows.
     ListBox,
+    /// Editable or selection-only option control.
+    ComboBox,
+    /// Multi-pane control with a selectable tab strip.
+    TabControl,
     /// Control type not yet implemented by this Phase 3.4 slice.
     Unsupported,
 }
@@ -171,6 +195,10 @@ impl Gadget {
                 GadgetBehavior::EntryField(EntryFieldState::with_text(definition.text_label.clone()))
             },
             Some(WindowType::ScrollListBox) => GadgetBehavior::ListBox(ListBoxState::default()),
+            Some(WindowType::ComboBox) => GadgetBehavior::ComboBox(ComboBoxState::default()),
+            Some(WindowType::TabControl) => {
+                GadgetBehavior::TabControl(TabControlState::with_pane_count(definition.children.len()))
+            }
             _ => GadgetBehavior::Unsupported,
         };
 
@@ -202,6 +230,8 @@ impl Gadget {
             GadgetBehavior::ProgressBar { .. } => GadgetType::ProgressBar,
             GadgetBehavior::EntryField(_) => GadgetType::EntryField,
             GadgetBehavior::ListBox(_) => GadgetType::ListBox,
+            GadgetBehavior::ComboBox(_) => GadgetType::ComboBox,
+            GadgetBehavior::TabControl(_) => GadgetType::TabControl,
             GadgetBehavior::Unsupported => GadgetType::Unsupported,
         }
     }
