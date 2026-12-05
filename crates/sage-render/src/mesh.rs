@@ -1352,7 +1352,9 @@ mod visibility_tests {
 
 #[cfg(test)]
 mod mapper_tests {
-    use super::{mapper_config, parse_mapper_arguments};
+    use super::{
+        mapper_config, material_vertex_colors, parse_mapper_arguments, MaterialColorUsage,
+    };
     use sage_w3d::{W3dVertexMaterial, W3dVertexMaterialInfo};
 
     fn material(attributes: u32, args0: &str, args1: &str) -> W3dVertexMaterial {
