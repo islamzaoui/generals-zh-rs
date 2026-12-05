@@ -1,4 +1,5 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp, boxrobj.cpp, part_emt.cpp and w3d_file.h.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp`, `boxrobj.cpp`,
+//! `part_emt.cpp` and `w3d_file.h`.
 //! W3D HLOD, collision box, and particle emitter decoder.
 
 use crate::{W3dChunk, W3dError};

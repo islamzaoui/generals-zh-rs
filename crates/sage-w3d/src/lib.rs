@@ -1,4 +1,5 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h and Core/Libraries/Source/WWVegas/WWLib/chunkio.cpp.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h` and
+//! `Core/Libraries/Source/WWVegas/WWLib/chunkio.cpp`.
 //! Westwood 3D (`.w3d`) binary chunk parser.
 //!
 //! The file format is an IFF-like hierarchy: each chunk has a little-endian
@@ -7,6 +8,8 @@
 #![warn(missing_docs)]
 
 mod assets;
+mod chunk_types;
+mod error;
 
 pub use assets::{
     W3dAabTree, W3dAabTreeNode, W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBitChannel, W3dBox,
@@ -18,6 +21,8 @@ pub use assets::{
     W3dShader, W3dSkinInfluence, W3dTexture, W3dTextureStage, W3dTriangle, W3dVertex,
     W3dVertexMaterial, W3dVertexMaterialInfo, W3dVolumeRandomizer, decode_assets,
 };
+pub use chunk_types::W3dChunkType;
+pub use error::W3dError;
 
 /// Maximum accepted nesting depth for untrusted W3D data.
 pub const MAX_CHUNK_DEPTH: usize = 64;
@@ -30,273 +35,6 @@ pub const CONTAINER_CHUNK_BIT: u32 = 0x8000_0000;
 
 /// Mask for the chunk payload size, excluding the eight-byte header.
 pub const CHUNK_SIZE_MASK: u32 = 0x7fff_ffff;
-
-/// W3D chunk identifiers used by Generals and Zero Hour.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(u32)]
-pub enum W3dChunkType {
-    /// Mesh root chunk.
-    Mesh = 0x000,
-    /// Mesh vertex array.
-    Vertices = 0x002,
-    /// Mesh vertex-normal array.
-    VertexNormals = 0x003,
-    /// Mesh user text string.
-    MeshUserText = 0x00c,
-    /// Per-vertex shade index array.
-    VertexShadeIndices = 0x022,
-    /// Mesh vertex influences.
-    VertexInfluences = 0x00e,
-    /// Version 3 mesh header.
-    MeshHeader3 = 0x01f,
-    /// Mesh triangle array.
-    Triangles = 0x020,
-    /// Mesh vertex tangent array.
-    VertexTangents = 0x060,
-    /// Mesh vertex binormal array.
-    VertexBinormals = 0x061,
-    /// Axis-aligned bounding-box tree wrapper.
-    AabTree = 0x090,
-    /// Axis-aligned bounding-box tree header.
-    AabTreeHeader = 0x091,
-    /// AAB tree polygon index array.
-    AabTreePolygonIndices = 0x092,
-    /// AAB tree node array.
-    AabTreeNodes = 0x093,
-    /// Mesh material pass-count metadata.
-    MaterialInfo = 0x028,
-    /// Mesh shader table.
-    Shaders = 0x029,
-    /// FX shader table.
-    FxShaders = 0x050,
-    /// FX shader record wrapper.
-    FxShader = 0x051,
-    /// FX shader technique/name info.
-    FxShaderInfo = 0x052,
-    /// FX shader constant value block.
-    FxShaderConstant = 0x053,
-    /// Mesh vertex-material table.
-    VertexMaterials = 0x02a,
-    /// Mesh vertex-material record wrapper.
-    VertexMaterial = 0x02b,
-    /// Vertex-material name.
-    VertexMaterialName = 0x02c,
-    /// Fixed-function vertex-material properties.
-    VertexMaterialInfo = 0x02d,
-    /// First-stage texture mapper arguments.
-    VertexMapperArgs0 = 0x02e,
-    /// Second-stage texture mapper arguments.
-    VertexMapperArgs1 = 0x02f,
-    /// Mesh texture table.
-    Textures = 0x030,
-    /// Mesh texture record wrapper.
-    Texture = 0x031,
-    /// Texture filename.
-    TextureName = 0x032,
-    /// Texture animation metadata.
-    TextureInfo = 0x033,
-    /// Mesh material pass.
-    MaterialPass = 0x038,
-    /// Per-vertex-material indices.
-    VertexMaterialIds = 0x039,
-    /// Per-triangle shader IDs.
-    ShaderIds = 0x03a,
-    /// Per-pass diffuse color array.
-    DiffuseColor = 0x03b,
-    /// Per-vertex diffuse illumination.
-    DiffuseIllumination = 0x03c,
-    /// Per-vertex specular color.
-    SpecularColor = 0x03e,
-    /// Per-triangle FX shader IDs.
-    FxShaderIds = 0x03f,
-    /// Texture stage wrapper.
-    TextureStage = 0x048,
-    /// Per-vertex stage texture coordinates.
-    StageTexcoords = 0x04a,
-    /// Per-face texture-coordinate indices.
-    PerFaceTexcoordIds = 0x04b,
-    /// Per-face or pass-wide texture indices.
-    TextureIds = 0x049,
-    /// Hierarchy root chunk.
-    Hierarchy = 0x100,
-    /// Hierarchy header.
-    HierarchyHeader = 0x101,
-    /// Hierarchy pivots.
-    Pivots = 0x102,
-    /// Optional per-pivot exporter fixup matrices.
-    PivotFixups = 0x103,
-    /// Animation root chunk.
-    Animation = 0x200,
-    /// Animation header.
-    AnimationHeader = 0x201,
-    /// Animation channel.
-    AnimationChannel = 0x202,
-    /// Animation visibility/boolean channel.
-    BitChannel = 0x203,
-    /// Compressed animation root chunk.
-    CompressedAnimation = 0x280,
-    /// Compressed animation header.
-    CompressedAnimationHeader = 0x281,
-    /// Compressed animation channel.
-    CompressedAnimationChannel = 0x282,
-    /// Compressed animation visibility/boolean channel.
-    CompressedBitChannel = 0x283,
-    /// Particle emitter root chunk.
-    Emitter = 0x500,
-    /// Particle emitter header.
-    EmitterHeader = 0x501,
-    /// Application-defined emitter user data.
-    EmitterUserData = 0x502,
-    /// Base particle parameters.
-    EmitterInfo = 0x503,
-    /// Extended version-two particle parameters.
-    EmitterInfoV2 = 0x504,
-    /// Animated emitter properties.
-    EmitterProperties = 0x505,
-    /// Obsolete standalone emitter color key.
-    ObsoleteEmitterColorKey = 0x506,
-    /// Obsolete standalone emitter opacity key.
-    ObsoleteEmitterOpacityKey = 0x507,
-    /// Obsolete standalone emitter size key.
-    ObsoleteEmitterSizeKey = 0x508,
-    /// Emitter line-rendering properties.
-    EmitterLineProperties = 0x509,
-    /// Emitter rotation keyframes.
-    EmitterRotationKeyframes = 0x50a,
-    /// Emitter texture-frame keyframes.
-    EmitterFrameKeyframes = 0x50b,
-    /// Emitter line blur-time keyframes.
-    EmitterBlurTimeKeyframes = 0x50c,
-    /// Additional emitter metadata.
-    EmitterExtraInfo = 0x50d,
-    /// HLOD root chunk.
-    Hlod = 0x700,
-    /// HLOD root header.
-    HlodHeader = 0x701,
-    /// HLOD LOD array wrapper.
-    HlodLodArray = 0x702,
-    /// HLOD sub-object array header.
-    HlodSubObjectArrayHeader = 0x703,
-    /// HLOD sub-object record.
-    HlodSubObject = 0x704,
-    /// HLOD aggregate array wrapper.
-    HlodAggregateArray = 0x705,
-    /// HLOD proxy array wrapper.
-    HlodProxyArray = 0x706,
-    /// Box render-object chunk.
-    Box = 0x740,
-}
-
-/// W3D parsing errors.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum W3dError {
-    /// The input ended before a complete chunk header was available.
-    #[error("truncated W3D chunk header at byte offset {offset}")]
-    TruncatedHeader {
-        /// Offset of the incomplete header.
-        offset: usize,
-    },
-    /// A chunk declares a payload larger than its containing region.
-    #[error("W3D chunk at byte offset {offset} declares {declared} bytes, only {remaining} remain")]
-    ChunkOutOfBounds {
-        /// Offset of the chunk header.
-        offset: usize,
-        /// Declared payload size.
-        declared: usize,
-        /// Remaining bytes in the parent region.
-        remaining: usize,
-    },
-    /// A required typed child chunk is absent.
-    #[error("W3D parent chunk {parent:#x} is missing required child {child:#x}")]
-    MissingRequiredChunk {
-        /// Parent chunk identifier.
-        parent: u32,
-        /// Required child chunk identifier.
-        child: u32,
-    },
-    /// A typed chunk header is shorter than its fixed structure.
-    #[error("W3D chunk {child:#x} under {parent:#x} needs {expected} bytes, found {actual}")]
-    InvalidHeaderSize {
-        /// Parent chunk identifier.
-        parent: u32,
-        /// Child chunk identifier whose header was too short.
-        child: u32,
-        /// Minimum required header size in bytes.
-        expected: usize,
-        /// Actual available header size in bytes.
-        actual: usize,
-    },
-    /// A hierarchy pivot array disagrees with the declared pivot count.
-    #[error("W3D hierarchy pivot array does not match its declared count")]
-    InvalidPivotData,
-    /// Emitter property keyframe counts or payload lengths are invalid.
-    #[error("W3D emitter properties have invalid keyframe counts or payload size")]
-    InvalidEmitterProperties,
-    /// An HLOD array disagrees with its declared sub-object count.
-    #[error("W3D HLOD array disagrees with its declared count")]
-    InvalidHlodArray,
-    /// Animation samples contain invalid channel dimensions or frame references.
-    #[error("W3D animation channel dimensions or frame references are invalid")]
-    InvalidAnimationChannel,
-    /// A mesh collision tree contains inconsistent polygon or node references.
-    #[error("W3D mesh AAB tree data is inconsistent")]
-    InvalidAabTree,
-    /// A material table or pass count disagrees with its declared inventory.
-    #[error("W3D material inventory does not match decoded tables")]
-    InvalidMaterialInventory,
-    /// A material pass references an entry outside a related table.
-    #[error("W3D material chunk {chunk:#x} references id {index}, table has {count} entries")]
-    InvalidMaterialReference {
-        /// Chunk containing the invalid index.
-        chunk: u32,
-        /// Referenced table index.
-        index: u32,
-        /// Number of entries in the referenced table.
-        count: usize,
-    },
-    /// A fixed-record W3D array has an invalid byte length.
-    #[error(
-        "W3D chunk {child:#x} under {parent:#x} has {actual} bytes; expected records of {element_size} bytes"
-    )]
-    InvalidArraySize {
-        /// Parent object chunk identifier.
-        parent: u32,
-        /// Chunk identifier for the malformed array.
-        child: u32,
-        /// Expected size of each fixed-size array record.
-        element_size: usize,
-        /// Actual byte length of the array payload.
-        actual: usize,
-    },
-    /// A triangle references a UV index beyond the decoded texture-coordinate array.
-    #[error("W3D triangle {triangle} references UV {index}, but mesh has {texcoord_count} UVs")]
-    InvalidTextureCoordinateIndex {
-        /// Index of the malformed triangle.
-        triangle: usize,
-        /// UV index referenced by the triangle.
-        index: u32,
-        /// Number of decoded texture coordinates.
-        texcoord_count: usize,
-    },
-    /// A triangle references a vertex beyond the mesh inventory.
-    #[error(
-        "W3D triangle {triangle} references vertex {index}, but mesh has {vertex_count} vertices"
-    )]
-    InvalidVertexIndex {
-        /// Index of the malformed triangle.
-        triangle: usize,
-        /// Vertex index referenced by the triangle.
-        index: u32,
-        /// Number of vertices declared by the mesh header.
-        vertex_count: u32,
-    },
-    /// The nested chunk hierarchy exceeds the parser safety limit.
-    #[error("W3D chunk nesting exceeds the limit of {MAX_CHUNK_DEPTH}")]
-    NestingTooDeep,
-    /// The file contains more chunks than the parser safety limit.
-    #[error("W3D file exceeds the limit of {MAX_CHUNK_COUNT} chunks")]
-    TooManyChunks,
-}
 
 /// Top-level W3D chunk header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h HLOD, box and emitter records.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h` HLOD, box and emitter records.
 //! Public HLOD, collision box, and particle-emitter types.
 
 use super::mesh_types::W3dShader;
@@ -62,7 +62,7 @@ pub struct W3dBox {
     pub raw_data: Vec<u8>,
 }
 
-/// Base particle-emitter parameters from W3D_CHUNK_EMITTER_INFO.
+/// Base particle-emitter parameters from `W3D_CHUNK_EMITTER_INFO`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dEmitterInfo {
     /// Texture filename.

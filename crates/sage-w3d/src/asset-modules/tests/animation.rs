@@ -85,7 +85,7 @@ fn time_coded_vector_channel_retains_step_flag_on_second_sample() {
     channel[7] = 7;
     channel[8..12].copy_from_slice(&0_u32.to_le_bytes());
     channel[12..16].copy_from_slice(&2.0_f32.to_le_bytes());
-    channel[16..20].copy_from_slice(&(0x8000_0000_u32 | 10).to_le_bytes());
+    channel[16..20].copy_from_slice(&(0x8000_0000_u32 | 0x000a).to_le_bytes());
     channel[20..24].copy_from_slice(&3.5_f32.to_le_bytes());
     let decoded = super::super::animation::decode_time_coded_channel(&channel, 0x280).unwrap();
     assert_eq!(decoded.time_codes, [0, 10]);

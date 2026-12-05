@@ -237,6 +237,7 @@ impl PlatformFileSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read as _;
 
     #[test]
     fn current_directory_is_absolute() {
@@ -253,7 +254,9 @@ mod tests {
 
     #[test]
     fn file_operations_round_trip() {
-        let root = std::env::temp_dir().join(format!("sage-platform-{}", std::process::id()));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("sage-platform-{}", std::process::id()));
         let nested = root.join("nested");
         let source = nested.join("source.bin");
         let copy = nested.join("copy.bin");
@@ -271,11 +274,9 @@ mod tests {
             "complete replacement"
         );
         let mut streamed = PlatformFileSystem::open_write(&atomic, true).unwrap();
-        use std::io::Write as _;
         streamed.write_all(b"streamed").unwrap();
         drop(streamed);
         let mut streamed = PlatformFileSystem::open_read(&atomic).unwrap();
-        use std::io::Read as _;
         let mut read_back = Vec::new();
         streamed.read_to_end(&mut read_back).unwrap();
         assert_eq!(read_back, b"streamed");

@@ -1,4 +1,4 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h binary record layouts.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h` binary record layouts.
 //! Shared bounded binary reader helpers for W3D chunk decoders.
 
 use super::W3dVertex;

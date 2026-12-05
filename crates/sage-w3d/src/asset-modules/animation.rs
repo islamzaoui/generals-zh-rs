@@ -1,4 +1,5 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/hanim.cpp, hcanim.cpp, motchan.cpp and w3d_file.h.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hanim.cpp`, `hcanim.cpp`,
+//! `motchan.cpp` and `w3d_file.h`.
 //! W3D hierarchy, classic animation, and compressed animation decoder.
 
 use crate::{W3dChunk, W3dError};
@@ -113,7 +114,7 @@ pub(super) fn decode_classic_channels(
             .filter(|count| *count <= MAX_ANIMATION_SAMPLES)
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x202, 4, data.len()))?;
         let expected = 12usize
-            .checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
+            .checked_add(count.saturating_mul(4))
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x202, 4, data.len()))?;
         if data.len() < expected {
             return Err(invalid_array(
@@ -160,16 +161,15 @@ pub(super) fn decode_time_coded_channel(
         || vector_len > 4
         || count
             .checked_mul(vector_len)
-            .filter(|n| *n <= MAX_ANIMATION_SAMPLES)
-            .is_none()
+            .is_none_or(|n| n > MAX_ANIMATION_SAMPLES)
     {
         return Err(invalid_array(parent, 0x282, 4, data.len()));
     }
     let stride = 4usize
-        .checked_add(vector_len.checked_mul(4).unwrap_or(usize::MAX))
+        .checked_add(vector_len.saturating_mul(4))
         .ok_or_else(|| invalid_array(parent, 0x282, 4, data.len()))?;
     let expected = 8usize
-        .checked_add(count.checked_mul(stride).unwrap_or(usize::MAX))
+        .checked_add(count.saturating_mul(stride))
         .ok_or_else(|| invalid_array(parent, 0x282, stride, data.len()))?;
     if data.len() != expected {
         return Err(invalid_array(parent, 0x282, expected, data.len()));
@@ -202,8 +202,22 @@ pub(super) fn decode_time_coded_channel(
 
 pub(super) fn adaptive_filter(index: u8) -> f32 {
     const BASE: [f32; 16] = [
-        0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1.0, 10.0, 100.0,
-        1000.0, 10000.0, 100000.0, 1000000.0, 10000000.0,
+        0.000_000_01,
+        0.000_000_1,
+        0.000_001,
+        0.000_01,
+        0.000_1,
+        0.001,
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0,
+        1_000.0,
+        10_000.0,
+        100_000.0,
+        1_000_000.0,
+        10_000_000.0,
     ];
     if usize::from(index) < BASE.len() {
         BASE[usize::from(index)]
@@ -226,8 +240,7 @@ pub(super) fn decode_adaptive_delta_channel(
         || frame_count == 0
         || frame_count
             .checked_mul(vector_len)
-            .filter(|n| *n <= MAX_ANIMATION_SAMPLES)
-            .is_none()
+            .is_none_or(|n| n > MAX_ANIMATION_SAMPLES)
     {
         return Err(invalid_array(parent, 0x282, 4, data.len()));
     }
@@ -247,26 +260,28 @@ pub(super) fn decode_adaptive_delta_channel(
         return Err(invalid_array(parent, 0x282, expected, data.len()));
     }
     let mut values = vec![vec![0.0; vector_len]; frame_count];
-    for component in 0..vector_len {
-        let mut current = f32_at(data, base_start + component * 4);
-        values[0][component] = current;
-        for frame in 1..frame_count {
-            let packet = (frame - 1) / 16;
-            let sample = (frame - 1) % 16;
+    for (component, first) in values[0].iter_mut().enumerate() {
+        *first = f32_at(data, base_start + component * 4);
+    }
+    let mut previous = values[0].clone();
+    for (frame, row) in values.iter_mut().enumerate().skip(1) {
+        let packet = (frame - 1) / 16;
+        let sample = (frame - 1) % 16;
+        for (component, value) in row.iter_mut().enumerate() {
             let offset = base_start + base_bytes + packet * vector_len * 9 + component * 9;
-            let packed = data[offset + 1 + sample / 2];
+            let packed_byte = data[offset + 1 + sample / 2];
             let nibble = if sample % 2 == 0 {
-                packed & 0x0f
+                packed_byte & 0x0f
             } else {
-                packed >> 4
+                packed_byte >> 4
             };
             let signed = if nibble & 0x08 != 0 {
                 i16::from(nibble) - 16
             } else {
                 i16::from(nibble)
             };
-            current += f32::from(signed) * adaptive_filter(data[offset]) * scale;
-            values[frame][component] = current;
+            previous[component] += f32::from(signed) * adaptive_filter(data[offset]) * scale;
+            *value = previous[component];
         }
     }
     Ok(W3dCompressedChannel {
@@ -366,7 +381,7 @@ pub(super) fn decode_compressed_bit_channels(
             return Err(invalid_array(root.header.chunk_type, 0x283, 4, data.len()));
         }
         let expected = 8usize
-            .checked_add(count.checked_mul(4).unwrap_or(usize::MAX))
+            .checked_add(count.saturating_mul(4))
             .ok_or_else(|| invalid_array(root.header.chunk_type, 0x283, 4, data.len()))?;
         if data.len() != expected {
             return Err(invalid_array(
@@ -405,10 +420,10 @@ pub(super) fn decode_animation(root: &W3dChunk) -> Result<W3dAnimation, W3dError
     let decoded_bit_channels = decode_classic_bit_channels(root)?;
     if decoded_channels
         .iter()
-        .any(|channel| channel.last_frame as u32 >= frame_count)
+        .any(|channel| u32::from(channel.last_frame) >= frame_count)
         || decoded_bit_channels
             .iter()
-            .any(|channel| channel.last_frame as u32 >= frame_count)
+            .any(|channel| u32::from(channel.last_frame) >= frame_count)
     {
         return Err(W3dError::InvalidAnimationChannel);
     }

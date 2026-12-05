@@ -1,5 +1,6 @@
-//! GeneralsMD client presentation: Drawable, ParticleSystem, FXList, InGameUI,
-//! ControlBar, menu callbacks, and the W3D frame-submission boundary.
+//! `GeneralsMD` client presentation: `Drawable`, `ParticleSystem`, `FXList`,
+//! `InGameUI`, `ControlBar`, menu callbacks, and the W3D frame-submission
+//! boundary.
 
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]

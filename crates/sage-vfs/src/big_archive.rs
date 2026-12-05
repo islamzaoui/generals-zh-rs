@@ -212,11 +212,14 @@ mod tests {
         bytes.extend_from_slice(name);
         bytes.extend_from_slice(payload);
 
-        let path = std::env::temp_dir().join(format!(
-            "sage-vfs-{suffix}-{}-{}.big",
-            std::process::id(),
-            archive_size
-        ));
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!(
+                "sage-vfs-{suffix}-{}-{}.big",
+                std::process::id(),
+                archive_size
+            ));
+        std::fs::create_dir_all(path.parent().expect("fixture directory")).unwrap();
         let mut file = File::create(&path).unwrap();
         file.write_all(&bytes).unwrap();
         (path, payload.to_vec())

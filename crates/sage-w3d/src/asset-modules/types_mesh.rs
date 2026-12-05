@@ -1,4 +1,4 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h mesh and material records.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h` mesh and material records.
 //! Public mesh, geometry, AAB tree, and material types.
 
 use crate::W3dChunk;

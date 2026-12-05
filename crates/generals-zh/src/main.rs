@@ -3,6 +3,7 @@
 #![warn(missing_docs)]
 
 use std::{
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -45,6 +46,9 @@ impl ClientApplication {
         let (Some(renderer), Some(model)) = (self.renderer.as_ref(), self.model.as_ref()) else {
             return;
         };
+        // Window sizes are u32 pixel counts; f32 represents every integer up to
+        // 2^24 exactly, which is larger than any supported window dimension.
+        #[allow(clippy::cast_precision_loss)]
         let aspect = size.width.max(1) as f32 / size.height.max(1) as f32;
         let radius = model.radius.max(0.25);
         let eye = Vec3::new(radius * 2.5, -radius * 3.5, radius * 1.7);
@@ -62,11 +66,11 @@ impl ClientApplication {
     }
 
     fn load_first_renderable_mesh(&self, renderer: &GameClientRenderer) -> Option<LoadedModel> {
-        for path in self
-            .vfs
-            .virtual_paths()
-            .filter(|path| path.ends_with(".w3d"))
-        {
+        for path in self.vfs.virtual_paths().filter(|path| {
+            Path::new(*path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("w3d"))
+        }) {
             let bytes = match self.vfs.read(path) {
                 Ok(Some(bytes)) => bytes,
                 Ok(None) => continue,

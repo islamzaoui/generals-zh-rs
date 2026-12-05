@@ -1,4 +1,5 @@
-//! Ported from: Core/Libraries/Source/WWVegas/WW3D2/meshgeometry.cpp, meshmdlio.cpp, hanim.cpp, hcanim.cpp, hmdldef.cpp, boxrobj.cpp, and part_emt.cpp.
+//! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/meshgeometry.cpp`, `meshmdlio.cpp`,
+//! `hanim.cpp`, `hcanim.cpp`, `hmdldef.cpp`, `boxrobj.cpp`, and `part_emt.cpp`.
 //! Typed metadata decoding for W3D render-object chunk families.
 
 use crate::{W3dChunk, W3dError};
@@ -50,7 +51,7 @@ mod animation;
 mod collision;
 #[path = "asset-modules/common.rs"]
 mod common;
-#[path = "asset-modules/mesh.rs"]
+#[path = "asset-modules/mesh/mod.rs"]
 mod mesh;
 #[path = "asset-modules/objects.rs"]
 mod objects;
@@ -65,6 +66,12 @@ mod tests;
 /// Maximum number of decoded scalar values accepted in a single animation channel.
 const MAX_ANIMATION_SAMPLES: usize = 1_048_576;
 
+/// Decodes every top-level chunk into a typed W3D render asset.
+///
+/// # Errors
+///
+/// Returns a typed-decoding error when a recognized render-object chunk is
+/// structurally invalid.
 pub fn decode_assets(chunks: &[W3dChunk]) -> Result<Vec<W3dAsset>, W3dError> {
     chunks.iter().map(decode_asset).collect()
 }

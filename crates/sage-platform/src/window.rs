@@ -299,8 +299,10 @@ mod tests {
 
     #[test]
     fn rejects_non_finite_or_non_positive_window_dimensions() {
-        let mut config = WindowConfig::default();
-        config.width = 0.0;
+        let mut config = WindowConfig {
+            width: 0.0,
+            ..WindowConfig::default()
+        };
         assert!(matches!(
             config.validate(),
             Err(PlatformError::InvalidWindowSize)
@@ -320,8 +322,10 @@ mod tests {
 
     #[test]
     fn rejects_zero_frame_interval_before_event_loop_creation() {
-        let mut config = WindowConfig::default();
-        config.frame_interval = Some(Duration::ZERO);
+        let mut config = WindowConfig {
+            frame_interval: Some(Duration::ZERO),
+            ..WindowConfig::default()
+        };
         assert!(matches!(
             config.validate(),
             Err(PlatformError::InvalidFrameInterval)
