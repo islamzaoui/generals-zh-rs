@@ -302,50 +302,8 @@ fn physical_coordinate(value: f64) -> i32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wheel_accumulator_preserves_fractional_pixel_motion_and_sign() {
-        let mut wheel = WheelAccumulator::default();
-        assert_eq!(wheel.push_pixels(15.0), 0);
-        assert_eq!(wheel.push_pixels(15.0), 0);
-        assert_eq!(wheel.push_pixels(15.0), 1);
-        assert_eq!(wheel.push_lines(-2.0), -1);
-        assert_eq!(wheel.push_lines(f64::NAN), 0);
-    }
-
-    #[test]
-    fn native_mouse_buttons_and_keyboard_shortcuts_map_to_gadgets() {
-        assert_eq!(translate_mouse_button(WinitMouseButton::Left), Some(MouseButton::Left));
-        assert_eq!(translate_mouse_button(WinitMouseButton::Other(4)), None);
-        assert_eq!(
-            translate_key(PhysicalKey::Code(KeyCode::Tab), false),
-            Some(GadgetKey::FocusNext)
-        );
-        assert_eq!(
-            translate_key(PhysicalKey::Code(KeyCode::Tab), true),
-            Some(GadgetKey::FocusPrevious)
-        );
-        assert_eq!(
-            translate_key(PhysicalKey::Code(KeyCode::ArrowDown), false),
-            Some(GadgetKey::MoveDown)
-        );
-        assert_eq!(
-            translate_key(PhysicalKey::Code(KeyCode::Backspace), false),
-            Some(GadgetKey::Backspace)
-        );
-    }
-
-    #[test]
-    fn physical_pointer_coordinates_are_finite_rounded_and_saturated() {
-        assert_eq!(physical_coordinate(12.6), 13);
-        assert_eq!(physical_coordinate(-2.4), -2);
-        assert_eq!(physical_coordinate(f64::NAN), 0);
-        assert_eq!(physical_coordinate(f64::INFINITY), 0);
-        assert_eq!(physical_coordinate(f64::MAX), i32::MAX);
-    }
-}
+#[path = "ui_input_tests.rs"]
+mod tests;
 
 /// Parses and loads the installed Main Menu layout, including its tab order.
 pub fn load_main_menu_layout(
