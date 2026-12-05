@@ -80,12 +80,14 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] `Mouse.ini` cursor definitions with upstream frame limits, TGA sequence naming, FPS, looping, and hot spots.
   - [x] `MappedImage` UV regions, case-insensitive collection, rotated-image orientation, and arbitrary-corner sprite UVs.
   - [ ] Platform font rasterizer/resource mounting and GPU atlas upload/draw integration; W3D model/animation cursor path.
-- [ ] **3.4 UI Gadgets**: Typed runtime state and input are implemented for push buttons, check boxes, radio buttons, horizontal/vertical sliders, static text, progress bars, entry fields, and scroll list boxes. Combo boxes and tab controls, gadget draw-state rendering, shell callback translation, and full WND-editor data integration remain.
+- [ ] **3.4 UI Gadgets**: Typed runtime state and input now cover push buttons, check boxes, radio buttons, horizontal/vertical sliders, static text, progress bars, entry fields, scroll list boxes, combo boxes, and tab controls. Gadget draw-state rendering, shell callback translation, and full row/cell list rendering remain.
   - [x] Shared typed input, state accessors, label setters, and game-facing selection/slider/focus messages.
   - [x] Push-button, checkbox, radio, slider, static-text, and progress-bar behavior with validation tests.
   - [x] Entry-field filtering, length limits, secret display, text update/commit events, and backspace.
   - [x] Scroll-list item lifecycle, bounded capacity/auto-purge, scrolling, single/multi-selection, pointer selection, and keyboard navigation.
-  - [ ] ComboBox and TabControl state/input behavior; full row/column list rendering; renderer and shell callback integration.
+  - [x] Combo-box editable/read-only behavior, option lifecycle, selection, text editing, dropdown visibility, and keyboard navigation.
+  - [x] Tab-strip geometry on all four edges, alignment, disabled tabs, keyboard/pointer selection, and retained child-pane visibility.
+  - [ ] Renderer draw-state integration and game-client callback translation; list cells/columns and combo-box popup rendering.
 - [ ] **3.5 Minimum Viable Boot (vertical slice)**: Boot the standalone `generals-zh` binary to the Zero Hour Main Menu (shell, `MainMenu.wnd`, menu transitions, background scene, cursor). The audio manager and video player from 2.4/2.5 are already live in the launcher; this milestone connects the shell's intro/briefing playback to them.
 
 ---
