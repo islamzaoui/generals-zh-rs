@@ -12,7 +12,6 @@
 
 pub mod csf;
 pub mod gadget;
-pub mod gadget;
 pub mod cursor;
 pub mod font;
 pub mod gametext;
@@ -32,9 +31,6 @@ pub use font::{
 pub use image::{
     ImageDrawCommand, ImageRect, MappedImage, MappedImageCollection, MappedImageError,
     MappedImageStatus,
-};
-pub use gadget::{
-    Gadget, GadgetError, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType,
 };
 pub use gadget::{
     EntryFieldConfig, EntryFilter, Gadget, GadgetError, GadgetInput, GadgetKey,
