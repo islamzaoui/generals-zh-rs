@@ -4,7 +4,7 @@ mod detail;
 
 use super::GameClientUi;
 use sage_render::RenderError;
-use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, WindowBounds, WindowColor};
+use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, WindowColor};
 
 use super::UiSpriteBatch;
 
