@@ -296,7 +296,7 @@ impl TransitionGroupState {
 }
 
 #[derive(Debug, Default)]
-struct TransitionHandler {
+pub(super) struct TransitionHandler {
     definitions: BTreeMap<String, UiTransitionGroupDefinition>,
     current: Option<TransitionGroupState>,
     pending: Option<TransitionGroupState>,
