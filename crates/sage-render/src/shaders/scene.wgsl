@@ -1,6 +1,7 @@
 struct CameraBlock {
     view_projection: mat4x4<f32>,
     view_position: vec4<f32>,
+    world_to_view: mat4x4<f32>,
 };
 
 struct TransformBlock {
@@ -124,6 +125,9 @@ fn map_uv(
     extra: vec4<f32>,
 ) -> vec2<f32> {
     let reflection = reflect(-normalize(view_direction), normalize(normal));
+    let camera_normal = normalize((camera.world_to_view * vec4<f32>(normal, 0.0)).xyz);
+    let camera_view_direction = normalize((camera.world_to_view * vec4<f32>(view_direction, 0.0)).xyz);
+    let camera_reflection = reflect(-camera_view_direction, camera_normal);
     switch mapper {
         // 1: LINEAR_OFFSET.
         case 1u: {
@@ -139,8 +143,10 @@ fn map_uv(
         // 3: ENVIRONMENT (camera-space reflection vector in WW3D2).
         // 14/15 are their world-space counterparts. The renderer currently
         // carries world-space directions for both environment paths.
-        case 2u, 14u: { return environment_uv(normalize(normal)); }
-        case 3u, 15u: { return environment_uv(normalize(reflection)); }
+        case 2u: { return environment_uv(camera_normal); }
+        case 3u: { return environment_uv(camera_reflection); }
+        case 14u: { return environment_uv(normalize(normal)); }
+        case 15u: { return environment_uv(normalize(reflection)); }
         // 4: SCREEN, sharing the linear offset parameters with mapper 1.
         case 4u: {
             let ndc = clip_position.xy / max(abs(clip_position.w), 0.00001);
@@ -170,9 +176,13 @@ fn map_uv(
             let x = frame - floor(frame / width) * width;
             let y = floor(frame / width);
             var base_uv = uv;
-            if mapper == 16u || mapper == 21u {
+            if mapper == 16u {
+                base_uv = environment_uv(camera_normal);
+            } else if mapper == 17u {
+                base_uv = environment_uv(camera_reflection);
+            } else if mapper == 21u {
                 base_uv = environment_uv(normalize(normal));
-            } else if mapper == 17u || mapper == 22u {
+            } else if mapper == 22u {
                 base_uv = environment_uv(normalize(reflection));
             }
             return base_uv / width + vec2<f32>(x, y) / width;
@@ -243,7 +253,7 @@ fn map_uv(
         }
         // 19: EDGE.
         case 19u: {
-            let edge = select(normalize(normal).z, reflection.z, params.z > 0.5);
+            let edge = select(camera_normal.z, camera_reflection.z, params.z > 0.5);
             return vec2<f32>(
                 edge * 0.5 + 0.5,
                 fract(params.y + time_seconds * params.x)
