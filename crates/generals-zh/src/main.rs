@@ -6,6 +6,7 @@ mod launch_config;
 mod localization;
 mod media;
 mod media_audio;
+mod ui_input;
 
 use std::{
     path::Path,
@@ -16,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use game_client::{GameClientRenderer, PreparedMeshSubmission, PreparedW3dMesh};
+use game_client::{GameClientRenderer, GameClientUi, PreparedMeshSubmission, PreparedW3dMesh};
 use glam::{Mat4, Vec3};
 use launch_config::configure_launch;
 use media::start_media;
@@ -24,7 +25,9 @@ use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_render::{RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose};
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
+use sage_ui::{WindowStatus, WindowStyle};
 use sage_video::VideoPlayer;
+use ui_input::{UiEventAdapter, UiShellCallbacks};
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
 use winit::{dpi::PhysicalSize, window::Window};
@@ -52,9 +55,58 @@ struct ClientApplication {
     video: VideoPlayer,
     last_tick: Instant,
     focused: bool,
+    ui: GameClientUi,
+    ui_events: UiEventAdapter,
+    ui_callbacks: UiShellCallbacks,
 }
 
 impl ClientApplication {
+    fn load_main_menu_layout(&mut self, size: PhysicalSize<u32>) {
+        if !self.ui.window_manager().roots().is_empty() {
+            return;
+        }
+        let Some(path) = self.vfs.virtual_paths().find(|path| {
+            path.to_ascii_lowercase().ends_with("mainmenu.wnd")
+        }) else {
+            warn!("No MainMenu.wnd was found in the mounted game assets");
+            return;
+        };
+        let bytes = match self.vfs.read(path) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => return,
+            Err(failure) => {
+                warn!(path, %failure, "Could not read MainMenu.wnd");
+                return;
+            }
+        };
+        let source = String::from_utf8_lossy(&bytes);
+        let width = i32::try_from(size.width).unwrap_or(i32::MAX).max(1);
+        let height = i32::try_from(size.height).unwrap_or(i32::MAX).max(1);
+        let layout = match sage_ui::parse_layout(&source, width, height) {
+            Ok(layout) => layout,
+            Err(failure) => {
+                warn!(path, %failure, "Could not parse MainMenu.wnd");
+                return;
+            }
+        };
+        let layout_id = self.ui.load_layout(&layout, &mut self.ui_callbacks);
+        let tab_order: Vec<_> = self.ui.window_manager().draw_order().into_iter().filter(|id| {
+            self.ui.window_manager().window(*id).is_some_and(|window| {
+                window.status().contains(WindowStatus::TABSTOP)
+                    || window.definition().style.contains(WindowStyle::TABSTOP)
+            })
+        }).collect();
+        if let Err(failure) = self.ui.register_tab_order(&tab_order) {
+            warn!(%failure, "Could not register Main Menu keyboard traversal order");
+        } else if let Some(first) = tab_order.first() {
+            if let Err(failure) = self.ui.set_focus(Some(*first), &mut self.ui_callbacks) {
+                warn!(%failure, "Could not set initial Main Menu keyboard focus");
+            }
+        }
+        info!(path, windows = self.ui.window_manager().draw_order().len(), "Loaded MainMenu.wnd into the retained UI runtime");
+        let _ = layout_id;
+    }
+
     /// Advances audio and video with the frame clock and moves the listener with the camera.
     fn tick_media(&mut self) {
         let now = Instant::now();
@@ -277,6 +329,7 @@ impl PlatformEventHandler for ClientApplication {
             self.audio.resume();
             self.video.regain_focus();
         }
+        self.load_main_menu_layout(window.inner_size());
         match pollster::block_on(GameClientRenderer::new(window.clone())) {
             Ok(renderer) => {
                 info!("WGPU renderer initialized for the live game client");
@@ -299,6 +352,12 @@ impl PlatformEventHandler for ClientApplication {
                 error!(%failure, "Could not initialize the game renderer");
                 self.failed.store(true, Ordering::Release);
             }
+        }
+    }
+
+    fn window_event(&mut self, _window: &Window, event: &winit::event::WindowEvent) {
+        if let Err(failure) = self.ui_events.route(&mut self.ui, &mut self.ui_callbacks, event) {
+            warn!(%failure, "Could not route native input to retained UI");
         }
     }
 
@@ -353,6 +412,7 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn exiting(&mut self) {
+        self.ui.window_manager_mut().destroy_all(&mut self.ui_callbacks);
         self.audio.suspend();
         self.video.deinit();
         info!(
@@ -430,6 +490,9 @@ fn main() {
         video,
         last_tick: Instant::now(),
         focused: true,
+        ui: GameClientUi::new(),
+        ui_events: UiEventAdapter::default(),
+        ui_callbacks: UiShellCallbacks,
     };
     let window = WindowConfig {
         title: localization::window_title(&game_text, &WindowConfig::default().title),
