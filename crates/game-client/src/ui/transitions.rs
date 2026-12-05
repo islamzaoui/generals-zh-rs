@@ -89,6 +89,7 @@ impl UiTransitionStyle {
         }
     }
 
+    #[allow(clippy::cast_precision_loss)]
     fn visual(self, frame: u32) -> UiTransitionVisual {
         let progress = frame as f32 / self.frame_length().max(1) as f32;
         let progress = progress.clamp(0.0, 1.0);
@@ -234,6 +235,7 @@ impl TransitionGroupState {
         self.windows.iter().all(|window| window.finished)
     }
 
+    #[allow(clippy::cast_precision_loss)]
     fn reverse(&mut self) {
         self.direction = -1;
         self.current_frame = self.total_frames() as f32;
@@ -255,6 +257,7 @@ impl TransitionGroupState {
     }
 
     #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+    #[allow(clippy::cast_precision_loss)]
     fn update(&mut self, delta_frames: f32) {
         if !delta_frames.is_finite() || delta_frames <= 0.0 || self.is_finished() {
             return;
@@ -322,6 +325,9 @@ impl TransitionHandler {
     }
 
     fn set_group(&mut self, name: &str, immediate: bool, manager: &WindowManager) {
+        if !name.is_empty() && !self.definitions.contains_key(&name.to_ascii_lowercase()) {
+            return;
+        }
         if name.is_empty() && immediate {
             self.current = None;
             self.pending = None;
@@ -351,6 +357,9 @@ impl TransitionHandler {
 
     fn reverse_group(&mut self, name: &str, manager: &WindowManager) {
         let key = name.to_ascii_lowercase();
+        if !self.definitions.contains_key(&key) {
+            return;
+        }
         if self.current.as_ref().is_some_and(|group| group.name.eq_ignore_ascii_case(&key)) {
             if let Some(current) = self.current.as_mut() {
                 current.reverse();
