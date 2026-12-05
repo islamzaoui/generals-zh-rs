@@ -26,7 +26,8 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     });
     assert!(ui.has_transition_group("panelfade"));
     ui.set_transition_group("PanelFade", true);
-    assert!(ui.transition_visual(panel).unwrap().opacity.abs() < 0.001);
+    // The authored two-frame delay means no visual is active until frame 2.
+    assert!(ui.transition_visual(panel).is_none());
 
     ui.advance_transitions(2.0);
     assert_eq!(ui.transition_visual(panel).unwrap().opacity, 0.0);
