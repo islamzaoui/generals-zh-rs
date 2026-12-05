@@ -1,0 +1,118 @@
+//! Mapped-image and solid-color sprite construction for retained WND windows.
+
+use sage_render::{RenderError, SpriteBatch, SpriteQuad};
+use sage_ui::{DrawData, MappedImageCollection};
+
+/// One contiguous set of WND sprites sharing a single texture binding.
+#[derive(Debug, Default)]
+pub struct UiSpriteBatch {
+    /// Mounted virtual texture path, or None for solid-color quads.
+    pub texture: Option<String>,
+    /// Pixel-space quads in their original draw order.
+    pub batch: SpriteBatch,
+}
+
+fn batch_for_texture<'a>(
+    batches: &'a mut Vec<UiSpriteBatch>,
+    texture: Option<&str>,
+) -> &'a mut SpriteBatch {
+    let matches_last = batches
+        .last()
+        .is_some_and(|batch| batch.texture.as_deref() == texture);
+    if !matches_last {
+        batches.push(UiSpriteBatch {
+            texture: texture.map(str::to_owned),
+            batch: SpriteBatch::default(),
+        });
+    }
+    &mut batches.last_mut().expect("batch was just inserted").batch
+}
+
+#[allow(clippy::cast_precision_loss)]
+pub(super) fn push_window_draw_data(
+    batches: &mut Vec<UiSpriteBatch>,
+    bounds: sage_ui::WindowBounds,
+    draw: &DrawData,
+    draw_border: bool,
+    images: &MappedImageCollection,
+) -> Result<(), RenderError> {
+    let x = bounds.x as f32;
+    let y = bounds.y as f32;
+    let width = bounds.width as f32;
+    let height = bounds.height as f32;
+
+    let mapped_image = images.get(&draw.image);
+    let color = rgba_color(draw.color);
+    if let Some(image) = mapped_image {
+        let command = image.draw_command(x, y, color);
+        let texture_batch = batch_for_texture(batches, Some(&command.texture));
+        texture_batch.push_with_uvs(
+            SpriteQuad {
+                position: [x, y],
+                size: [width, height],
+                uv_min: command.uv_min,
+                uv_max: command.uv_max,
+                color: command.color,
+            },
+            command.uv_corners,
+        )?;
+    } else if color[3] > 0.0 {
+        batch_for_texture(batches, None).push(SpriteQuad {
+            position: [x, y],
+            size: [width, height],
+            uv_min: [0.0, 0.0],
+            uv_max: [1.0, 1.0],
+            color,
+        })?;
+    }
+
+    let border = if draw_border {
+        rgba_color(draw.border_color)
+    } else {
+        [0.0; 4]
+    };
+    if border[3] == 0.0 {
+        return Ok(());
+    }
+    let batch = batch_for_texture(batches, None);
+    push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], border)?;
+    if height > 1.0 {
+        push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], border)?;
+    }
+    if height > 2.0 {
+        push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], border)?;
+        if width > 1.0 {
+            push_solid_quad(
+                batch,
+                [x + width - 1.0, y + 1.0],
+                [1.0, height - 2.0],
+                border,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn push_solid_quad(
+    batch: &mut SpriteBatch,
+    position: [f32; 2],
+    size: [f32; 2],
+    color: [f32; 4],
+) -> Result<(), RenderError> {
+    batch.push(SpriteQuad {
+        position,
+        size,
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        color,
+    })
+}
+
+fn rgba_color(color: sage_ui::ColorRgba) -> [f32; 4] {
+    [
+        f32::from(color.r) / 255.0,
+        f32::from(color.g) / 255.0,
+        f32::from(color.b) / 255.0,
+        f32::from(color.a) / 255.0,
+    ]
+}
