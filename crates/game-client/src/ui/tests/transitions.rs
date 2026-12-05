@@ -119,3 +119,22 @@ fn flash_transition_visuals_follow_the_authored_alpha_envelope() {
     assert!((last.flash_fill_alpha - 10.0 / 255.0).abs() < 0.001);
     assert_eq!(UiTransitionStyle::Flash.visual(8), UiTransitionVisual::default());
 }
+
+
+#[test]
+fn button_flash_transition_matches_upstream_frame_boundaries() {
+    assert_eq!(UiTransitionStyle::ButtonFlash.frame_length(), 17);
+    let first = UiTransitionStyle::ButtonFlash.visual(1);
+    assert!((first.flash_fill_alpha - 75.0 / 255.0).abs() < 0.001);
+    assert!((first.flash_border_alpha - 100.0 / 255.0).abs() < 0.001);
+    assert_eq!(UiTransitionStyle::ButtonFlash.visual(8), UiTransitionVisual::default());
+    let gradient = UiTransitionStyle::ButtonFlash.visual(11);
+    assert!((gradient.flash_fill_alpha - 100.0 / 255.0).abs() < 0.001);
+    assert_eq!(gradient.flash_border_alpha, 0.0);
+    let final_frame = UiTransitionStyle::ButtonFlash.visual(16);
+    assert!((final_frame.flash_fill_alpha - 17.0 / 255.0).abs() < 0.001);
+    assert_eq!(
+        UiTransitionStyle::ButtonFlash.visual(17),
+        UiTransitionVisual::default()
+    );
+}
