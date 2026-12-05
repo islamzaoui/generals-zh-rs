@@ -17,6 +17,18 @@ use crate::RenderError;
 /// Maximum number of bone matrices bound for a single mesh.
 pub const MAX_SKIN_BONES: usize = 128;
 
+/// Pinned WW3D2 supports two texture stages in each of its four material passes.
+pub const MAX_W3D_TEXTURE_STAGES: usize = 2;
+
+fn validate_w3d_texture_stage_count(count: usize) -> Result<(), RenderError> {
+    if count > MAX_W3D_TEXTURE_STAGES {
+        return Err(RenderError::InvalidMesh(format!(
+            "W3D material pass has {count} texture stages; pinned WW3D2 supports at most {MAX_W3D_TEXTURE_STAGES}"
+        )));
+    }
+    Ok(())
+}
+
 /// Interleaved vertex layout shared by 3D meshes and generated render batches.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
@@ -655,6 +667,12 @@ impl GpuMesh {
         let pass = source.material_passes.get(pass_index).ok_or_else(|| {
             RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent"))
         })?;
+        validate_w3d_texture_stage_count(pass.texture_stages.len())?;
+        if stage_index >= MAX_W3D_TEXTURE_STAGES {
+            return Err(RenderError::InvalidMesh(format!(
+                "W3D texture stage index {stage_index} exceeds the pinned WW3D2 limit"
+            )));
+        }
         let stage = pass.texture_stages.get(stage_index);
         let color_usage = material_color_usage(source, pass);
         let mut groups: BTreeMap<
@@ -804,11 +822,12 @@ impl GpuMesh {
     ///
     /// Geometry is split only when a face changes shader, FX shader, or one
     /// of the stage texture IDs. Per-stage UV seams are expanded independently.
-    /// The default GPU material layout supports up to four simultaneous stages.
+    /// A retail WW3D2 material pass binds up to two texture stages; one W3D
+    /// mesh may contain up to four separately indexed material passes.
     ///
     /// # Errors
-    /// Returns an error for missing geometry, invalid passes, more than four
-    /// stages, missing vertex references, or a bone index outside the palette.
+    /// Returns an error for missing geometry, invalid passes, more than two
+    /// texture stages, missing vertex references, or a bone index outside the palette.
     pub fn from_w3d_full_material_pass_batches(
         device: &wgpu::Device,
         source: &W3dMesh,
@@ -824,12 +843,7 @@ impl GpuMesh {
         let pass = source.material_passes.get(pass_index).ok_or_else(|| {
             RenderError::InvalidMesh(format!("W3D material pass {pass_index} is absent"))
         })?;
-        if pass.texture_stages.len() > 4 {
-            return Err(RenderError::InvalidMesh(format!(
-                "W3D pass has {} texture stages; renderer supports at most four",
-                pass.texture_stages.len()
-            )));
-        }
+        validate_w3d_texture_stage_count(pass.texture_stages.len())?;
         let color_usage = material_color_usage(source, pass);
         let index_for = |values: &[u32], fallback: usize| -> Option<u32> {
             if values.len() == 1 {
@@ -1185,6 +1199,21 @@ mod visibility_tests {
     };
     use crate::RenderError;
     use sage_w3d::W3dVertexMaterialInfo;
+
+    #[test]
+    fn w3d_material_passes_follow_the_two_stage_ww3d2_limit() {
+        use super::{validate_w3d_texture_stage_count, MAX_W3D_TEXTURE_STAGES};
+
+        assert_eq!(MAX_W3D_TEXTURE_STAGES, 2);
+        assert!(validate_w3d_texture_stage_count(0).is_ok());
+        assert!(validate_w3d_texture_stage_count(1).is_ok());
+        assert!(validate_w3d_texture_stage_count(2).is_ok());
+        assert!(matches!(
+            validate_w3d_texture_stage_count(3),
+            Err(RenderError::InvalidMesh(message))
+                if message == "W3D material pass has 3 texture stages; pinned WW3D2 supports at most 2"
+        ));
+    }
 
     #[test]
     fn hidden_pivots_remove_only_their_triangles_and_restore_source_indices() {
