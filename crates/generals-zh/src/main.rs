@@ -6,6 +6,7 @@ mod launch_config;
 mod localization;
 mod media;
 mod media_audio;
+mod ui_assets;
 mod ui_input;
 mod ui_render;
 
@@ -27,6 +28,7 @@ use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use sage_video::VideoPlayer;
+use ui_assets::UiImageAssets;
 use ui_input::{UiEventAdapter, UiShellCallbacks};
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
@@ -59,6 +61,7 @@ struct ClientApplication {
     ui_events: UiEventAdapter,
     ui_callbacks: UiShellCallbacks,
     game_text: GameText,
+    ui_images: UiImageAssets,
 }
 
 impl ClientApplication {
@@ -247,6 +250,7 @@ impl PlatformEventHandler for ClientApplication {
         match pollster::block_on(GameClientRenderer::new(window.clone())) {
             Ok(renderer) => {
                 info!("WGPU renderer initialized for the live game client");
+                self.ui_images.upload_gpu(&renderer);
                 self.model = self.load_first_renderable_mesh(&renderer);
                 if let Some(model) = &self.model {
                     model
@@ -306,6 +310,7 @@ impl PlatformEventHandler for ClientApplication {
                 model,
                 size,
                 elapsed,
+                &self.ui_images,
                 &self.failed,
             );
         } else {
@@ -314,6 +319,7 @@ impl PlatformEventHandler for ClientApplication {
                 renderer,
                 size,
                 elapsed,
+                &self.ui_images,
                 &self.failed,
             );
         }
@@ -394,6 +400,7 @@ fn main() {
         return;
     }
 
+    let ui_images = UiImageAssets::load(&vfs);
     let window_title = localization::window_title(&game_text, &WindowConfig::default().title);
     let failed = Arc::new(AtomicBool::new(false));
     let handler = ClientApplication {
@@ -410,6 +417,7 @@ fn main() {
         ui_events: UiEventAdapter::default(),
         ui_callbacks: UiShellCallbacks,
         game_text,
+        ui_images,
     };
     let window = WindowConfig {
         title: window_title,
