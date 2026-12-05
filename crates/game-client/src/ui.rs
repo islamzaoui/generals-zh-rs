@@ -156,10 +156,68 @@ impl GameClientUi {
                     }
                 }
             }
-            MouseEvent::Moved { .. } | MouseEvent::Wheel { .. } => {}
+            MouseEvent::Wheel { delta, .. } => {
+                if let Some(target) = event_target {
+                    gadget_handled |= !self
+                        .process_gadget_input(target, GadgetInput::MouseWheel { delta }, dispatcher)?
+                        .is_empty();
+                }
+            }
+            MouseEvent::Moved { .. } => {}
         }
 
         Ok(handled || gadget_handled)
+    }
+
+    /// Sends an abstract key action to the currently focused retained gadget.
+    ///
+    /// This complements process_key, which preserves the original byte-oriented
+    /// WND callback path. Platform adapters map native keys to GadgetKey values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a gadget or window-manager error from the focused control.
+    pub fn process_focused_gadget_key<D: GameClientUiDispatcher>(
+        &mut self,
+        key: GadgetKey,
+        state: GadgetKeyState,
+        dispatcher: &mut D,
+    ) -> Result<Vec<GadgetMessage>, WindowManagerError> {
+        let Some(window) = self.windows.keyboard_focus() else {
+            return Ok(Vec::new());
+        };
+        self.process_gadget_input(window, GadgetInput::Key { key, state }, dispatcher)
+    }
+
+    /// Inserts a committed text character into the currently focused entry/combo control.
+    ///
+    /// # Errors
+    ///
+    /// Returns a gadget or window-manager error from the focused control.
+    pub fn process_focused_text_character<D: GameClientUiDispatcher>(
+        &mut self,
+        character: char,
+        dispatcher: &mut D,
+    ) -> Result<Vec<GadgetMessage>, WindowManagerError> {
+        let Some(window) = self.windows.keyboard_focus() else {
+            return Ok(Vec::new());
+        };
+        self.process_gadget_input(window, GadgetInput::Character(character), dispatcher)
+    }
+
+    /// Commits text in the currently focused entry field or editable combo box.
+    ///
+    /// # Errors
+    ///
+    /// Returns a gadget or window-manager error from the focused control.
+    pub fn commit_focused_text<D: GameClientUiDispatcher>(
+        &mut self,
+        dispatcher: &mut D,
+    ) -> Result<Vec<GadgetMessage>, WindowManagerError> {
+        let Some(window) = self.windows.keyboard_focus() else {
+            return Ok(Vec::new());
+        };
+        self.process_gadget_input(window, GadgetInput::CommitText, dispatcher)
     }
 
     /// Routes a key/state pair to the currently focused WND input callback.
