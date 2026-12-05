@@ -14,11 +14,17 @@ pub mod csf;
 pub mod gametext;
 pub mod strfile;
 pub mod window_style;
+pub mod window_manager;
 pub mod wnd;
 
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
 pub use strfile::{StrFileError, StringEntry, parse_string_table};
+pub use window_manager::{
+    GameWindow, LayoutCallbackPhase, MouseButton, MouseEvent, WindowBounds,
+    WindowCallbackDispatcher, WindowCallbackResult, WindowId, WindowInputEvent,
+    WindowLayoutId, WindowManager, WindowManagerError, WindowPoint, WindowSystemMessage,
+};
 pub use window_style::{
     ColorRgba, DrawData, FontSpec, TextColors, WindowCallbacks, WindowColor, WindowStatus,
     WindowStyle, WindowType,
