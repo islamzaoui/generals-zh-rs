@@ -43,6 +43,11 @@ fn menu_ui() -> (GameClientUi, UiShellCallbacks) {
         definition("MainMenu.wnd:MapBorder4", WindowType::User),
         definition("MainMenu.wnd:ButtonMultiplayer", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonMultiBack", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonSkirmish", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonReplay", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonLoadGame", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonCredits", WindowType::PushButton),
+        definition("MainMenu.wnd:ButtonOptions", WindowType::PushButton),
         definition("MainMenu.wnd:ButtonExit", WindowType::PushButton),
     ];
     let script = LayoutScript {
@@ -165,4 +170,29 @@ fn physical_pointer_coordinates_are_finite_rounded_and_saturated() {
     assert_eq!(physical_coordinate(f64::NAN), 0);
     assert_eq!(physical_coordinate(f64::INFINITY), 0);
     assert_eq!(physical_coordinate(f64::MAX), i32::MAX);
+}
+
+
+#[test]
+fn MainMenu_controls_map_to_distinct_destination_actions() {
+    let (_ui, mut callbacks) = menu_ui();
+    let cases = [
+        ("ButtonSkirmish", MainMenuCommand::SelectSkirmish),
+        ("ButtonReplay", MainMenuCommand::SelectReplay),
+        ("ButtonLoadGame", MainMenuCommand::SelectLoadGame),
+        ("ButtonCredits", MainMenuCommand::SelectCredits),
+        ("ButtonOptions", MainMenuCommand::OpenOptions),
+        ("ButtonOnline", MainMenuCommand::SelectOnline),
+        ("ButtonNetwork", MainMenuCommand::SelectNetwork),
+    ];
+    for (control, expected) in cases {
+        let name = format!("MainMenu.wnd:{control}");
+        let id = callbacks
+            .window_names
+            .iter()
+            .find_map(|(id, value)| (value == &name).then_some(*id))
+            .expect("registered menu control");
+        callbacks.enqueue_for_window(id, GadgetMessage::Selected);
+        assert_eq!(callbacks.take_commands(), vec![expected]);
+    }
 }
