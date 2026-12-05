@@ -32,6 +32,16 @@ pub enum MainMenuCommand {
     SelectOnline,
     /// Network selected; the LAN transport is outside the Phase 3 UI slice.
     SelectNetwork,
+    /// Open the single-player skirmish setup layout.
+    SelectSkirmish,
+    /// Open the replay browser layout.
+    SelectReplay,
+    /// Open the saved-game browser layout.
+    SelectLoadGame,
+    /// Open the credits layout.
+    SelectCredits,
+    /// Open the options layout when the asset exists.
+    OpenOptions,
     /// Exit the application.
     Quit,
 }
@@ -77,8 +87,13 @@ impl UiShellCallbacks {
             "ButtonSinglePlayer" => MainMenuCommand::ShowSinglePlayer,
             "ButtonMultiplayer" => MainMenuCommand::ShowMultiplayer,
             "ButtonSingleBack" | "ButtonMultiBack" | "ButtonLoadReplayBack"
-            | "ButtonBack" | "ButtonCancel" => MainMenuCommand::ShowMain
+            | "ButtonBack" | "ButtonCancel" => MainMenuCommand::ShowMain,
             "ButtonLoadReplay" => MainMenuCommand::ShowReplay,
+            "ButtonSkirmish" => MainMenuCommand::SelectSkirmish,
+            "ButtonReplay" => MainMenuCommand::SelectReplay,
+            "ButtonLoadGame" => MainMenuCommand::SelectLoadGame,
+            "ButtonCredits" => MainMenuCommand::SelectCredits,
+            "ButtonOptions" => MainMenuCommand::OpenOptions,
             "ButtonOnline" => MainMenuCommand::SelectOnline,
             "ButtonNetwork" => MainMenuCommand::SelectNetwork,
             "ButtonExit" => MainMenuCommand::Quit,
