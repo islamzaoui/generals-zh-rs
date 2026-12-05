@@ -17,6 +17,7 @@ struct WindowTransitionState {
     window: WindowId,
     style: UiTransitionStyle,
     frame_delay: u32,
+    frame_length: u32,
     visual: UiTransitionVisual,
     started: bool,
     finished: bool,
@@ -37,17 +38,35 @@ impl TransitionGroupState {
             .windows
             .iter()
             .filter_map(|definition| {
-                manager.find_window(&definition.window_name).map(|window| WindowTransitionState {
-                    window,
-                    style: definition.style,
-                    frame_delay: definition.frame_delay,
-                    visual: if definition.frame_delay == 0 {
-                        definition.style.visual(0)
+                manager.find_window(&definition.window_name).map(|window| {
+                    let frame_length = if definition.style == UiTransitionStyle::TextType {
+                        let text = manager
+                            .gadget(window)
+                            .map(|gadget| gadget.label())
+                            .filter(|text| !text.is_empty())
+                            .or_else(|| {
+                                manager
+                                    .window(window)
+                                    .map(|window| window.definition().text_label.as_str())
+                            })
+                            .unwrap_or_default();
+                        u32::try_from(text.chars().take(30).count().max(1)).unwrap_or(30)
                     } else {
-                        UiTransitionVisual::default()
-                    },
-                    started: definition.frame_delay == 0,
-                    finished: false,
+                        definition.style.frame_length()
+                    };
+                    WindowTransitionState {
+                        window,
+                        style: definition.style,
+                        frame_delay: definition.frame_delay,
+                        frame_length,
+                        visual: if definition.frame_delay == 0 {
+                            definition.style.visual(0)
+                        } else {
+                            UiTransitionVisual::default()
+                        },
+                        started: definition.frame_delay == 0,
+                        finished: false,
+                    }
                 })
             })
             .collect();
@@ -63,7 +82,7 @@ impl TransitionGroupState {
     fn total_frames(&self) -> u32 {
         self.windows
             .iter()
-            .map(|window| window.frame_delay.saturating_add(window.style.frame_length()))
+            .map(|window| window.frame_delay.saturating_add(window.frame_length))
             .max()
             .unwrap_or(0)
     }
@@ -84,7 +103,7 @@ impl TransitionGroupState {
     fn skip(&mut self) {
         for window in &mut self.windows {
             window.visual = if self.direction > 0 {
-                window.style.visual(window.style.frame_length())
+                window.style.visual(window.frame_length)
             } else {
                 window.style.visual(0)
             };
@@ -116,7 +135,7 @@ impl TransitionGroupState {
         while if step > 0 { frame <= current } else { frame >= current } {
             for window in &mut self.windows {
                 let local = frame - i64::from(window.frame_delay);
-                let length = i64::from(window.style.frame_length());
+                let length = i64::from(window.frame_length);
                 if local < 0 || local > length {
                     continue;
                 }
