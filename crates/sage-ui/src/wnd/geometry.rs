@@ -20,6 +20,9 @@ pub(super) fn parse_screen_rect(value: &str, display_width: i32, display_height:
     }
     let creation_width = numbers[4];
     let creation_height = numbers[5];
+    if creation_width <= 0 || creation_height <= 0 {
+        return Err(WndError::InvalidScreenRect(value.trim().to_owned()));
+    }
     let left = scale(numbers[0], display_width, creation_width);
     let top = scale(numbers[1], display_height, creation_height);
     let right = scale(numbers[2], display_width, creation_width);

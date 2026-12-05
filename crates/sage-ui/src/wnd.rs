@@ -23,14 +23,16 @@ use crate::window_style::{
 mod colors;
 mod flags;
 mod geometry;
+mod validate;
 use colors::*;
 use flags::*;
 use geometry::*;
+use validate::validate_unique_names;
 
 /// Draw-data slots per window state (`MAX_DRAW_DATA`).
 pub const MAX_DRAW_DATA: usize = 9;
 
-/// An absolute, display-scaled window rectangle.
+/// A display-scaled rectangle relative to its parent (root windows are screen-relative).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScreenRect {
     /// Left edge on screen.
@@ -174,7 +176,6 @@ pub fn parse_layout(
     if version >= 2 {
         scanner.read_layout_block(&mut script)?;
     }
-    let mut names: Vec<String> = Vec::new();
     while let Some(token) = scanner.token() {
         match token.to_ascii_uppercase().as_str() {
             "END" => {}
@@ -185,27 +186,28 @@ pub fn parse_layout(
             "TEXTCOLOR" => script.defaults.text_color = scanner.color()?,
             "BACKGROUNDCOLOR" => script.defaults.background_color = scanner.color()?,
             "FONT" => script.defaults.font = parse_font(scanner.value()),
-            "WINDOW" => {
-                let window = parse_window(&mut scanner, &script.defaults, display_width, display_height)?;
-                if !window.name.is_empty() && names.contains(&window.name) {
-                    return Err(WndError::DuplicateName(window.name));
-                }
-                names.push(window.name.clone());
-                script.windows.push(window);
-            }
+            "WINDOW" => script.windows.push(parse_window(
+                &mut scanner,
+                &mut script.defaults,
+                display_width,
+                display_height,
+                (0, 0),
+            )?),
             _ => {
                 scanner.value();
             }
         }
     }
+    validate_unique_names(&script.windows)?;
     Ok(script)
 }
 
 fn parse_window(
     scanner: &mut Scanner<'_>,
-    defaults: &LayoutDefaults,
+    defaults: &mut LayoutDefaults,
     display_width: i32,
     display_height: i32,
+    parent_origin: (i32, i32),
 ) -> Result<WindowDefinition, WndError> {
     let block_offset = scanner.offset();
     let Some(type_token) = scanner.token() else {
@@ -225,7 +227,9 @@ fn parse_window(
     if !rect_token.eq_ignore_ascii_case("SCREENRECT") {
         return Err(WndError::MissingScreenRect { type_name });
     }
-    let rect = parse_screen_rect(scanner.value(), display_width, display_height)?;
+    let mut rect = parse_screen_rect(scanner.value(), display_width, display_height)?;
+    rect.x = rect.x.saturating_sub(parent_origin.0);
+    rect.y = rect.y.saturating_sub(parent_origin.1);
     let window_type = WindowType::from_name(&type_name);
     let mut window = WindowDefinition {
         type_name,
@@ -256,8 +260,18 @@ fn parse_window(
                 return Ok(window);
             }
             "CHILD" => {
-                parse_children(scanner, defaults, display_width, display_height, &mut window)?;
-                return Ok(window);
+                let child_origin = (
+                    parent_origin.0.saturating_add(rect.x),
+                    parent_origin.1.saturating_add(rect.y),
+                );
+                parse_children(
+                    scanner,
+                    defaults,
+                    display_width,
+                    display_height,
+                    child_origin,
+                    &mut window,
+                )?;
             }
             "DATA" => {
                 // `parseData` is obsolete upstream; the gadget data blocks below carry the values.
@@ -293,9 +307,10 @@ fn parse_window(
 
 fn parse_children(
     scanner: &mut Scanner<'_>,
-    defaults: &LayoutDefaults,
+    defaults: &mut LayoutDefaults,
     display_width: i32,
     display_height: i32,
+    parent_origin: (i32, i32),
     window: &mut WindowDefinition,
 ) -> Result<(), WndError> {
     while let Some(token) = scanner.token() {
@@ -306,11 +321,14 @@ fn parse_children(
                 defaults,
                 display_width,
                 display_height,
+                parent_origin,
             )?),
-            "TEXTCOLOR" | "ENABLEDCOLOR" | "DISABLEDCOLOR" | "HILITECOLOR" | "SELECTEDCOLOR"
-            | "BACKGROUNDCOLOR" | "FONT" => {
-                scanner.value();
-            }
+            "ENABLEDCOLOR" => defaults.enabled_color = scanner.color()?,
+            "DISABLEDCOLOR" => defaults.disabled_color = scanner.color()?,
+            "HILITECOLOR" => defaults.hilite_color = scanner.color()?,
+            "SELECTEDCOLOR" => defaults.selected_color = scanner.color()?,
+            "TEXTCOLOR" => defaults.text_color = scanner.color()?,
+            "BACKGROUNDCOLOR" => defaults.background_color = scanner.color()?,
             _ => {
                 scanner.value();
             }
@@ -338,7 +356,9 @@ fn parse_int(value: &str) -> i32 {
 }
 
 fn parse_font(value: &str) -> Option<FontSpec> {
-    let name = value.split(',').find(|part| part.contains("NAME"))?;
+    let name = value
+        .split(',')
+        .find(|part| part.trim_start().to_ascii_uppercase().starts_with("NAME"))?;
     let name = quoted(name);
     let size = value
         .split(',')
@@ -420,16 +440,16 @@ impl<'a> Scanner<'a> {
         } else {
             self.position = self.text.len();
         }
-        self.text[start..end].trim()
+        self.text[start..end]
+            .trim()
+            .trim_start_matches('=')
+            .trim()
     }
 
     fn read_version(&mut self) -> Result<u32, WndError> {
         let Some(token) = self.token() else {
             return Err(WndError::MissingVersion);
         };
-        if token.starts_with('\u{feff}') {
-            // Strip a UTF-8 BOM that some editors add in front of the header.
-        }
         let token = token.trim_start_matches('\u{feff}');
         if !token.eq_ignore_ascii_case("FILE_VERSION") {
             return Err(WndError::MissingVersion);
@@ -444,10 +464,12 @@ impl<'a> Scanner<'a> {
     }
 
     fn read_layout_block(&mut self, script: &mut LayoutScript) -> Result<(), WndError> {
+        let token_start = self.position;
         let Some(token) = self.token() else {
             return Ok(());
         };
         if !token.eq_ignore_ascii_case("STARTLAYOUTBLOCK") {
+            self.position = token_start;
             return Ok(());
         }
         while let Some(token) = self.token() {

@@ -13,7 +13,7 @@ pub(super) fn parse_color_value(value: &str) -> WindowColor {
 
 pub(super) fn rgba_channels(value: &str) -> Vec<u8> {
     value
-        .split([' ', ',', ':', '='])
+        .split([' ', '\t', '\n', '\r', ',', ':', '='])
         .filter_map(|piece| piece.parse::<i32>().ok())
         .filter_map(|channel| u8::try_from(channel).ok())
         .collect()
@@ -48,7 +48,7 @@ pub(super) fn parse_draw_data(value: &str) -> Vec<DrawData> {
         .collect();
     let mut entries = Vec::new();
     let mut index = 0;
-    while index + 8 < pieces.len() && entries.len() < MAX_DRAW_DATA {
+    while index + 10 < pieces.len() && entries.len() < MAX_DRAW_DATA {
         if !pieces[index].eq_ignore_ascii_case("IMAGE") {
             break;
         }

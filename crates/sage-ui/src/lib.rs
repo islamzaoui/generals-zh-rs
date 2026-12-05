@@ -1,21 +1,29 @@
-//! SAGE `.wnd` UI layout parser, `GameWindow` gadget hierarchy, and `.csf` localization.
+//! SAGE UI engine primitives: WND layout parsing, window styles, and localization.
 //!
-//! Localization is the first landed layer (Phase 3.1): [`csf`] parses the compiled `Generals.csf`
-//! string table, [`strfile`] parses the plain-text `.str` table the debug builds prefer, and
-//! [`gametext`] is the `GameTextManager` label lookup over both, plus the map string table.
+//! The WND reader builds a retained tree of window definitions with display-scaled,
+//! parent-relative rectangles. The CSF and STR readers provide the GameTextManager label lookup
+//! used by layout consumers.
 //!
-//! Ported from: `Core/GameEngine/Source/GameClient/GameText.cpp` and
-//! `Core/GameEngine/Include/GameClient/GameText.h`.
+//! Ported from: `Core/GameEngine/Source/GameClient/GUI/GameWindowManagerScript.cpp`,
+//! `Core/GameEngine/Source/GameClient/GUI/WindowLayout.cpp`, and
+//! `Core/GameEngine/Source/GameClient/GameText.cpp`.
 
 #![warn(missing_docs)]
 
 pub mod csf;
 pub mod gametext;
 pub mod strfile;
+pub mod window_style;
+pub mod wnd;
 
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
 pub use strfile::{StrFileError, StringEntry, parse_string_table};
+pub use window_style::{
+    ColorRgba, DrawData, FontSpec, TextColors, WindowCallbacks, WindowColor, WindowStatus,
+    WindowStyle, WindowType,
+};
+pub use wnd::{LayoutDefaults, LayoutScript, ScreenRect, WindowDefinition, WndError, parse_layout};
 
 /// UI and localization errors.
 #[derive(Debug, thiserror::Error)]
@@ -29,7 +37,12 @@ pub enum UiError {
     /// No string table exists in the mounted assets.
     #[error("no Generals string table is mounted")]
     MissingStringTable,
+    /// Invalid WND layout script.
+    #[error("invalid window layout: {0}")]
+    WindowLayout(#[from] WndError),
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wnd_tests;
