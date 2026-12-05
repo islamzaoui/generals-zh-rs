@@ -328,6 +328,24 @@ fn mapper_config(
     })
 }
 
+fn apply_diffuse_illumination(
+    mut color: [f32; 4],
+    has_diffuse_color_array: bool,
+    illumination: Option<[u8; 3]>,
+) -> [f32; 4] {
+    // WW3D2 folds DIG into the DCG array only when both arrays are present.
+    // A DIG-only source is not a replacement diffuse color and must not tint
+    // the material diffuse channel.
+    if has_diffuse_color_array {
+        if let Some(illumination) = illumination {
+            for channel in 0..3 {
+                color[channel] *= f32::from(illumination[channel]) / 255.0;
+            }
+        }
+    }
+    color
+}
+
 fn validate_skin_palette(vertex_bones: &[u32], bone_count: usize) -> Result<(), RenderError> {
     if vertex_bones.iter().any(|bone| *bone as usize >= bone_count) {
         return Err(RenderError::InvalidMesh(format!(
@@ -619,11 +637,11 @@ impl GpuMesh {
                 } else {
                     [1.0; 4]
                 };
-                if let Some(illumination) = pass.diffuse_illumination.get(source_index) {
-                    for channel in 0..3 {
-                        color[channel] *= f32::from(illumination[channel]) / 255.0;
-                    }
-                }
+                color = apply_diffuse_illumination(
+                    color,
+                    !pass.diffuse_colors.is_empty(),
+                    pass.diffuse_illumination.get(source_index).copied(),
+                );
                 let specular = pass.specular_colors.get(source_index).map_or_else(
                     || material.map_or([0.0; 3], |m| m.specular.map(|v| f32::from(v) / 255.0)),
                     |rgb| rgb.map(|v| f32::from(v) / 255.0),
@@ -807,11 +825,11 @@ impl GpuMesh {
                 } else {
                     [1.0; 4]
                 };
-                if let Some(illumination) = pass.diffuse_illumination.get(source_index) {
-                    for channel in 0..3 {
-                        color[channel] *= f32::from(illumination[channel]) / 255.0;
-                    }
-                }
+                color = apply_diffuse_illumination(
+                    color,
+                    !pass.diffuse_colors.is_empty(),
+                    pass.diffuse_illumination.get(source_index).copied(),
+                );
                 let specular = pass.specular_colors.get(source_index).map_or_else(
                     || material.map_or([0.0; 3], |m| m.specular.map(|v| f32::from(v) / 255.0)),
                     |rgb| rgb.map(|v| f32::from(v) / 255.0),
@@ -1110,6 +1128,23 @@ mod visibility_tests {
             indices_for_visibility(&indices, &vertex_bones, &[true, true, true, true]),
             indices
         );
+    }
+
+    #[test]
+    fn diffuse_illumination_is_combined_only_with_a_dcg_array() {
+        let material_diffuse = [0.8, 0.6, 0.4, 0.75];
+        let dig = Some([128, 64, 255]);
+
+        assert_eq!(
+            apply_diffuse_illumination(material_diffuse, false, dig),
+            material_diffuse,
+            "DIG without DCG must not replace or tint material diffuse"
+        );
+        let combined = apply_diffuse_illumination(material_diffuse, true, dig);
+        assert!((combined[0] - 0.8 * (128.0 / 255.0)).abs() < 0.00001);
+        assert!((combined[1] - 0.6 * (64.0 / 255.0)).abs() < 0.00001);
+        assert!((combined[2] - 0.4).abs() < 0.00001);
+        assert_eq!(combined[3], material_diffuse[3]);
     }
 
     #[test]
