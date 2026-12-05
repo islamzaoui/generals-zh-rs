@@ -71,7 +71,7 @@ impl UiTransitionStyle {
     pub const fn frame_length(self) -> u32 {
         match self {
             Self::Flash => 8,
-            Self::ButtonFlash => 15,
+            Self::ButtonFlash => 17,
             Self::WindowFade => 10,
             Self::WindowScaleUp | Self::ScoreScaleUp => 6,
             Self::MainMenuScaleUp => 5,
@@ -124,25 +124,25 @@ impl UiTransitionStyle {
                 }
             }
             Self::ButtonFlash => {
-                let fill = match frame {
-                    1 => 75.0,
-                    2 => 150.0,
-                    3 => 200.0,
-                    4 => 150.0,
-                    5 => 100.0,
-                    6 => 50.0,
-                    7 => 15.0,
-                    8 => 100.0,
-                    9 => 200.0,
-                    10 => 150.0,
-                    11 => 100.0,
-                    12 => 50.0,
-                    13 => 17.0,
-                    _ => 0.0,
+                let (fill, border) = match frame {
+                    1 => (75.0, 100.0),
+                    2 => (150.0, 150.0),
+                    3 => (200.0, 200.0),
+                    4 => (150.0, 250.0),
+                    5 => (100.0, 250.0),
+                    6 => (50.0, 250.0),
+                    7 => (15.0, 250.0),
+                    11 => (100.0, 0.0),
+                    12 => (200.0, 0.0),
+                    13 => (150.0, 0.0),
+                    14 => (100.0, 0.0),
+                    15 => (50.0, 0.0),
+                    16 => (17.0, 0.0),
+                    _ => (0.0, 0.0),
                 };
                 UiTransitionVisual {
                     flash_fill_alpha: fill / 255.0,
-                    flash_border_alpha: if fill > 0.0 { 250.0 / 255.0 } else { 0.0 },
+                    flash_border_alpha: border / 255.0,
                     ..UiTransitionVisual::default()
                 }
             }
