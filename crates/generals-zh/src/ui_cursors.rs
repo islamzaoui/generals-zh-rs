@@ -166,6 +166,7 @@ impl UiCursorAssets {
         assets.active = ["arrow", "normal", "default"]
             .into_iter()
             .find(|name| assets.cursors.contains_key(*name))
+            .map(str::to_owned)
             .or_else(|| assets.cursors.keys().next().cloned());
         debug!(
             cursor_count = assets.cursors.len(),
