@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn parse_screen_rect(value: &str, display_width: i32, display_height: i32) -> Result<ScreenRect, WndError> {
     let mut numbers: Vec<i32> = Vec::new();
     let mut labels: Vec<String> = Vec::new();
-    for piece in value.split([',', ':', ' ', '=']).filter(|piece| !piece.is_empty()) {
+    for piece in value.split([',', ':', ' ', '\t', '\n', '\r', '=']).filter(|piece| !piece.is_empty()) {
         if let Ok(number) = piece.parse::<i32>() {
             numbers.push(number);
         } else {
@@ -20,6 +20,9 @@ pub(super) fn parse_screen_rect(value: &str, display_width: i32, display_height:
     }
     let creation_width = numbers[4];
     let creation_height = numbers[5];
+    if creation_width <= 0 || creation_height <= 0 {
+        return Err(WndError::InvalidScreenRect(value.trim().to_owned()));
+    }
     let left = scale(numbers[0], display_width, creation_width);
     let top = scale(numbers[1], display_height, creation_height);
     let right = scale(numbers[2], display_width, creation_width);
@@ -27,8 +30,8 @@ pub(super) fn parse_screen_rect(value: &str, display_width: i32, display_height:
     Ok(ScreenRect {
         x: left,
         y: top,
-        width: right - left,
-        height: bottom - top,
+        width: right.saturating_sub(left),
+        height: bottom.saturating_sub(top),
         creation_width,
         creation_height,
     })
