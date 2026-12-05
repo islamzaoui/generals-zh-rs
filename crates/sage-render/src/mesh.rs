@@ -60,6 +60,7 @@ struct MapperConfig {
     code: u32,
     params: [f32; 4],
     extra: [f32; 4],
+    flags: u32,
 }
 
 impl Default for MapperConfig {
@@ -68,6 +69,7 @@ impl Default for MapperConfig {
             code: 0,
             params: [1.0, 1.0, 0.0, 0.0],
             extra: [1.0, 1.0, 0.0, 0.0],
+            flags: 0,
         }
     }
 }
@@ -93,6 +95,26 @@ fn parse_mapper_arguments(arguments: Option<&str>) -> std::collections::BTreeMap
         }
     }
     parsed
+}
+
+fn mapper_axis(arguments: Option<&str>) -> f32 {
+    let Some(arguments) = arguments else {
+        return 2.0;
+    };
+    for token in arguments.split(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';') {
+        let Some((key, value)) = token.split_once('=') else {
+            continue;
+        };
+        if key.trim().eq_ignore_ascii_case("Axis") {
+            return match value.trim().trim_end_matches(';').to_ascii_uppercase().as_str() {
+                "X" => 0.0,
+                "Y" => 1.0,
+                "Z" => 2.0,
+                _ => 2.0,
+            };
+        }
+    }
+    2.0
 }
 
 fn mapper_config(
@@ -132,6 +154,7 @@ fn mapper_config(
     let scale = [value("UScale", 1.0), value("VScale", 1.0)];
     let mut params = [scale[0], scale[1], 0.0, 0.0];
     let mut extra = [1.0, 1.0, 0.0, 0.0];
+    let mut flags = 0;
     match code {
         // LINEAR_OFFSET and SCREEN share the linear offset parameters.
         1 | 4 => {
@@ -155,14 +178,19 @@ fn mapper_config(
         8 => {}
         // GRID and the four animated environment-grid variants.
         9 | 16 | 17 | 21 | 22 => {
-            let log2_width = value("Log2Width", 1.0).clamp(0.0, 10.0);
+            let log2_width = value("Log2Width", 1.0).floor().clamp(0.0, 10.0);
             let width = 2.0_f32.powf(log2_width);
+            let last = value("Last", 0.0);
+            let last = if last <= 0.0 { width * width } else { last.floor() };
             params = [
                 value("FPS", 1.0),
                 width,
-                value("Last", width * width).max(1.0),
-                value("Offset", 0.0),
+                last.max(1.0),
+                value("Offset", 0.0).floor(),
             ];
+            if matches!(code, 21 | 22) {
+                extra[2] = mapper_axis(arguments);
+            }
         }
         // ROTATE.
         10 => {
@@ -228,7 +256,7 @@ fn mapper_config(
                 0.0,
             ];
         }
-        // BUMPENV (linear-offset UV matrix plus bump matrix parameters).
+        // BUMPENV inherits LinearOffsetTextureMapperClass for its UV transform.
         20 => {
             params = [
                 value("BumpRotation", 0.0),
@@ -236,7 +264,13 @@ fn mapper_config(
                 value("UPerSec", 0.0),
                 value("VPerSec", 0.0),
             ];
-            extra = [scale[0], scale[1], 0.0, 0.0];
+            extra = [
+                scale[0],
+                scale[1],
+                value("UOffset", 0.0),
+                value("VOffset", 0.0),
+            ];
+            flags = u32::from(value("ClampFix", 0.0) > 0.5);
         }
         _ => {}
     }
@@ -253,6 +287,7 @@ fn mapper_config(
         code,
         params,
         extra,
+        flags,
     })
 }
 
@@ -578,7 +613,7 @@ impl GpuMesh {
                     mapper_codes: [
                         mapper0.code,
                         mapper1.code,
-                        0,
+                        mapper0.flags | (mapper1.flags << 1),
                         material.map_or(1.0, |info| {
                             if info.shininess.is_finite() {
                                 info.shininess.max(1.0)
@@ -764,7 +799,7 @@ impl GpuMesh {
                     mapper_codes: [
                         mapper0.code,
                         mapper1.code,
-                        0,
+                        mapper0.flags | (mapper1.flags << 1),
                         material.map_or(1.0, |info| {
                             if info.shininess.is_finite() {
                                 info.shininess.max(1.0)
