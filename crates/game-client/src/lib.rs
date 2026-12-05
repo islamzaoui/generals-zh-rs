@@ -249,6 +249,32 @@ impl GameClientRenderer {
         time_seconds: f32,
         lighting: RenderLighting,
     ) -> Result<(), RenderError> {
+        self.render_prepared_scene_with_overlay(
+            clear,
+            submissions,
+            time_seconds,
+            lighting,
+            &[],
+        )
+    }
+
+    /// Submits prepared W3D meshes followed by caller-provided 2D overlay sprites.
+    ///
+    /// Overlay sprites use the color-only sprite pass after every world pass, so
+    /// retained WND controls can be composited over the active 3D scene in one
+    /// surface presentation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid frame time, lighting, shader state, or surface failure.
+    pub fn render_prepared_scene_with_overlay(
+        &mut self,
+        clear: [f64; 4],
+        submissions: &[PreparedMeshSubmission<'_>],
+        time_seconds: f32,
+        lighting: RenderLighting,
+        overlay_sprites: &[MeshDraw<'_>],
+    ) -> Result<(), RenderError> {
         let white = self.renderer.white_texture();
         let mut texture_sets = Vec::<GpuTextureSet>::new();
         let mut queued = Vec::new();
@@ -309,6 +335,14 @@ impl GameClientRenderer {
                 RenderPassKind::Sprite => sprites.push(draw),
             }
         }
+
+        sprites.extend(overlay_sprites.iter().map(|draw| MeshDraw {
+            mesh: draw.mesh,
+            texture: draw.texture,
+            texture_set: draw.texture_set,
+            shader: draw.shader,
+            stage_count: draw.stage_count,
+        }));
 
         self.renderer.render_scene(
             clear,
