@@ -1,7 +1,9 @@
 //! Native Winit-to-retained-UI input adaptation for the desktop launcher.
 
+use std::collections::{BTreeMap, VecDeque};
+
 use game_client::{GameClientUi, GameClientUiDispatcher};
-use sage_ui::{GameText, WindowDefinition, WindowStatus, WindowStyle};
+use sage_ui::{GameText, GadgetMessage, WindowDefinition, WindowStatus, WindowStyle};
 use sage_vfs::VirtualFileSystem;
 use winit::dpi::PhysicalSize;
 use sage_ui::{
@@ -14,9 +16,76 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
 };
 
-/// Small callback target used while the launcher wires game-specific shell behavior.
+/// Main Menu actions supported by the Phase 3 shell vertical slice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MainMenuCommand {
+    /// Return to the main set of menu buttons.
+    ShowMain,
+    /// Show the single-player dropdown.
+    ShowSinglePlayer,
+    /// Show the multiplayer dropdown with distinct Online and Network choices.
+    ShowMultiplayer,
+    /// Show the replay dropdown.
+    ShowReplay,
+    /// Online selected; the Steam workflow belongs to a later networking phase.
+    SelectOnline,
+    /// Network selected; the LAN transport is outside the Phase 3 UI slice.
+    SelectNetwork,
+    /// Exit the application.
+    Quit,
+}
+
+/// Resolves retained control identities into Main Menu actions.
 #[derive(Debug, Default)]
-pub struct UiShellCallbacks;
+pub struct UiShellCallbacks {
+    window_names: BTreeMap<WindowId, String>,
+    commands: VecDeque<MainMenuCommand>,
+    quit_requested: bool,
+}
+
+impl UiShellCallbacks {
+    /// Registers the authored WND name for a retained control.
+    pub fn bind_window(&mut self, window: WindowId, name: impl Into<String>) {
+        self.window_names.insert(window, name.into());
+    }
+
+    /// Drains queued Main Menu actions produced by input dispatch.
+    pub fn take_commands(&mut self) -> Vec<MainMenuCommand> {
+        self.commands.drain(..).collect()
+    }
+
+    /// Returns whether the Exit control has been selected.
+    #[must_use]
+    pub const fn quit_requested(&self) -> bool {
+        self.quit_requested
+    }
+
+    fn enqueue_for_window(&mut self, window: WindowId, message: GadgetMessage) {
+        if message != GadgetMessage::Selected {
+            return;
+        }
+        let Some(name) = self.window_names.get(&window) else {
+            return;
+        };
+        let Some(control) = name.rsplit(':').next() else {
+            return;
+        };
+        let command = match control {
+            "ButtonSinglePlayer" => MainMenuCommand::ShowSinglePlayer,
+            "ButtonMultiplayer" => MainMenuCommand::ShowMultiplayer,
+            "ButtonSingleBack" | "ButtonMultiBack" | "ButtonLoadReplayBack" => {
+                MainMenuCommand::ShowMain
+            }
+            "ButtonLoadReplay" => MainMenuCommand::ShowReplay,
+            "ButtonOnline" => MainMenuCommand::SelectOnline,
+            "ButtonNetwork" => MainMenuCommand::SelectNetwork,
+            "ButtonExit" => MainMenuCommand::Quit,
+            _ => return,
+        };
+        self.quit_requested |= command == MainMenuCommand::Quit;
+        self.commands.push_back(command);
+    }
+}
 
 impl WindowCallbackDispatcher for UiShellCallbacks {
     fn system(
@@ -46,8 +115,9 @@ impl WindowCallbackDispatcher for UiShellCallbacks {
 }
 
 impl GameClientUiDispatcher for UiShellCallbacks {
-    fn gadget_message(&mut self, window: WindowId, message: sage_ui::GadgetMessage) {
+    fn gadget_message(&mut self, window: WindowId, message: GadgetMessage) {
         tracing::debug!(window = window.get(), ?message, "WND gadget notification");
+        self.enqueue_for_window(window, message);
     }
 }
 
@@ -315,6 +385,15 @@ pub fn load_main_menu_layout(
     let mut layout = layout;
     resolve_window_labels(&mut layout.windows, game_text);
     ui.load_layout(&layout, callbacks);
+    for id in ui.window_manager().draw_order() {
+        if let Some(window) = ui.window_manager().window(id) {
+            callbacks.bind_window(id, window.definition().name.clone());
+        }
+    }
+    for suffix in ["MapBorder", "MapBorder1", "MapBorder3", "MapBorder4"] {
+        set_menu_dropdown(ui, suffix, false);
+    }
+    set_menu_dropdown(ui, "MapBorder2", true);
     let tab_order: Vec<_> = ui.window_manager().draw_order().into_iter().filter(|id| {
         ui.window_manager().window(*id).is_some_and(|window| {
             window.status().contains(WindowStatus::TABSTOP)
@@ -341,5 +420,58 @@ fn resolve_window_labels(windows: &mut [WindowDefinition], game_text: &GameText)
             window.tooltip_label = text.to_owned();
         }
         resolve_window_labels(&mut window.children, game_text);
+    }
+}
+
+
+/// Applies queued Main Menu dropdown changes after input dispatch has completed.
+pub fn apply_main_menu_commands(
+    ui: &mut GameClientUi,
+    callbacks: &mut UiShellCallbacks,
+) {
+    for command in callbacks.take_commands() {
+        match command {
+            MainMenuCommand::ShowMain => {
+                set_menu_dropdown(ui, "MapBorder", false);
+                set_menu_dropdown(ui, "MapBorder1", false);
+                set_menu_dropdown(ui, "MapBorder3", false);
+                set_menu_dropdown(ui, "MapBorder4", false);
+                set_menu_dropdown(ui, "MapBorder2", true);
+            }
+            MainMenuCommand::ShowSinglePlayer => {
+                set_menu_dropdown(ui, "MapBorder2", false);
+                set_menu_dropdown(ui, "MapBorder1", false);
+                set_menu_dropdown(ui, "MapBorder", true);
+            }
+            MainMenuCommand::ShowMultiplayer => {
+                set_menu_dropdown(ui, "MapBorder2", false);
+                set_menu_dropdown(ui, "MapBorder", false);
+                set_menu_dropdown(ui, "MapBorder1", true);
+            }
+            MainMenuCommand::ShowReplay => {
+                set_menu_dropdown(ui, "MapBorder2", false);
+                set_menu_dropdown(ui, "MapBorder3", true);
+            }
+            MainMenuCommand::SelectOnline => {
+                tracing::info!("Online selected; Steam multiplayer is handled by the later networking phase");
+            }
+            MainMenuCommand::SelectNetwork => {
+                tracing::info!("Network selected; LAN lobby transport is outside the Phase 3 UI slice");
+            }
+            MainMenuCommand::Quit => {
+                tracing::info!("Main Menu Exit selected");
+            }
+        }
+    }
+}
+
+fn set_menu_dropdown(ui: &mut GameClientUi, suffix: &str, visible: bool) {
+    let name = format!("MainMenu.wnd:{suffix}");
+    let Some(id) = ui.window_manager().find_window(&name) else {
+        tracing::debug!(name, "Main Menu dropdown is absent from this WND asset");
+        return;
+    };
+    if let Err(failure) = ui.window_manager_mut().set_hidden(id, !visible) {
+        tracing::warn!(name, %failure, "Could not change Main Menu dropdown visibility");
     }
 }
