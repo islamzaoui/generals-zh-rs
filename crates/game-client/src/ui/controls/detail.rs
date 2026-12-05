@@ -12,7 +12,7 @@ pub(super) fn draw_check_box(
     bounds: WindowBounds,
     checked: bool,
     enabled: bool,
-    hovered: bool,,
+    hovered: bool,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let edge = 13.0_f32.min(bounds.height.saturating_sub(4).max(8) as f32);
@@ -51,7 +51,7 @@ pub(super) fn draw_radio_button(
     bounds: WindowBounds,
     selected: bool,
     enabled: bool,
-    hovered: bool,,
+    hovered: bool,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let edge = 13.0_f32.min(bounds.height.saturating_sub(4).max(8) as f32);
@@ -93,7 +93,7 @@ pub(super) fn draw_slider(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
     kind: GadgetType,
-    values: Option<(i32, i32, i32)>,,
+    values: Option<(i32, i32, i32)>,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let Some((min, max, value)) = values else {
@@ -159,7 +159,7 @@ pub(super) fn draw_slider(
 pub(super) fn draw_progress(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
-    progress: u8,,
+    progress: u8,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let x = bounds.x as f32;
@@ -191,7 +191,7 @@ pub(super) fn draw_list_box(
     key: Option<&FontKey>,
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
-    text_color: ColorRgba,,
+    text_color: ColorRgba,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let visible_rows = config.map_or(0, |value| value.visible_rows);
@@ -244,7 +244,7 @@ pub(super) fn draw_combo_box(
     key: Option<&FontKey>,
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
-    text_color: ColorRgba,,
+    text_color: ColorRgba,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let arrow_width = 14.0_f32.min(bounds.width as f32);
@@ -308,7 +308,7 @@ pub(super) fn draw_tab_control(
     key: Option<&FontKey>,
     fonts: &FontLibrary,
     configuration: &FontConfiguration,
-    text_color: ColorRgba,,
+    text_color: ColorRgba,
     opacity: f32,
 ) -> Result<(), RenderError> {
     let Some(config) = config else {
