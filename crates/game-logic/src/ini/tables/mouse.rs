@@ -25,7 +25,7 @@ crate::ini_block! {
         /// Texture used as the cursor.
         "Texture" => texture: String, text = String::new();
         /// Cursor hot spot in image pixels.
-        "HotSpot" => hot_spot: [i32; 2], icoord2 = [0i32, 0];
+        "HotSpot" => hot_spot: [i32; 2], icoord2 = [16i32, 16];
         /// Number of animation frames.
         "Frames" => frames: i32, integer(0, 1000) = 1;
         /// Frames per second for the animation.

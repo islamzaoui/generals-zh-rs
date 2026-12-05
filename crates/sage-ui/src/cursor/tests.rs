@@ -68,12 +68,10 @@ fn cursor_definition_enforces_native_frame_and_direction_limits() {
         Err(CursorError::InvalidFrameCount)
     );
 
-    let mut invalid = definition();
-    invalid.frames = MAX_CURSOR_FRAMES + 1;
-    assert_eq!(
-        CursorAnimation::new(invalid),
-        Err(CursorError::InvalidFrameCount)
-    );
+    let mut long_sequence = definition();
+    long_sequence.frames = MAX_CURSOR_FRAMES + 1;
+    let clamped = CursorAnimation::new(long_sequence).expect("frame count is clamped");
+    assert_eq!(clamped.definition().frames, MAX_CURSOR_FRAMES);
 
     let mut invalid = definition();
     invalid.directions = MAX_CURSOR_DIRECTIONS + 1;
@@ -101,4 +99,19 @@ fn cursor_collection_resolves_names_without_overwriting() {
         collection.insert(cursor),
         Err(CursorError::DuplicateName("ARROW".to_owned()))
     );
+}
+
+
+#[test]
+fn cursor_fps_is_clamped_to_the_mouse_ini_limit_and_defaults_match_mouse() {
+    let mut fast = definition();
+    fast.fps = 500.0;
+    let cursor = CursorAnimation::new(fast).expect("fps is clamped");
+    assert_eq!(cursor.definition().fps, 240.0);
+
+    let defaults = CursorDefinition::default();
+    assert_eq!(defaults.hot_spot, [16, 16]);
+    assert_eq!(defaults.frames, 1);
+    assert_eq!(defaults.fps, 20.0);
+    assert!(defaults.looping);
 }

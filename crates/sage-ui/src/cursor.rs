@@ -64,7 +64,7 @@ pub enum CursorError {
     #[error("cursor name and texture must be non-empty")]
     EmptyName,
     /// The cursor frame count is outside the supported range.
-    #[error("cursor frame count must be between 1 and {MAX_CURSOR_FRAMES}")]
+    #[error("cursor frame count must be at least one")]
     InvalidFrameCount,
     /// The direction count is outside the supported range.
     #[error("cursor direction count must be between 1 and {MAX_CURSOR_DIRECTIONS}")]
@@ -85,11 +85,11 @@ pub struct CursorAnimation {
 
 impl CursorAnimation {
     /// Validates Mouse.ini values using the native W3D cursor frame limits.
-    pub fn new(definition: CursorDefinition) -> Result<Self, CursorError> {
+    pub fn new(mut definition: CursorDefinition) -> Result<Self, CursorError> {
         if definition.name.trim().is_empty() || definition.texture.trim().is_empty() {
             return Err(CursorError::EmptyName);
         }
-        if definition.frames == 0 || definition.frames > MAX_CURSOR_FRAMES {
+        if definition.frames == 0 {
             return Err(CursorError::InvalidFrameCount);
         }
         if definition.directions == 0 || definition.directions > MAX_CURSOR_DIRECTIONS {
@@ -98,6 +98,9 @@ impl CursorAnimation {
         if !definition.fps.is_finite() || definition.fps < 0.0 {
             return Err(CursorError::InvalidFps);
         }
+        // The W3D device clamps its frame array instead of rejecting long sequences.
+        definition.frames = definition.frames.min(MAX_CURSOR_FRAMES);
+        definition.fps = definition.fps.min(240.0);
         Ok(Self { definition })
     }
 
