@@ -2,7 +2,7 @@
 
 mod detail;
 
-use game_client::GameClientUi;
+use super::GameClientUi;
 use sage_render::RenderError;
 use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, WindowBounds, WindowColor};
 
