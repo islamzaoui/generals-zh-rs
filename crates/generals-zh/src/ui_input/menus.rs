@@ -30,6 +30,8 @@ pub fn load_main_menu_layout(
     };
     let transition_groups = crate::ui_transitions::load_and_register(vfs, ui);
     tracing::info!(transition_groups, "Registered WindowTransitions for the Main Menu");
+    transition_set(ui, "MainMenuDefaultMenuLogoFade", true);
+    transition_set(ui, "MainMenuDefaultMenu", false);
     callbacks.main_menu_root = ui
         .window_manager()
         .layout_roots(layout)
@@ -58,6 +60,17 @@ pub fn apply_main_menu_commands(
     for command in callbacks.take_commands() {
         match command {
             MainMenuCommand::ShowMain => {
+                if !menu_is_hidden(ui, "MapBorder") {
+                    transition_remove(ui, "MainMenuSinglePlayerMenu");
+                    transition_reverse(ui, "MainMenuSinglePlayerMenuBack");
+                } else if !menu_is_hidden(ui, "MapBorder1") {
+                    transition_remove(ui, "MainMenuMultiPlayerMenu");
+                    transition_reverse(ui, "MainMenuMultiPlayerMenuReverse");
+                } else if !menu_is_hidden(ui, "MapBorder3") {
+                    transition_remove(ui, "MainMenuLoadReplayMenu");
+                    transition_reverse(ui, "MainMenuLoadReplayMenuBack");
+                }
+                transition_set(ui, "MainMenuDefaultMenu", false);
                 while let Some(layout) = callbacks.pushed_layouts.pop() {
                     if let Err(failure) = ui.destroy_layout(layout, callbacks) {
                         tracing::warn!(%failure, "Could not close the active destination WND layout");
@@ -76,54 +89,77 @@ pub fn apply_main_menu_commands(
                 refresh_tab_order(ui, callbacks);
             }
             MainMenuCommand::ShowSinglePlayer => {
+                transition_remove(ui, "MainMenuDefaultMenu");
+                transition_reverse(ui, "MainMenuDefaultMenuBack");
+                transition_set(ui, "MainMenuSinglePlayerMenu", false);
                 set_menu_dropdown(ui, "MapBorder2", false);
                 set_menu_dropdown(ui, "MapBorder1", false);
                 set_menu_dropdown(ui, "MapBorder", true);
             }
             MainMenuCommand::ShowMultiplayer => {
+                transition_remove(ui, "MainMenuDefaultMenu");
+                transition_reverse(ui, "MainMenuDefaultMenuBack");
+                transition_set(ui, "MainMenuMultiPlayerMenu", false);
                 set_menu_dropdown(ui, "MapBorder2", false);
                 set_menu_dropdown(ui, "MapBorder", false);
                 set_menu_dropdown(ui, "MapBorder1", true);
             }
             MainMenuCommand::ShowReplay => {
+                transition_remove(ui, "MainMenuDefaultMenu");
+                transition_reverse(ui, "MainMenuDefaultMenuBack");
+                transition_set(ui, "MainMenuLoadReplayMenu", false);
                 set_menu_dropdown(ui, "MapBorder2", false);
                 set_menu_dropdown(ui, "MapBorder3", true);
             }
             MainMenuCommand::SelectOnline => {
+                transition_reverse(ui, "MainMenuMultiPlayerMenuTransitionToNext");
                 tracing::info!("Online selected; the Steam-backed screens are scoped to Phase 6");
             }
-            MainMenuCommand::SelectNetwork => push_destination_layout(
+            MainMenuCommand::SelectNetwork => {
+                transition_reverse(ui, "MainMenuMultiPlayerMenuTransitionToNext");
+                push_destination_layout(
                 "Menus/LanLobbyMenu.wnd",
                 vfs,
                 ui,
                 callbacks,
                 size,
                 game_text,
-            ),
-            MainMenuCommand::SelectSkirmish => push_destination_layout(
+                );
+            },
+            MainMenuCommand::SelectSkirmish => {
+                transition_remove(ui, "MainMenuFactionSkirmish");
+                transition_reverse(ui, "MainMenuSinglePlayerMenuBackSkirmish");
+                push_destination_layout(
                 "Menus/SkirmishGameOptionsMenu.wnd",
                 vfs,
                 ui,
                 callbacks,
                 size,
                 game_text,
-            ),
-            MainMenuCommand::SelectReplay => push_destination_layout(
+                );
+            },
+            MainMenuCommand::SelectReplay => {
+                transition_reverse(ui, "MainMenuLoadReplayMenuBackTransition");
+                push_destination_layout(
                 "Menus/ReplayMenu.wnd",
                 vfs,
                 ui,
                 callbacks,
                 size,
                 game_text,
-            ),
-            MainMenuCommand::SelectLoadGame => push_destination_layout(
+                );
+            },
+            MainMenuCommand::SelectLoadGame => {
+                transition_reverse(ui, "MainMenuLoadReplayMenuBackTransition");
+                push_destination_layout(
                 "Menus/SaveLoad.wnd",
                 vfs,
                 ui,
                 callbacks,
                 size,
                 game_text,
-            ),
+                );
+            },
             MainMenuCommand::SelectCredits => push_destination_layout(
                 "Menus/CreditsMenu.wnd",
                 vfs,
@@ -144,6 +180,31 @@ pub fn apply_main_menu_commands(
                 tracing::info!("Main Menu Exit selected");
             }
         }
+    }
+}
+
+fn menu_is_hidden(ui: &GameClientUi, suffix: &str) -> bool {
+    let name = format!("MainMenu.wnd:{suffix}");
+    ui.window_manager()
+        .find_window(&name)
+        .is_none_or(|id| ui.window_manager().is_hidden(id))
+}
+
+fn transition_set(ui: &mut GameClientUi, name: &str, immediate: bool) {
+    if ui.has_transition_group(name) {
+        ui.set_transition_group(name, immediate);
+    }
+}
+
+fn transition_reverse(ui: &mut GameClientUi, name: &str) {
+    if ui.has_transition_group(name) {
+        ui.reverse_transition_group(name);
+    }
+}
+
+fn transition_remove(ui: &mut GameClientUi, name: &str) {
+    if ui.has_transition_group(name) {
+        ui.remove_transition_group(name, false);
     }
 }
 
