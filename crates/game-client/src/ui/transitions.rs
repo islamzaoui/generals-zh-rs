@@ -250,6 +250,12 @@ impl TransitionHandler {
         } else {
             false
         };
+        // The native handler keeps a pointer to the current group for drawing.
+        // Refresh this snapshot after updating so a completed FireOnce group still
+        // presents its true final frame after the runtime clears the current group.
+        if self.current.is_some() {
+            self.draw_current = self.current.clone();
+        }
         if finished_fire_once {
             self.current = None;
         }
@@ -274,8 +280,17 @@ impl TransitionHandler {
         if let Some(group) = self.draw_current.as_ref() {
             group.append_visuals(&mut self.visuals);
         }
-        if let Some(group) = self.draw_secondary.as_ref() {
-            group.append_visuals(&mut self.visuals);
+        let secondary_is_same_group = self
+            .draw_current
+            .as_ref()
+            .zip(self.draw_secondary.as_ref())
+            .is_some_and(|(current, secondary)| {
+                current.name.eq_ignore_ascii_case(&secondary.name)
+            });
+        if !secondary_is_same_group {
+            if let Some(group) = self.draw_secondary.as_ref() {
+                group.append_visuals(&mut self.visuals);
+            }
         }
         if let Some(group) = self.current.as_ref() {
             group.append_visuals(&mut self.visuals);
