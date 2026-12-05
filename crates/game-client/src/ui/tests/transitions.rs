@@ -197,10 +197,9 @@ fn text_type_reveals_glyphs_one_per_frame_then_restores_the_original_window() {
 fn count_up_transition_renders_bounded_numeric_values_and_restores_original_label() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();
-    let layout_id = ui.load_layout(
-        &layout(vec![window("Score", WindowType::StaticText, "2500", "", "")]),
-        &mut recorder,
-    );
+    let mut score_definition = window("Score", WindowType::StaticText, "", "", "");
+    score_definition.text_label = "2500".to_owned();
+    let layout_id = ui.load_layout(&layout(vec![score_definition]), &mut recorder);
     let score = ui.window_manager().layout_roots(layout_id).unwrap()[0];
     ui.register_transition_group(UiTransitionGroupDefinition {
         name: "ScoreCountUp".to_owned(),
