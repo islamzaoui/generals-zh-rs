@@ -141,9 +141,10 @@ pub(super) fn render_empty_scene(
     size: PhysicalSize<u32>,
     elapsed: f32,
     assets: &UiImageAssets,
+    fonts: Option<&UiFontAssets>,
     failed: &AtomicBool,
 ) {
-    let overlay_meshes = match upload_ui_meshes(ui, renderer, size, assets) {
+    let overlay_meshes = match upload_ui_meshes(ui, renderer, size, assets, fonts) {
         Ok(meshes) => meshes,
         Err(failure) => {
             error!(%failure, "Could not upload retained WND draw data");
