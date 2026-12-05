@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use super::{GameClientUi, UiSpriteBatch, controls, sprites};
 use sage_render::RenderError;
-use sage_ui::{FontConfiguration, FontKey, FontLibrary, GadgetType, MappedImageCollection, WindowColor, WindowStatus};
+use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, MappedImageCollection, TextLayoutOptions, WindowBounds, WindowColor, WindowStatus};
 
 impl GameClientUi {
     /// Builds mapped-image and font-atlas sprite batches in retained WND order.
@@ -122,8 +122,115 @@ impl GameClientUi {
             configuration,
             display_size,
         )?;
+        append_tooltips(self, &mut batches, fonts, configuration, display_size)?;
         Ok(batches)
     }
 
 
+}
+
+
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+fn append_tooltips(
+    ui: &GameClientUi,
+    batches: &mut Vec<UiSpriteBatch>,
+    fonts: &FontLibrary,
+    configuration: &FontConfiguration,
+    display_size: [u32; 2],
+) -> Result<(), RenderError> {
+    let key = if fonts.get(&configuration.tooltip_font).is_some() {
+        &configuration.tooltip_font
+    } else {
+        &configuration.default_window_font
+    };
+    let Some(atlas) = fonts.get(key) else {
+        return Ok(());
+    };
+    let viewport_width = i32::try_from(display_size[0]).unwrap_or(i32::MAX);
+    let viewport_height = i32::try_from(display_size[1]).unwrap_or(i32::MAX);
+    for id in ui.windows.draw_order() {
+        if !ui.tooltip_ready(
+            id,
+            ui.windows
+                .window(id)
+                .map_or(0, |window| {
+                    u32::try_from(window.definition().tooltip_delay.max(0)).unwrap_or(u32::MAX)
+                }),
+        ) {
+            continue;
+        }
+        let Some(window) = ui.windows.window(id) else {
+            continue;
+        };
+        let tooltip = window.definition().tooltip_label.as_str();
+        if tooltip.trim().is_empty() || tooltip.starts_with("GUI:") {
+            continue;
+        }
+        let Some(bounds) = ui.windows.bounds(id) else {
+            continue;
+        };
+        let layout = atlas
+            .layout_text(
+                tooltip,
+                TextLayoutOptions {
+                    max_width: Some(260.0),
+                    center_lines: false,
+                    hard_wrap: configuration.use_hard_word_wrap,
+                },
+            )
+            .map_err(|failure| RenderError::InvalidBatch(failure.to_string()))?;
+        if layout.glyphs.is_empty() {
+            continue;
+        }
+        let width = (layout.width.ceil() as i32 + 12).clamp(36, 272);
+        let height = (layout.height.ceil() as i32 + 8).max(20);
+        let max_x = viewport_width.saturating_sub(width).max(0);
+        let x = bounds.x.clamp(0, max_x);
+        let below = bounds.y.saturating_add(bounds.height).saturating_add(5);
+        let above = bounds.y.saturating_sub(height).saturating_sub(5);
+        let y = if below.saturating_add(height) <= viewport_height {
+            below
+        } else {
+            above.clamp(0, viewport_height.saturating_sub(height).max(0))
+        };
+
+        sprites::push_ui_rect(
+            batches,
+            [x as f32, y as f32],
+            [width as f32, height as f32],
+            ColorRgba::new(20, 25, 31, 242),
+        )?;
+        let border = ColorRgba::new(150, 164, 176, 255);
+        sprites::push_ui_rect(batches, [x as f32, y as f32], [width as f32, 1.0], border)?;
+        sprites::push_ui_rect(
+            batches,
+            [x as f32, (y + height - 1) as f32],
+            [width as f32, 1.0],
+            border,
+        )?;
+        sprites::push_ui_rect(batches, [x as f32, y as f32], [1.0, height as f32], border)?;
+        sprites::push_ui_rect(
+            batches,
+            [(x + width - 1) as f32, y as f32],
+            [1.0, height as f32],
+            border,
+        )?;
+        sprites::push_window_text(
+            batches,
+            WindowBounds {
+                x: x + 6,
+                y: y + 4,
+                width: width - 12,
+                height: height - 8,
+            },
+            tooltip,
+            key,
+            fonts,
+            configuration,
+            ColorRgba::new(248, 248, 248, 255),
+            false,
+            false,
+        )?;
+    }
+    Ok(())
 }
