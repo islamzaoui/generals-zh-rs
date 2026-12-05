@@ -8,7 +8,8 @@ pub(super) fn validate_unique_names(windows: &[WindowDefinition]) -> Result<(), 
         names: &mut BTreeSet<String>,
     ) -> Result<(), WndError> {
         for window in windows {
-            if !window.name.is_empty() && !names.insert(window.name.clone()) {
+            let normalized = window.name.to_ascii_uppercase();
+            if !window.name.is_empty() && !names.insert(normalized) {
                 return Err(WndError::DuplicateName(window.name.clone()));
             }
             visit(&window.children, names)?;

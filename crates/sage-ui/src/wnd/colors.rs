@@ -22,7 +22,7 @@ pub(super) fn rgba_channels(value: &str) -> Vec<u8> {
 /// `parseTextColor`: three states, each a color and a border color.
 pub(super) fn parse_text_colors(value: &str) -> Option<TextColors> {
     let numbers: Vec<u8> = value
-        .split([' ', ',', ':', '='])
+        .split([' ', '\t', '\n', '\r', ',', ':', '='])
         .filter_map(|piece| piece.parse::<i32>().ok())
         .filter_map(|channel| u8::try_from(channel).ok())
         .collect();
@@ -43,7 +43,7 @@ pub(super) fn parse_text_colors(value: &str) -> Option<TextColors> {
 /// `parseDrawData`: up to [`MAX_DRAW_DATA`] `IMAGE`/`COLOR`/`BORDERCOLOR` triples.
 pub(super) fn parse_draw_data(value: &str) -> Vec<DrawData> {
     let pieces: Vec<&str> = value
-        .split([' ', ',', ':', '='])
+        .split([' ', '\t', '\n', '\r', ',', ':', '='])
         .filter(|piece| !piece.is_empty())
         .collect();
     let mut entries = Vec::new();

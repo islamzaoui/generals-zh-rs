@@ -35,9 +35,9 @@ pub const MAX_DRAW_DATA: usize = 9;
 /// A display-scaled rectangle relative to its parent (root windows are screen-relative).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScreenRect {
-    /// Left edge on screen.
+    /// Left offset relative to the parent window (or screen for a root).
     pub x: i32,
-    /// Top edge on screen.
+    /// Top offset relative to the parent window (or screen for a root).
     pub y: i32,
     /// Width in pixels.
     pub width: i32,

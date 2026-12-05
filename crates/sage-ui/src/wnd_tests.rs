@@ -130,3 +130,38 @@ END
         Err(WndError::InvalidScreenRect(_))
     ));
 }
+
+#[test]
+fn wnd_color_and_draw_data_fields_accept_tabs_and_newlines() {
+    let source = "FILE_VERSION = 1;\nWINDOW\nWINDOWTYPE = USER;\nSCREENRECT = UPPERLEFT: 0 0, BOTTOMRIGHT: 20 20, CREATIONRESOLUTION: 20 20;\nTEXTCOLOR = 1\t2\t3\t4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24;\nENABLEDDRAWDATA = IMAGE: NoImage COLOR: 10 20 30 40 BORDERCOLOR: 50 60 70 80;\nEND\n";
+    let layout = parse_layout(source, 20, 20).expect("tab-separated attributes");
+    let window = &layout.windows[0];
+    let text = window.text_colors.expect("text colors");
+    assert_eq!(text.enabled, crate::window_style::ColorRgba::new(1, 2, 3, 4));
+    assert_eq!(text.hilite_border, crate::window_style::ColorRgba::new(21, 22, 23, 24));
+    assert_eq!(window.enabled_draw.len(), 1);
+    assert_eq!(window.enabled_draw[0].image, "NoImage");
+    assert_eq!(window.enabled_draw[0].color, crate::window_style::ColorRgba::new(10, 20, 30, 40));
+    assert_eq!(window.enabled_draw[0].border_color, crate::window_style::ColorRgba::new(50, 60, 70, 80));
+}
+
+#[test]
+fn window_names_are_unique_without_ascii_case_sensitivity() {
+    let source = r#"
+FILE_VERSION = 1;
+WINDOW
+    WINDOWTYPE = USER;
+    SCREENRECT = UPPERLEFT: 0 0, BOTTOMRIGHT: 20 20, CREATIONRESOLUTION: 20 20;
+    NAME = "MainMenu:Root";
+END
+WINDOW
+    WINDOWTYPE = USER;
+    SCREENRECT = UPPERLEFT: 0 0, BOTTOMRIGHT: 20 20, CREATIONRESOLUTION: 20 20;
+    NAME = "mainmenu:root";
+END
+"#;
+    assert!(matches!(
+        parse_layout(source, 20, 20),
+        Err(WndError::DuplicateName(_))
+    ));
+}
