@@ -160,14 +160,17 @@ pub fn apply_main_menu_commands(
                 game_text,
                 );
             },
-            MainMenuCommand::SelectCredits => push_destination_layout(
-                "Menus/CreditsMenu.wnd",
-                vfs,
-                ui,
-                callbacks,
-                size,
-                game_text,
-            ),
+            MainMenuCommand::SelectCredits => {
+                transition_reverse(ui, "MainMenuDefaultMenu");
+                push_destination_layout(
+                    "Menus/CreditsMenu.wnd",
+                    vfs,
+                    ui,
+                    callbacks,
+                    size,
+                    game_text,
+                );
+            }
             MainMenuCommand::OpenOptions => push_destination_layout(
                 "Menus/OptionsMenu.wnd",
                 vfs,
