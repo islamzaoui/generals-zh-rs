@@ -100,7 +100,7 @@ fn mouse_capture_routes_outside_bounds_and_rejects_a_second_owner() {
     let mut recorder = Recorder::default();
     let mut manager = WindowManager::default();
     let layout_id = manager.load_layout(&layout(vec![first, second]), &mut recorder);
-    let roots = manager.layout_roots(layout_id).expect("roots");
+    let roots = manager.layout_roots(layout_id).expect("roots").to_vec();
     let captured = roots[0];
 
     assert_eq!(manager.capture_mouse(captured), Ok(()));
