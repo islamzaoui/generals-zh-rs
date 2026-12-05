@@ -324,7 +324,9 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     output.mapper_params0 = input.mapper_params0;
     output.mapper_params1 = input.mapper_params1;
     output.material_flags = input.material_flags;
-    output.view_distance = distance(camera.view_position.xyz, world_position.xyz);
+    // WW3D2 depth cue is based on camera-space Z depth, not radial eye distance.
+    let camera_space_position = camera.world_to_view * world_position;
+    output.view_distance = abs(camera_space_position.z);
     output.world_position = world_position.xyz;
     output.shininess = max(bitcast<f32>(input.mapper_codes.w), 1.0);
     output.color = input.color;
