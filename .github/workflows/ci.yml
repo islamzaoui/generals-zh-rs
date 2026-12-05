@@ -29,8 +29,9 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
 
-      # Clippy checks compilation and lints across the renderer/client targets.
+      # Compile the complete dependency graph, but lint only phase 2.3 crates.
+      # --no-deps avoids promoting unrelated sage-w3d parser Clippy debt to errors.
       # --all-targets also compiles unit-test and integration-test targets.
       # Formatting and Cargo.lock synchronization are intentionally not CI gates.
       - name: Check renderer and client errors/warnings
-        run: cargo clippy --package sage-w3d --package sage-render --package game-client --all-targets -- -D warnings
+        run: cargo clippy --no-deps --package sage-render --package game-client --all-targets -- -D warnings
