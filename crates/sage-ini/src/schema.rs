@@ -4,9 +4,7 @@
 //! table. Rust handlers use typed values instead of C++ pointer offsets and function pointers.
 
 use crate::{IniBlock, IniDocument, IniError};
-#[path = "game-data-fields.rs"]
 mod game_data_fields;
-#[path = "schema-values.rs"]
 mod schema_values;
 
 use self::game_data_fields::GAME_DATA_FIELDS;
