@@ -1,5 +1,6 @@
 use super::*;
 
+mod controls;
 mod text;
 use sage_ui::{
     ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, FontMetrics, GadgetKey,
