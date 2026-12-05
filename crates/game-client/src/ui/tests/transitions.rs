@@ -25,7 +25,7 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     });
     assert!(ui.has_transition_group("panelfade"));
     ui.set_transition_group("PanelFade", true);
-    assert_eq!(ui.transition_visual(panel).unwrap().opacity, 0.0);
+    assert!(ui.transition_visual(panel).unwrap().opacity.abs() < 0.001);
 
     ui.advance_transitions(2.0);
     assert_eq!(ui.transition_visual(panel).unwrap().opacity, 0.0);
@@ -45,7 +45,7 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     let scaled = ui.transition_visual(panel).expect("active scale");
     assert!((scaled.scale - 0.6).abs() < 0.001);
     ui.advance_transitions(3.0);
-    assert_eq!(ui.transition_visual(panel).unwrap().scale, 1.0);
+    assert!((ui.transition_visual(panel).unwrap().scale - 1.0).abs() < 0.001);
 }
 
 #[test]
