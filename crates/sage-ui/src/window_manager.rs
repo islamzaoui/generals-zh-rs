@@ -230,6 +230,7 @@ pub struct WindowManager {
     keyboard_focus: Option<WindowId>,
     mouse_capture: Option<WindowId>,
     grab_window: Option<WindowId>,
+    grab_button: Option<MouseButton>,
     mouse_region: Option<WindowId>,
     modal_stack: Vec<WindowId>,
     tab_order: Vec<WindowId>,

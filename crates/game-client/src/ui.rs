@@ -79,16 +79,87 @@ impl GameClientUi {
         self.windows.draw(dispatcher);
     }
 
-    /// Routes one platform-neutral mouse event through the retained window tree.
+    /// Routes one platform-neutral mouse event through the retained window tree
+    /// and applies the corresponding typed gadget transition.
     ///
     /// Hit-testing, modal restriction, capture, grabs, focus negotiation, and
-    /// input bubbling remain owned by WindowManager.
-    pub fn process_mouse<D: WindowCallbackDispatcher>(
+    /// callback bubbling remain owned by WindowManager. Pointer region changes
+    /// produce gadget enter/leave events; primary-button drags update sliders.
+    ///
+    /// # Errors
+    ///
+    /// Returns UnknownWindow if a routed pointer target is destroyed during
+    /// dispatch, or a gadget error if its input transition is invalid.
+    pub fn process_mouse<D: GameClientUiDispatcher>(
         &mut self,
         event: MouseEvent,
         dispatcher: &mut D,
-    ) -> bool {
-        self.windows.process_mouse(event, dispatcher)
+    ) -> Result<bool, WindowManagerError> {
+        let previous_region = self.windows.mouse_region();
+        let event_target = self.windows.mouse_target(event);
+        let grab_window = self.windows.mouse_grab();
+        let grab_button = self.windows.mouse_grab_button();
+        let handled = self.windows.process_mouse(event, dispatcher);
+        let current_region = self.windows.mouse_region();
+        let mut gadget_handled = false;
+
+        if previous_region != current_region {
+            if let Some(previous) = previous_region {
+                gadget_handled |= !self
+                    .process_gadget_input(previous, GadgetInput::PointerLeave, dispatcher)?
+                    .is_empty();
+            }
+            if let Some(current) = current_region {
+                gadget_handled |= !self
+                    .process_gadget_input(current, GadgetInput::PointerEnter, dispatcher)?
+                    .is_empty();
+            }
+        }
+
+        match event {
+            MouseEvent::Moved { position } if grab_button == Some(sage_ui::MouseButton::Left) => {
+                if let Some(target) = event_target {
+                    gadget_handled |= !self
+                        .process_gadget_input(
+                            target,
+                            GadgetInput::LeftDrag { position },
+                            dispatcher,
+                        )?
+                        .is_empty();
+                }
+            }
+            MouseEvent::ButtonDown { position, button } => {
+                if let Some(target) = event_target {
+                    let input = match button {
+                        sage_ui::MouseButton::Left => Some(GadgetInput::LeftButtonDown { position }),
+                        sage_ui::MouseButton::Right => Some(GadgetInput::RightButtonDown),
+                        sage_ui::MouseButton::Middle => None,
+                    };
+                    if let Some(input) = input {
+                        gadget_handled |= !self
+                            .process_gadget_input(target, input, dispatcher)?
+                            .is_empty();
+                    }
+                }
+            }
+            MouseEvent::ButtonUp { position, button } => {
+                if let Some(target) = grab_window.or(event_target) {
+                    let input = match button {
+                        sage_ui::MouseButton::Left => Some(GadgetInput::LeftButtonUp { position }),
+                        sage_ui::MouseButton::Right => Some(GadgetInput::RightButtonUp),
+                        sage_ui::MouseButton::Middle => None,
+                    };
+                    if let Some(input) = input {
+                        gadget_handled |= !self
+                            .process_gadget_input(target, input, dispatcher)?
+                            .is_empty();
+                    }
+                }
+            }
+            MouseEvent::Moved { .. } | MouseEvent::Wheel { .. } => {}
+        }
+
+        Ok(handled || gadget_handled)
     }
 
     /// Routes a key/state pair to the currently focused WND input callback.
