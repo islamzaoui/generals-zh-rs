@@ -2,30 +2,62 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use game_client::{GameClientRenderer, GameClientUi, PreparedMeshSubmission};
+use game_client::{GameClientRenderer, GameClientUi, PreparedMeshSubmission, UiSpriteBatch};
 use sage_render::{
     GpuMesh, MeshDraw, RenderLighting, RenderPassKind, RenderScene, W3dAnimationRef,
     evaluate_pose,
 };
-use tracing::error;
+use tracing::{error, warn};
 use winit::dpi::PhysicalSize;
 
-use crate::{LoadedAnimation, LoadedModel};
+use crate::{LoadedAnimation, LoadedModel, ui_assets::UiImageAssets};
 
-fn upload_ui_mesh(
+struct UploadedUiBatch {
+    mesh: GpuMesh,
+    texture: Option<String>,
+}
+
+fn upload_ui_meshes(
     ui: &GameClientUi,
     renderer: &GameClientRenderer,
     size: PhysicalSize<u32>,
-) -> Result<Option<GpuMesh>, sage_render::RenderError> {
-    let batch = ui.build_sprite_batch()?;
-    if batch.quad_count() == 0 {
-        return Ok(None);
-    }
+    assets: &UiImageAssets,
+) -> Result<Vec<UploadedUiBatch>, sage_render::RenderError> {
+    let batches = ui.build_sprite_batches(assets.images())?;
     #[allow(clippy::cast_precision_loss)]
     let width = size.width.max(1) as f32;
     #[allow(clippy::cast_precision_loss)]
     let height = size.height.max(1) as f32;
-    batch.upload(renderer.renderer(), width, height).map(Some)
+    let mut uploaded = Vec::with_capacity(batches.len());
+    for UiSpriteBatch { texture, batch } in batches {
+        if batch.quad_count() == 0 {
+            continue;
+        }
+        if texture.as_deref().is_some_and(|path| assets.texture(path).is_none()) {
+            continue;
+        }
+        uploaded.push(UploadedUiBatch {
+            mesh: batch.upload(renderer.renderer(), width, height)?,
+            texture,
+        });
+    }
+    Ok(uploaded)
+}
+
+fn mesh_draws<'a>(
+    batches: &'a [UploadedUiBatch],
+    assets: &'a UiImageAssets,
+) -> Vec<MeshDraw<'a>> {
+    batches
+        .iter()
+        .map(|batch| MeshDraw {
+            mesh: &batch.mesh,
+            texture: batch.texture.as_deref().and_then(|path| assets.texture(path)),
+            texture_set: None,
+            shader: None,
+            stage_count: 0,
+        })
+        .collect()
 }
 
 /// Renders the animated world model with the current retained WND overlay.
@@ -35,6 +67,7 @@ pub(super) fn render_model(
     model: &LoadedModel,
     size: PhysicalSize<u32>,
     elapsed: f32,
+    assets: &UiImageAssets,
     failed: &AtomicBool,
 ) {
     if let Some(hierarchy) = model.hierarchy.as_ref() {
@@ -57,25 +90,15 @@ pub(super) fn render_model(
             }
         }
     }
-    let overlay_mesh = match upload_ui_mesh(ui, renderer, size) {
-        Ok(mesh) => mesh,
+    let overlay_meshes = match upload_ui_meshes(ui, renderer, size, assets) {
+        Ok(meshes) => meshes,
         Err(failure) => {
             error!(%failure, "Could not upload retained WND draw data");
             failed.store(true, Ordering::Release);
             return;
         }
     };
-    let overlay_draws: Vec<_> = overlay_mesh
-        .as_ref()
-        .map(|mesh| MeshDraw {
-            mesh,
-            texture: None,
-            texture_set: None,
-            shader: None,
-            stage_count: 0,
-        })
-        .into_iter()
-        .collect();
+    let overlay_draws = mesh_draws(&overlay_meshes, assets);
     let lighting = RenderLighting {
         direction_to_light: [0.35, -0.45, 0.82],
         directional_color: [0.85, 0.82, 0.76],
@@ -106,27 +129,18 @@ pub(super) fn render_empty_scene(
     renderer: &mut GameClientRenderer,
     size: PhysicalSize<u32>,
     elapsed: f32,
+    assets: &UiImageAssets,
     failed: &AtomicBool,
 ) {
-    let overlay_mesh = match upload_ui_mesh(ui, renderer, size) {
-        Ok(mesh) => mesh,
+    let overlay_meshes = match upload_ui_meshes(ui, renderer, size, assets) {
+        Ok(meshes) => meshes,
         Err(failure) => {
             error!(%failure, "Could not upload retained WND draw data");
             failed.store(true, Ordering::Release);
             return;
         }
     };
-    let sprites: Vec<_> = overlay_mesh
-        .as_ref()
-        .map(|mesh| MeshDraw {
-            mesh,
-            texture: None,
-            texture_set: None,
-            shader: None,
-            stage_count: 0,
-        })
-        .into_iter()
-        .collect();
+    let sprites = mesh_draws(&overlay_meshes, assets);
     if let Err(failure) = renderer.render(
         [0.025, 0.035, 0.055, 1.0],
         &RenderScene {
