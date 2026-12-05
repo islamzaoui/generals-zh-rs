@@ -386,7 +386,9 @@ impl WgpuRenderer {
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: config.format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    // The default W3D material uses One/Zero blending, so the
+                    // generic opaque path must not alpha-blend its output.
+                    blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
