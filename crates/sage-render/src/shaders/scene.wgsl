@@ -85,9 +85,8 @@ struct VertexOutput {
 };
 
 fn environment_uv(direction: vec3<f32>) -> vec2<f32> {
-    let d = normalize(direction);
-    let denominator = max(2.0 * sqrt(max(d.x * d.x + d.y * d.y + (d.z + 1.0) * (d.z + 1.0), 0.00001)), 0.00001);
-    return vec2<f32>(d.x / denominator + 0.5, d.y / denominator + 0.5);
+    // WW3D2 environment mapping scales the selected direction by 0.5 and biases it by 0.5.
+    return direction.xy * 0.5 + vec2<f32>(0.5);
 }
 
 fn inverse_transpose_3x3(matrix: mat3x3<f32>) -> mat3x3<f32> {
@@ -126,93 +125,139 @@ fn map_uv(
 ) -> vec2<f32> {
     let reflection = reflect(-normalize(view_direction), normalize(normal));
     switch mapper {
-        case 1u: { return environment_uv(reflection); }
-        case 2u: { return environment_uv(normal); }
-        case 3u: {
-            let ndc = clip_position.xy / max(abs(clip_position.w), 0.00001);
-            return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5) * params.xy;
+        // 1: LINEAR_OFFSET.
+        case 1u: {
+            var offset = -time_seconds * params.zw + extra.xy;
+            if extra.z > 0.5 {
+                offset = clamp(offset, -params.xy, params.xy);
+            } else {
+                offset = fract(offset);
+            }
+            return uv * params.xy + offset;
         }
+        // 2: CLASSIC_ENVIRONMENT (camera-space normal in WW3D2).
+        // 3: ENVIRONMENT (camera-space reflection vector in WW3D2).
+        // 14/15 are their world-space counterparts. The renderer currently
+        // carries world-space directions for both environment paths.
+        case 2u, 14u: { return environment_uv(normalize(normal)); }
+        case 3u, 15u: { return environment_uv(normalize(reflection)); }
+        // 4: SCREEN, sharing the linear offset parameters with mapper 1.
         case 4u: {
-            let offset = -time_seconds * params.zw + extra.xy;
-            if extra.z > 0.5 { return (uv + clamp(offset, -params.xy, params.xy)) * params.xy; }
-            return fract((uv + offset) * params.xy);
+            let ndc = clip_position.xy / max(abs(clip_position.w), 0.00001);
+            let screen_uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+            var offset = -time_seconds * params.zw + extra.xy;
+            if extra.z > 0.5 {
+                offset = clamp(offset, -params.xy, params.xy);
+            } else {
+                offset = fract(offset);
+            }
+            return screen_uv * params.xy + offset;
         }
-        case 6u: { return uv * params.xy; }
-        case 7u, 14u, 15u, 19u, 20u: {
+        // 8: SCALE.
+        case 8u: { return uv * params.xy; }
+        // 9: GRID; 16/17 are normal/reflection grids and 21/22
+        // are their world-space variants.
+        case 9u, 16u, 17u, 21u, 22u: {
             let width = max(params.y, 1.0);
             let frame_count = max(params.z, 1.0);
             let raw_frame = floor(time_seconds * abs(params.x)) + params.w;
+            let wrapped_frame = raw_frame - floor(raw_frame / frame_count) * frame_count;
             let frame = select(
-                raw_frame % frame_count,
-                (frame_count - 1.0) - (raw_frame % frame_count),
+                wrapped_frame,
+                (frame_count - 1.0) - wrapped_frame,
                 params.x < 0.0
             );
             let x = frame - floor(frame / width) * width;
             let y = floor(frame / width);
-            let base_uv = select(uv, environment_uv(select(reflection, normal, mapper == 14u || mapper == 19u)), mapper != 7u);
-            return (base_uv / width) + vec2<f32>(x, y) / width;
+            var base_uv = uv;
+            if mapper == 16u || mapper == 21u {
+                base_uv = environment_uv(normalize(normal));
+            } else if mapper == 17u || mapper == 22u {
+                base_uv = environment_uv(normalize(reflection));
+            }
+            return base_uv / width + vec2<f32>(x, y) / width;
         }
-        case 8u: {
+        // 10: ROTATE.
+        case 10u: {
             let angle = 6.28318530718 * time_seconds * params.x;
             let c = cos(angle);
             let s = sin(angle);
             let scale = vec2<f32>(params.w, extra.x);
             let center = params.yz;
-            let u = vec2<f32>(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
+            let rotated = vec2<f32>(
+                c * uv.x - s * uv.y,
+                s * uv.x + c * uv.y
+            );
             let offset = vec2<f32>(
                 -scale.x * (c * center.x - s * center.y - center.x),
                 -scale.y * (s * center.x + c * center.y - center.y)
             );
-            return u * scale + offset;
+            return rotated * scale + offset;
         }
-        case 9u: {
+        // 11: SINE_LINEAR_OFFSET.
+        case 11u: {
             let offset = vec2<f32>(
                 params.x * sin(6.28318530718 * params.y * time_seconds + params.z * 3.14159265359),
                 params.w * sin(6.28318530718 * extra.x * time_seconds + extra.y * 3.14159265359)
             );
             return uv * extra.zw + offset;
         }
-        case 10u: {
+        // 12: STEP_LINEAR_OFFSET.
+        case 12u: {
             let steps = floor(time_seconds * params.z);
             let offset = steps * params.xy;
-            if extra.z > 0.5 { return (uv + clamp(offset, -extra.xy, extra.xy)) * extra.xy; }
-            return fract((uv + offset) * extra.xy);
+            if extra.z > 0.5 {
+                return uv * extra.xy + clamp(offset, -extra.xy, extra.xy);
+            }
+            return fract(uv * extra.xy + offset);
         }
-        case 11u: {
+        // 13: ZIGZAG_LINEAR_OFFSET.
+        case 13u: {
             if params.z <= 0.0 { return uv * extra.xy; }
             let period = params.z;
             let remainder = time_seconds - floor(time_seconds / period) * period;
             let offset = min(remainder, period - remainder) * params.xy;
             return uv * extra.xy + offset;
         }
-        case 16u: {
-            let frame = floor(time_seconds * max(params.x, 0.0));
+        // 18: RANDOM, rotating and translating once per FPS interval.
+        case 18u: {
+            let fps = max(params.x, 0.0);
+            let frame = floor(time_seconds * fps);
+            let remainder = select(
+                time_seconds,
+                time_seconds - frame / max(fps, 0.00001),
+                fps > 0.00001
+            );
             let random_u = fract(sin(frame * 12.9898) * 43758.5453);
             let random_v = fract(sin(frame * 78.233) * 12345.6789);
             let angle = fract(sin(frame * 39.3467) * 24634.6345) * 6.28318530718;
             let c = cos(angle);
             let s = sin(angle);
-            let rotated = vec2<f32>(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
-            return rotated + time_seconds * params.yz + vec2<f32>(random_u, random_v);
+            let rotated = vec2<f32>(
+                c * uv.x - s * uv.y,
+                s * uv.x + c * uv.y
+            );
+            return rotated * extra.xy
+                + vec2<f32>(random_u, random_v)
+                + remainder * params.yz;
         }
-        case 17u: {
-            let z = select(normalize(normal).z, reflection.z, params.z > 0.5);
-            return vec2<f32>(z * 0.5 + 0.5, fract(params.y + time_seconds * params.x));
+        // 19: EDGE.
+        case 19u: {
+            let edge = select(normalize(normal).z, reflection.z, params.z > 0.5);
+            return vec2<f32>(
+                edge * 0.5 + 0.5,
+                fract(params.y + time_seconds * params.x)
+            );
         }
-        case 18u: {
-            let angle = 6.28318530718 * time_seconds * params.x;
-            let c = cos(angle);
-            let s = sin(angle);
-            let bump = normalize(normal).xy;
-            let rotated = vec2<f32>(bump.x * c - bump.y * s, bump.x * s + bump.y * c);
-            let scale = params.y;
-            let offset = -time_seconds * params.zw;
-            return uv * extra.xy + rotated * scale + offset;
+        // 20: BUMPENV uses the inherited linear-offset UV matrix; the
+        // bump-environment matrix itself is a separate fixed-function stage state.
+        case 20u: {
+            return uv * extra.xy - time_seconds * params.zw;
         }
+        // 5/6/7 are legacy mapper IDs with no active WW3D2 implementation.
         default: { return uv; }
     }
 }
-
 @vertex
 fn vs_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
