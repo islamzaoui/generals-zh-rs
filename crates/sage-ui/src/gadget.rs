@@ -3,11 +3,18 @@
 //! Control state follows the pinned Generals gadget callbacks. Platform input,
 //! rendering, and game-shell callback dispatch remain outside sage-ui.
 
+mod entry_field;
 mod input;
+mod list_box;
 #[cfg(test)]
 mod tests;
 
+pub use entry_field::{EntryFieldConfig, EntryFilter};
 pub use input::{GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage};
+pub use list_box::ListBoxConfig;
+
+use entry_field::EntryFieldState;
+use list_box::ListBoxState;
 
 use crate::{
     window_style::{WindowStatus, WindowStyle, WindowType},
@@ -50,6 +57,8 @@ pub(super) enum GadgetBehavior {
     ProgressBar {
         progress: u8,
     },
+    EntryField(EntryFieldState),
+    ListBox(ListBoxState),
     Unsupported,
 }
 
@@ -80,6 +89,15 @@ pub enum GadgetError {
     /// Progress values must be in the inclusive range 0..=100.
     #[error("progress value {0} is outside 0..=100")]
     InvalidProgress(i32),
+    /// The list-box row height, visible row count, or capacity is invalid.
+    #[error("list-box configuration requires positive capacity, visible rows, and row height")]
+    InvalidListBoxConfig,
+    /// The list box has reached its configured capacity.
+    #[error("list box is full")]
+    ListBoxFull,
+    /// A requested list-box index is outside the current item range.
+    #[error("list-box item index {0} is out of range")]
+    InvalidListBoxIndex(usize),
 }
 
 /// The concrete control family represented by a gadget.
@@ -99,6 +117,10 @@ pub enum GadgetType {
     VerticalSlider,
     /// Percentage progress indicator.
     ProgressBar,
+    /// Editable text field.
+    EntryField,
+    /// Scrollable list of text rows.
+    ListBox,
     /// Control type not yet implemented by this Phase 3.4 slice.
     Unsupported,
 }
@@ -145,6 +167,10 @@ impl Gadget {
                 thumb_extent: 13,
             },
             Some(WindowType::ProgressBar) => GadgetBehavior::ProgressBar { progress: 0 },
+            Some(WindowType::EntryField) => {
+                GadgetBehavior::EntryField(EntryFieldState::with_text(definition.text_label.clone()))
+            },
+            Some(WindowType::ScrollListBox) => GadgetBehavior::ListBox(ListBoxState::default()),
             _ => GadgetBehavior::Unsupported,
         };
 
@@ -174,6 +200,8 @@ impl Gadget {
                 ..
             } => GadgetType::VerticalSlider,
             GadgetBehavior::ProgressBar { .. } => GadgetType::ProgressBar,
+            GadgetBehavior::EntryField(_) => GadgetType::EntryField,
+            GadgetBehavior::ListBox(_) => GadgetType::ListBox,
             GadgetBehavior::Unsupported => GadgetType::Unsupported,
         }
     }

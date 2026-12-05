@@ -73,4 +73,15 @@ The first control set includes momentary and check-like push buttons, checkboxes
 
 Regression tests cover button press timing, check-like toggles, checkbox keyboard/mouse activation, radio selection and group exclusivity, slider pointer mapping and completion on both axes, slider validation/clamping, progress bounds, mutable labels, and disabled-window input suppression.
 
-This is the behavior/state foundation, not a complete gadget port. The parser currently skips gadget-specific DATA blocks, so controls use documented engine defaults until that parsing layer is added. ListBox, TextEntry, ComboBox, and TabControl are not implemented in this slice. Actual draw data/state rendering and translation of GadgetMessage notifications into game-client callbacks remain follow-up integration work.
+This is the behavior/state foundation, not a complete gadget port. A follow-on slice adds entry fields and scroll list boxes with typed configuration, item lifecycle, selection, keyboard navigation, text filtering, secret display, and input notifications. The pinned source marks the old generic parseData routine obsolete, so this work uses typed runtime configuration APIs rather than inventing a replacement WND DATA grammar. ComboBox and TabControl remain unimplemented. Actual draw-state rendering and translation of GadgetMessage notifications into game-client callbacks remain follow-up integration work.
+
+
+### Phase 3.4 follow-on: entry fields and scroll list boxes
+
+The retained gadget layer now also supports editable entry fields and scroll list boxes. Entry fields expose stored text separately from masked display text, accept a configurable maximum typed length and one of the source-defined input filters (digits, alphanumeric, ASCII, or unrestricted printable Unicode), and report text-changed and text-committed notifications. Backspace edits the final Unicode scalar value, consistent with the upstream append/remove-last-character model rather than introducing a cursor-editing model not present in this slice.
+
+List boxes expose item add/remove/clear operations, bounded capacity with optional oldest-item purge, visible-row and row-height configuration, automatic scrolling, and single- or multi-selection. Pointer release maps to a row using retained window bounds and configured row height; Up/Down navigate selection and Enter/Space activation reports a double-click notification, matching the upstream keyboard interaction shape.
+
+Tests cover entry filtering, length enforcement, secret masking, programmatic text replacement, backspace and commit messages; list capacity, purge, selection policy, pointer mapping, keyboard navigation, scrolling, and invalid indices. Configuration is explicit through typed APIs. The pinned source marks the historical parseData routine obsolete, so this work does not reintroduce an undocumented WND DATA grammar.
+
+ComboBox and TabControl remain the next gadget controls. Renderer integration, list row visual presentation, and game-shell translation of typed gadget notifications are also pending.

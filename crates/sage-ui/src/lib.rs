@@ -33,7 +33,8 @@ pub use image::{
     MappedImageStatus,
 };
 pub use gadget::{
-    Gadget, GadgetError, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType,
+    EntryFieldConfig, EntryFilter, Gadget, GadgetError, GadgetInput, GadgetKey,
+    GadgetKeyState, GadgetMessage, GadgetType, ListBoxConfig,
 };
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
