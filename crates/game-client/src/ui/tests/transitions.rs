@@ -156,3 +156,40 @@ fn full_screen_fade_styles_are_not_misrendered_as_window_fades() {
     assert_eq!(UiTransitionStyle::ScreenFade.visual(15), UiTransitionVisual::default());
     assert_eq!(UiTransitionStyle::FullFade.visual(5), UiTransitionVisual::default());
 }
+
+
+#[test]
+fn text_type_reveals_glyphs_one_per_frame_then_restores_the_original_window() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window("Label", WindowType::StaticText, "Hello", "", "")]),
+        &mut recorder,
+    );
+    let label = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "TypeLabel".to_owned(),
+        fire_once: true,
+        windows: vec![transition("Label", UiTransitionStyle::TextType, 0)],
+    });
+
+    ui.set_transition_group("TypeLabel", true);
+    let initial = ui.transition_visual(label).expect("text typing starts");
+    assert!(initial.hide_window_content);
+    assert_eq!(initial.text_reveal_characters, Some(0));
+
+    ui.advance_transitions(1.0);
+    assert_eq!(
+        ui.transition_visual(label)
+            .and_then(|visual| visual.text_reveal_characters),
+        Some(1)
+    );
+    ui.advance_transitions(3.0);
+    assert_eq!(
+        ui.transition_visual(label)
+            .and_then(|visual| visual.text_reveal_characters),
+        Some(4)
+    );
+    ui.advance_transitions(1.0);
+    assert!(ui.transition_visual(label).is_none());
+}
