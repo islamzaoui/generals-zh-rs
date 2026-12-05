@@ -7,10 +7,12 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::{
+    gadget::Gadget,
     window_style::{WindowStatus, WindowType},
     wnd::{LayoutDefaults, LayoutScript, WindowDefinition},
 };
 
+mod gadgets;
 mod input;
 mod tree;
 #[cfg(test)]
@@ -140,6 +142,7 @@ pub struct GameWindow {
     children: Vec<WindowId>,
     layout: WindowLayoutId,
     definition: WindowDefinition,
+    gadget: Gadget,
 }
 
 impl GameWindow {

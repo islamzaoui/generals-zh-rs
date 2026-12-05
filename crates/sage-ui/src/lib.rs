@@ -11,6 +11,7 @@
 #![warn(missing_docs)]
 
 pub mod csf;
+pub mod gadget;
 pub mod cursor;
 pub mod font;
 pub mod gametext;
@@ -30,6 +31,9 @@ pub use font::{
 pub use image::{
     ImageDrawCommand, ImageRect, MappedImage, MappedImageCollection, MappedImageError,
     MappedImageStatus,
+};
+pub use gadget::{
+    Gadget, GadgetError, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType,
 };
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
