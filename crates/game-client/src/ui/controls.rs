@@ -66,19 +66,19 @@ pub(super) fn append_control_visuals(
                 gadget.is_checked().unwrap_or(false),
                 enabled,
                 hovered,
-            )?,
+            , transition.opacity)?,
             GadgetType::RadioButton => detail::draw_radio_button(
                 batches,
                 bounds,
                 gadget.is_radio_selected().unwrap_or(false),
                 enabled,
                 hovered,
-            )?,
+            , transition.opacity)?,
             GadgetType::HorizontalSlider | GadgetType::VerticalSlider => {
-                detail::draw_slider(batches, bounds, gadget.gadget_type(), gadget.slider_values())?;
+                detail::draw_slider(batches, bounds, gadget.gadget_type(), gadget.slider_values(), transition.opacity)?;
             }
             GadgetType::ProgressBar => {
-                detail::draw_progress(batches, bounds, gadget.progress().unwrap_or(0))?;
+                detail::draw_progress(batches, bounds, gadget.progress().unwrap_or(0), transition.opacity)?;
             }
             GadgetType::ListBox => {
                 detail::draw_list_box(
@@ -92,7 +92,7 @@ pub(super) fn append_control_visuals(
                     fonts,
                     configuration,
                     text_color,
-                )?;
+                , transition.opacity)?;
             }
             GadgetType::ComboBox => {
                 detail::draw_combo_box(
@@ -106,7 +106,7 @@ pub(super) fn append_control_visuals(
                     fonts,
                     configuration,
                     text_color,
-                )?;
+                , transition.opacity)?;
             }
             GadgetType::TabControl => {
                 detail::draw_tab_control(
@@ -120,7 +120,7 @@ pub(super) fn append_control_visuals(
                     fonts,
                     configuration,
                     text_color,
-                )?;
+                , transition.opacity)?;
             }
             _ => {}
         }
