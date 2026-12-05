@@ -173,6 +173,9 @@ impl GameClientUi {
             if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
                 continue;
             }
+            if transition.hide_window_content {
+                continue;
+            }
             let draw_data = if !self.windows.is_enabled(id) {
                 &window.definition().disabled_draw
             } else if self
