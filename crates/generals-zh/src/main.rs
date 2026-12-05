@@ -11,6 +11,7 @@ mod ui_input;
 mod ui_render;
 mod ui_fonts;
 mod ui_cursors;
+mod ui_transitions;
 
 use std::{
     path::Path,
