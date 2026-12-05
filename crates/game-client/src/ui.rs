@@ -10,7 +10,7 @@ use sage_ui::MappedImageCollection;
 mod sprites;
 pub use sprites::UiSpriteBatch;
 use sage_ui::{
-    ColorRgba, DrawData, GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
+    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
     MouseEvent, WindowCallbackDispatcher,
     WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint,
     WindowStatus,
