@@ -41,6 +41,7 @@ pub trait GameClientUiDispatcher: WindowCallbackDispatcher {
 pub struct GameClientUi {
     windows: WindowManager,
     tooltip_hover_frames: BTreeMap<WindowId, u32>,
+    tooltip_overrides: BTreeMap<WindowId, Option<String>>,
     transitions: TransitionHandler,
 }
 
@@ -93,6 +94,14 @@ impl GameClientUi {
                 .is_some_and(|gadget| gadget.is_hovered())
                 && !self.windows.is_hidden(*id)
         });
+        self.tooltip_overrides.retain(|id, _| {
+            self.windows
+                .gadget(*id)
+                .is_some_and(|gadget| gadget.is_hovered())
+                && !self.windows.is_hidden(*id)
+        });
+
+        let mut pending_callbacks = Vec::new();
         for id in self.windows.draw_order() {
             if self.windows.is_hidden(id)
                 || !self
@@ -104,6 +113,25 @@ impl GameClientUi {
             }
             let frames = self.tooltip_hover_frames.entry(id).or_default();
             *frames = frames.saturating_add(1);
+            let Some(window) = self.windows.window(id) else {
+                continue;
+            };
+            let delay = u32::try_from(window.definition().tooltip_delay.max(0)).unwrap_or(u32::MAX);
+            let callback = window.definition().callbacks.tooltip.clone();
+            if !callback.is_empty()
+                && !self.tooltip_overrides.contains_key(&id)
+                && *frames >= delay
+            {
+                pending_callbacks.push((
+                    id,
+                    callback,
+                    window.definition().tooltip_label.clone(),
+                ));
+            }
+        }
+        for (id, callback, label) in pending_callbacks {
+            let value = dispatcher.tooltip(id, &callback, &label);
+            self.tooltip_overrides.insert(id, value);
         }
     }
 
@@ -117,6 +145,18 @@ impl GameClientUi {
                 .tooltip_hover_frames
                 .get(&id)
                 .is_some_and(|frames| *frames >= delay_frames)
+    }
+
+    /// Returns the visible static or callback-supplied tooltip text for a hovered window.
+    #[must_use]
+    pub fn tooltip_text(&self, id: WindowId) -> Option<&str> {
+        let window = self.windows.window(id)?;
+        if window.definition().callbacks.tooltip.is_empty() {
+            let label = window.definition().tooltip_label.as_str();
+            (!label.is_empty()).then_some(label)
+        } else {
+            self.tooltip_overrides.get(&id).and_then(Option::as_deref)
+        }
     }
 
     /// Dispatches draw callbacks using the retained manager's WND z-order.
