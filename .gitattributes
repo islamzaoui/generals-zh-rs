@@ -1,0 +1,2 @@
+# Compressed-stream and raw fixtures must be stored byte-for-byte (no EOL normalization).
+crates/sage-core/tests/fixtures/compression/* -text
