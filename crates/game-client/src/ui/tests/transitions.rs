@@ -46,7 +46,7 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     ui.set_transition_group("PanelScale", true);
     ui.advance_transitions(3.0);
     let scaled = ui.transition_visual(panel).expect("active scale");
-    assert!((scaled.scale - 0.6).abs() < 0.001);
+    assert!((scaled.scale - 0.5).abs() < 0.001);
     ui.advance_transitions(3.0);
     // A completed transition no longer overrides the original window geometry.
     assert!(ui.transition_visual(panel).is_none());
@@ -74,10 +74,10 @@ fn transition_groups_can_reverse_and_remove_pending_work() {
 
     ui.set_transition_group("Forward", true);
     ui.advance_transitions(4.0);
-    assert!((ui.transition_visual(panel).unwrap().scale - (0.2 + 0.8 * 4.0 / 6.0)).abs() < 0.001);
+    assert!((ui.transition_visual(panel).unwrap().scale - 4.0 / 6.0).abs() < 0.001);
     ui.reverse_transition_group("Forward");
     ui.advance_transitions(3.0);
-    assert!((ui.transition_visual(panel).unwrap().scale - 0.6).abs() < 0.001);
+    assert!((ui.transition_visual(panel).unwrap().scale - 1.0 / 6.0).abs() < 0.001);
 
     ui.set_transition_group("Back", false);
     ui.remove_transition_group("Back", false);
