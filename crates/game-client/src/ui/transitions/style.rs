@@ -95,10 +95,12 @@ impl UiTransitionStyle {
                 opacity: progress,
                 ..UiTransitionVisual::default()
             },
-            Self::WindowScaleUp
-            | Self::MainMenuScaleUp
-            | Self::MainMenuMediumScaleUp
-            | Self::ScoreScaleUp => UiTransitionVisual {
+            Self::WindowScaleUp | Self::ScoreScaleUp => UiTransitionVisual {
+                scale: progress,
+                hide_window_content: frame == 0,
+                ..UiTransitionVisual::default()
+            },
+            Self::MainMenuScaleUp | Self::MainMenuMediumScaleUp => UiTransitionVisual {
                 scale: 0.2 + 0.8 * progress,
                 ..UiTransitionVisual::default()
             },
