@@ -47,6 +47,7 @@ pub enum W3dAsset {
 mod animation;
 mod collision;
 mod common;
+mod emitter;
 mod mesh;
 mod objects;
 #[cfg(test)]
@@ -77,7 +78,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x280 => animation::decode_compressed_animation(root).map(W3dAsset::CompressedAnimation),
         0x700 => objects::decode_hlod(root).map(W3dAsset::Hlod),
         0x740 => objects::decode_box(root).map(W3dAsset::Box),
-        0x500 => objects::decode_emitter(root).map(W3dAsset::Emitter),
+        0x500 => emitter::decode_emitter(root).map(W3dAsset::Emitter),
         0x600 => objects::decode_aggregate(root).map(W3dAsset::Aggregate),
         kind => Ok(W3dAsset::Other {
             chunk_type: kind,
