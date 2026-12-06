@@ -2,7 +2,24 @@
 
 use super::{
     GameClientUi, TransitionGroupState, TransitionHandler, UiTransitionEvent, UiTransitionStyle,
+    WindowId, WindowManager,
 };
+
+pub(super) fn visibility_valid(
+    style: UiTransitionStyle,
+    window: WindowId,
+    manager: &WindowManager,
+    changes: &mut Vec<(WindowId, bool)>,
+) -> bool {
+    match style {
+        UiTransitionStyle::TextOnFrame | UiTransitionStyle::CountUp if manager.is_hidden(window) => false,
+        UiTransitionStyle::TextOnFrame | UiTransitionStyle::FullFade => {
+            changes.push((window, true));
+            true
+        }
+        _ => true,
+    }
+}
 
 pub(super) fn event_for_frame(
     style: UiTransitionStyle,
@@ -11,7 +28,7 @@ pub(super) fn event_for_frame(
     frame_length: u32,
 ) -> Option<UiTransitionEvent> {
     match (style, direction, frame) {
-        (UiTransitionStyle::CountUp, 1, frame)
+        (UiTransitionStyle::CountUp, _, frame)
             if frame > 0 && frame < frame_length =>
         {
             Some(UiTransitionEvent::PlaySound("GUIScoreScreenTick"))
