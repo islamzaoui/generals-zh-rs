@@ -122,6 +122,19 @@ pub fn parse_block<T: IniBlockDef>(block: &IniBlock) -> Result<T, ParseError> {
     }
 }
 
+/// Parses one block over an existing base value, rejecting unknown fields and malformed values.
+///
+/// # Errors
+///
+/// Returns the same errors as [`parse_block`], applied over `base`.
+pub fn parse_block_from<T: IniBlockDef>(block: &IniBlock, base: T) -> Result<T, ParseError> {
+    let (value, unknown) = parse_block_lenient_from(block, base)?;
+    match unknown.into_iter().next() {
+        Some(field) => Err(ParseError::from_unknown(field)),
+        None => Ok(value),
+    }
+}
+
 /// Parses one block, returning unknown fields as diagnostics instead of failing.
 ///
 /// # Errors
@@ -131,6 +144,22 @@ pub fn parse_block<T: IniBlockDef>(block: &IniBlock) -> Result<T, ParseError> {
 pub fn parse_block_lenient<T: IniBlockDef>(
     block: &IniBlock,
 ) -> Result<(T, Vec<UnknownField>), ParseError> {
+    parse_block_lenient_from(block, T::default())
+}
+
+/// Parses one block over an existing base value, returning unknown fields as diagnostics.
+///
+/// This is the `(*track) = (*defaultInfo)` step of upstream `INI::parseMusicTrackDefinition`:
+/// the caller supplies the record to copy, and each field in the block overrides it.
+///
+/// # Errors
+///
+/// Returns [`ParseError::WrongBlock`] for a mismatched block token and [`ParseError::Field`] when
+/// a known field's value fails its typed conversion.
+pub fn parse_block_lenient_from<T: IniBlockDef>(
+    block: &IniBlock,
+    base: T,
+) -> Result<(T, Vec<UnknownField>), ParseError> {
     if block.kind != T::BLOCK {
         return Err(ParseError::WrongBlock {
             expected: T::BLOCK,
@@ -138,7 +167,7 @@ pub fn parse_block_lenient<T: IniBlockDef>(
         });
     }
 
-    let mut value = T::default();
+    let mut value = base;
     let mut unknown = Vec::new();
     for entry in &block.entries {
         let Some(spec) = T::FIELDS.iter().find(|spec| spec.name == entry.key) else {

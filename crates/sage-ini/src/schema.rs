@@ -4,9 +4,15 @@
 //! table. Rust handlers use typed values instead of C++ pointer offsets and function pointers.
 
 use crate::{IniBlock, IniDocument, IniError};
+mod body_transition;
 mod game_data_fields;
 mod schema_values;
 mod terrain_fields;
+
+pub use self::body_transition::{
+    BODY_DAMAGE_STATE_NAMES, BodyDamageState, BodyTransition, MAX_BRIDGE_BODY_FX, TransitionKind,
+    TransitionTarget,
+};
 
 use self::game_data_fields::GAME_DATA_FIELDS;
 use self::terrain_fields::{BRIDGE_FIELDS, ROAD_FIELDS, TERRAIN_FIELDS};
@@ -36,6 +42,10 @@ pub enum IniValue {
     Coord3([f64; 3]),
     /// Raw, untyped tokens retained for a domain-specific parser.
     Tokens(Vec<String>),
+    /// Position of a symbolic name in its upstream name table (`INI::parseIndexList`).
+    Index(usize),
+    /// One typed bridge transition row (`TransitionToOCL` / `TransitionToFX`).
+    Transition(BodyTransition),
 }
 
 /// Conversion kind associated with an INI field.
@@ -77,6 +87,10 @@ pub enum FieldKind {
     Coord3,
     /// Preserve arbitrary values as untyped tokens.
     Tokens,
+    /// Single symbolic name resolved to its position in the given upstream name table.
+    IndexList(&'static [&'static str]),
+    /// Bridge transition row that fills the given table.
+    Transition(TransitionTarget),
 }
 
 /// One entry in a FieldParse-style descriptor table.

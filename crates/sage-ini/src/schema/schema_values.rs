@@ -1,5 +1,6 @@
 //! Primitive value conversion used by safe `FieldParse` dispatch.
 
+use super::body_transition::parse_body_transition;
 use super::{FieldKind, IniValue};
 
 pub(super) fn parse_field(kind: FieldKind, values: &[String]) -> Result<IniValue, String> {
@@ -77,7 +78,21 @@ pub(super) fn parse_field(kind: FieldKind, values: &[String]) -> Result<IniValue
         }
         FieldKind::Coord3 => Ok(IniValue::Coord3(parse_coordinate(values, 3)?)),
         FieldKind::Tokens => Ok(IniValue::Tokens(values.to_vec())),
+        FieldKind::IndexList(names) => parse_index(values, names),
+        FieldKind::Transition(target) => {
+            parse_body_transition(values, target).map(IniValue::Transition)
+        }
     }
+}
+
+/// Resolves one symbolic name to its position, case-insensitively (`INI::scanIndexList`).
+fn parse_index(values: &[String], names: &[&str]) -> Result<IniValue, String> {
+    let value = one(values)?;
+    names
+        .iter()
+        .position(|candidate| candidate.eq_ignore_ascii_case(value))
+        .map(IniValue::Index)
+        .ok_or_else(|| format!("'{value}' is not a known name"))
 }
 
 fn one(values: &[String]) -> Result<&str, String> {
