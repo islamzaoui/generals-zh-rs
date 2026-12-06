@@ -9,7 +9,7 @@ use sage_ui::{
     ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, FontMetrics, GadgetKey,
     GadgetKeyState, GlyphAtlasBuilder, GlyphBitmap, ImageRect, LayoutCallbackPhase, MappedImage,
     MappedImageCollection, MappedImageStatus, MouseButton, WindowCallbacks,
-    WindowCallbackResult, WindowInputEvent, WindowSystemMessage, WindowType, ScreenRect,
+    WindowCallbackResult, WindowInputEvent, WindowStatus, WindowSystemMessage, WindowType, ScreenRect,
     WindowDefinition,
 };
 
