@@ -1,5 +1,6 @@
 use super::super::*;
 use crate::{
+    window_style::ColorRgba,
     window_manager::{WindowBounds, WindowPoint},
     window_style::{WindowCallbacks, WindowStatus, WindowStyle, WindowType},
     wnd::{ScreenRect, WindowDefinition},
@@ -206,4 +207,39 @@ fn list_box_rejects_invalid_geometry_and_selection_indices() {
         gadget.select_list_box_item(Some(4), false),
         Err(GadgetError::InvalidListBoxIndex(4))
     );
+}
+
+#[test]
+fn list_box_supports_percentage_columns_colored_cells_and_row_reindexing() {
+    let mut gadget = list_box();
+    gadget.set_list_box_column_widths(&[35, 65]).expect("two columns");
+    gadget.add_list_box_item("player one").expect("first row");
+    gadget.add_list_box_item("player two").expect("second row");
+    gadget
+        .set_list_box_cell_text(
+            0,
+            1,
+            "USA",
+            Some(ColorRgba::new(120, 200, 255, 255)),
+        )
+        .expect("write second column");
+    assert_eq!(gadget.list_box_column_widths(), Some(&[35, 65][..]));
+    assert_eq!(gadget.list_box_cell(0, 0).unwrap().text, "player one");
+    assert_eq!(gadget.list_box_cell(0, 1).unwrap().text, "USA");
+    assert_eq!(
+        gadget.list_box_cell(0, 1).unwrap().color,
+        Some(ColorRgba::new(120, 200, 255, 255))
+    );
+    assert_eq!(
+        gadget.set_list_box_cell_text(0, 2, "invalid", None),
+        Err(GadgetError::InvalidListBoxColumn(2))
+    );
+    assert_eq!(
+        gadget.set_list_box_column_widths(&[60, 30]),
+        Err(GadgetError::InvalidListBoxConfig)
+    );
+    gadget.remove_list_box_item(0).expect("remove first row");
+    assert_eq!(gadget.list_box_cell(0, 0).unwrap().text, "player two");
+    gadget.clear_list_box().expect("clear cells");
+    assert_eq!(gadget.list_box_cell(0, 0), None);
 }
