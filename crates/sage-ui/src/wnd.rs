@@ -174,17 +174,17 @@ pub fn parse_layout(
         ..LayoutScript::default()
     };
     if version >= 2 {
-        scanner.read_layout_block(&mut script)?;
+        scanner.read_layout_block(&mut script);
     }
     while let Some(token) = scanner.token() {
         match token.to_ascii_uppercase().as_str() {
             "END" => {}
-            "ENABLEDCOLOR" => script.defaults.enabled_color = scanner.color()?,
-            "DISABLEDCOLOR" => script.defaults.disabled_color = scanner.color()?,
-            "HILITECOLOR" => script.defaults.hilite_color = scanner.color()?,
-            "SELECTEDCOLOR" => script.defaults.selected_color = scanner.color()?,
-            "TEXTCOLOR" => script.defaults.text_color = scanner.color()?,
-            "BACKGROUNDCOLOR" => script.defaults.background_color = scanner.color()?,
+            "ENABLEDCOLOR" => script.defaults.enabled_color = scanner.color(),
+            "DISABLEDCOLOR" => script.defaults.disabled_color = scanner.color(),
+            "HILITECOLOR" => script.defaults.hilite_color = scanner.color(),
+            "SELECTEDCOLOR" => script.defaults.selected_color = scanner.color(),
+            "TEXTCOLOR" => script.defaults.text_color = scanner.color(),
+            "BACKGROUNDCOLOR" => script.defaults.background_color = scanner.color(),
             "FONT" => script.defaults.font = parse_font(scanner.value()),
             "WINDOW" => script.windows.push(parse_window(
                 &mut scanner,
@@ -323,12 +323,12 @@ fn parse_children(
                 display_height,
                 parent_origin,
             )?),
-            "ENABLEDCOLOR" => defaults.enabled_color = scanner.color()?,
-            "DISABLEDCOLOR" => defaults.disabled_color = scanner.color()?,
-            "HILITECOLOR" => defaults.hilite_color = scanner.color()?,
-            "SELECTEDCOLOR" => defaults.selected_color = scanner.color()?,
-            "TEXTCOLOR" => defaults.text_color = scanner.color()?,
-            "BACKGROUNDCOLOR" => defaults.background_color = scanner.color()?,
+            "ENABLEDCOLOR" => defaults.enabled_color = scanner.color(),
+            "DISABLEDCOLOR" => defaults.disabled_color = scanner.color(),
+            "HILITECOLOR" => defaults.hilite_color = scanner.color(),
+            "SELECTEDCOLOR" => defaults.selected_color = scanner.color(),
+            "TEXTCOLOR" => defaults.text_color = scanner.color(),
+            "BACKGROUNDCOLOR" => defaults.background_color = scanner.color(),
             _ => {
                 scanner.value();
             }
@@ -463,14 +463,14 @@ impl<'a> Scanner<'a> {
         Ok(number)
     }
 
-    fn read_layout_block(&mut self, script: &mut LayoutScript) -> Result<(), WndError> {
+    fn read_layout_block(&mut self, script: &mut LayoutScript) {
         let token_start = self.position;
         let Some(token) = self.token() else {
-            return Ok(());
+            return;
         };
         if !token.eq_ignore_ascii_case("STARTLAYOUTBLOCK") {
             self.position = token_start;
-            return Ok(());
+            return;
         }
         while let Some(token) = self.token() {
             match token.to_ascii_uppercase().as_str() {
@@ -483,7 +483,6 @@ impl<'a> Scanner<'a> {
                 }
             }
         }
-        Ok(())
     }
 
     fn callback_name(&mut self) -> String {
@@ -491,8 +490,8 @@ impl<'a> Scanner<'a> {
         value.trim_matches('"').to_owned()
     }
 
-    fn color(&mut self) -> Result<WindowColor, WndError> {
+    fn color(&mut self) -> WindowColor {
         let value = self.value();
-        Ok(parse_color_value(value.trim_start_matches('=')))
+        parse_color_value(value.trim_start_matches('='))
     }
 }

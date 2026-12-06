@@ -38,7 +38,7 @@ impl Default for EntryFieldConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct EntryFieldState {
+pub(crate) struct EntryFieldState {
     text: String,
     config: EntryFieldConfig,
 }

@@ -28,7 +28,6 @@ fn input_bubbles_from_child_to_parent_until_handled() {
     recorder.events.clear();
     recorder.input_handled = Some(root_id);
 
-    let mut manager = manager;
     assert!(manager.process_mouse(
         MouseEvent::Moved { position: WindowPoint::new(10, 10) },
         &mut recorder

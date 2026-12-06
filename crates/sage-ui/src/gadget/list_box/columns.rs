@@ -83,7 +83,7 @@ impl Gadget {
         }
         let text = text.into();
         if column == 0 {
-            state.items[row] = text.clone();
+            state.items[row].clone_from(&text);
         }
         state.cells[row][column] = Some(ListBoxCell { text, color });
         Ok(())

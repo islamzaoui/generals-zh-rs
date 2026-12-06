@@ -239,7 +239,6 @@ impl GameWindow {
 struct WindowLayout {
     roots: Vec<WindowId>,
     defaults: LayoutDefaults,
-    init: String,
     update: String,
     shutdown: String,
 }

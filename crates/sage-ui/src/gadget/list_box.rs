@@ -10,6 +10,8 @@ use crate::window_manager::{WindowBounds, WindowPoint};
 use super::{Gadget, GadgetBehavior, GadgetError, GadgetMessage};
 
 /// Configuration for a scroll-list gadget.
+// Each flag mirrors one independent upstream ListBox setting.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ListBoxConfig {
     /// Maximum number of rows retained by the list.
@@ -43,7 +45,7 @@ impl Default for ListBoxConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ListBoxState {
+pub(crate) struct ListBoxState {
     items: Vec<String>,
     cells: Vec<Vec<Option<ListBoxCell>>>,
     column_width_percentages: Vec<u32>,
@@ -241,12 +243,10 @@ impl Gadget {
             .selected
             .iter()
             .filter_map(|selected| {
-                if *selected == index {
-                    None
-                } else if *selected > index {
-                    Some(selected - 1)
-                } else {
-                    Some(*selected)
+                match selected.cmp(&index) {
+                    std::cmp::Ordering::Equal => None,
+                    std::cmp::Ordering::Greater => Some(selected - 1),
+                    std::cmp::Ordering::Less => Some(*selected),
                 }
             })
             .collect();

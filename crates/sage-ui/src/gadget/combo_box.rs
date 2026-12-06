@@ -37,7 +37,7 @@ pub struct ComboBoxItem {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(Default)]
-pub(super) struct ComboBoxState {
+pub(crate) struct ComboBoxState {
     items: Vec<ComboBoxItem>,
     selected: Option<usize>,
     text: String,
@@ -371,8 +371,7 @@ impl Gadget {
                 GadgetMessage::ComboSelectionChanged { index },
                 GadgetMessage::DropDownClosed,
             ]),
-            Ok(false) => Some(Vec::new()),
-            Err(_) => Some(Vec::new()),
+            Ok(false) | Err(_) => Some(Vec::new()),
         }
     }
 }

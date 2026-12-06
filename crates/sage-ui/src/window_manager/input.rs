@@ -1,88 +1,13 @@
 //! Focus, modal ownership, hit-testing, and input routing for the retained window tree.
 
-use super::{WindowManager, WindowId, WindowStatus, WindowCallbackDispatcher, WindowManagerError, WindowSystemMessage, GwmMessage, WindowCallbackResult, WindowMsgData};
+use gwm::gwm_message_data;
+use super::{WindowManager, WindowId, WindowStatus, WindowCallbackDispatcher, WindowManagerError, WindowSystemMessage, GwmMessage, WindowCallbackResult};
 
+mod event;
+mod gwm;
 mod mouse;
 
-/// Screen-space pointer coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct WindowPoint {
-    /// Horizontal display coordinate.
-    pub x: i32,
-    /// Vertical display coordinate.
-    pub y: i32,
-}
-
-impl WindowPoint {
-    /// Creates a screen-space pointer position.
-    #[must_use]
-    pub const fn new(x: i32, y: i32) -> Self {
-        Self { x, y }
-    }
-}
-
-/// Mouse button passed to window input callbacks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MouseButton {
-    /// Primary mouse button.
-    Left,
-    /// Secondary mouse button.
-    Right,
-    /// Middle mouse button.
-    Middle,
-}
-
-/// Platform-neutral mouse event consumed by the window manager.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MouseEvent {
-    /// Pointer moved without a button transition.
-    Moved { position: WindowPoint },
-    /// A button was pressed.
-    ButtonDown { position: WindowPoint, button: MouseButton },
-    /// A button was released.
-    ButtonUp { position: WindowPoint, button: MouseButton },
-    /// The mouse wheel changed by the given signed steps.
-    Wheel { position: WindowPoint, delta: i32 },
-}
-
-impl MouseEvent {
-    fn position(self) -> WindowPoint {
-        match self {
-            Self::Moved { position }
-            | Self::ButtonDown { position, .. }
-            | Self::ButtonUp { position, .. }
-            | Self::Wheel { position, .. } => position,
-        }
-    }
-}
-
-/// Input payload delivered to the named WND input callback.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WindowInputEvent {
-    /// Pointer moved over the window.
-    MouseMove { position: WindowPoint },
-    /// Pointer button pressed.
-    MouseButtonDown { position: WindowPoint, button: MouseButton },
-    /// Pointer button released.
-    MouseButtonUp { position: WindowPoint, button: MouseButton },
-    /// Mouse wheel movement.
-    MouseWheel { position: WindowPoint, delta: i32 },
-    /// Keyboard key and its platform-provided state byte.
-    Key { key: u8, state: u8 },
-}
-
-impl From<MouseEvent> for WindowInputEvent {
-    fn from(event: MouseEvent) -> Self {
-        match event {
-            MouseEvent::Moved { position } => Self::MouseMove { position },
-            MouseEvent::ButtonDown { position, button } => {
-                Self::MouseButtonDown { position, button }
-            }
-            MouseEvent::ButtonUp { position, button } => Self::MouseButtonUp { position, button },
-            MouseEvent::Wheel { position, delta } => Self::MouseWheel { position, delta },
-        }
-    }
-}
+pub use event::{MouseButton, MouseEvent, WindowInputEvent, WindowPoint};
 
 impl WindowManager {
     /// Returns the current keyboard-focus window.
@@ -101,6 +26,11 @@ impl WindowManager {
     ///
     /// Registering an already-modal window moves it to the top without
     /// creating a duplicate entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this
+    /// manager, or [`WindowManagerError::ModalWindowMustBeRoot`] if it has a parent.
     pub fn set_modal(&mut self, id: WindowId) -> Result<(), WindowManagerError> {
         let window = self.windows.get(&id).ok_or(WindowManagerError::UnknownWindow(id))?;
         if window.parent.is_some() {
@@ -112,6 +42,10 @@ impl WindowManager {
     }
 
     /// Removes a window from the modal stack; returns false if it was not modal.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this manager.
     pub fn unset_modal(&mut self, id: WindowId) -> Result<bool, WindowManagerError> {
         if !self.windows.contains_key(&id) {
             return Err(WindowManagerError::UnknownWindow(id));
@@ -122,6 +56,12 @@ impl WindowManager {
     }
 
     /// Captures pointer input for a window until explicitly released or destroyed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this
+    /// manager, or [`WindowManagerError::MouseAlreadyCaptured`] when another window
+    /// already holds the capture.
     pub fn capture_mouse(&mut self, id: WindowId) -> Result<(), WindowManagerError> {
         if !self.windows.contains_key(&id) {
             return Err(WindowManagerError::UnknownWindow(id));
@@ -134,6 +74,10 @@ impl WindowManager {
     }
 
     /// Releases mouse capture only when called by its current owner.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this manager.
     pub fn release_mouse(&mut self, id: WindowId) -> Result<bool, WindowManagerError> {
         if !self.windows.contains_key(&id) {
             return Err(WindowManagerError::UnknownWindow(id));
@@ -147,6 +91,11 @@ impl WindowManager {
 
     /// Sets keyboard focus. Focus requests climb the parent chain until a system
     /// callback accepts them, matching the upstream focus negotiation contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `target` is set and is not
+    /// owned by this manager.
     pub fn set_focus<D: WindowCallbackDispatcher>(
         &mut self,
         target: Option<WindowId>,
@@ -225,6 +174,11 @@ impl WindowManager {
     }
 
     /// Registers the explicit tab traversal order used by `next_tab` and `previous_tab`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if any listed window is not
+    /// owned by this manager. The previous tab order is kept in that case.
     pub fn register_tab_order(&mut self, windows: &[WindowId]) -> Result<(), WindowManagerError> {
         for id in windows {
             if !self.windows.contains_key(id) {
@@ -244,6 +198,10 @@ impl WindowManager {
     ///
     /// Tab traversal is suppressed while a modal root is active. Hidden, disabled,
     /// and NOFOCUS windows are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Propagates any error from [`Self::set_focus`].
     pub fn focus_next<D: WindowCallbackDispatcher>(
         &mut self,
         reverse: bool,
@@ -395,48 +353,6 @@ impl WindowManager {
         false
     }
 
-    /// Maps a retained input event to the upstream `GWM_*` message it carries.
-    ///
-    /// Hover and wheel transitions are delivered by `process_mouse`, while
-    /// drags use the button that established the current grab.
-    fn gwm_for_input(&self, target: WindowId, event: WindowInputEvent) -> Option<GwmMessage> {
-        Some(match event {
-            // Upstream only forwards GWM_MOUSE_POS when `sendMousePosMessages`
-            // is enabled; drags are always delivered to the grab window.
-            WindowInputEvent::MouseMove { .. } => {
-                if self.grab_window != Some(target) {
-                    return None;
-                }
-                match self.grab_button? {
-                    MouseButton::Left => GwmMessage::LeftDrag,
-                    MouseButton::Middle => GwmMessage::MiddleDrag,
-                    MouseButton::Right => GwmMessage::RightDrag,
-                }
-            }
-            WindowInputEvent::MouseButtonDown { button, .. } => match button {
-                MouseButton::Left => GwmMessage::LeftDown,
-                MouseButton::Middle => GwmMessage::MiddleDown,
-                MouseButton::Right => GwmMessage::RightDown,
-            },
-            WindowInputEvent::MouseButtonUp { button, .. } => match button {
-                MouseButton::Left => GwmMessage::LeftUp,
-                MouseButton::Middle => GwmMessage::MiddleUp,
-                MouseButton::Right => GwmMessage::RightUp,
-            },
-            WindowInputEvent::MouseWheel { delta, .. } => {
-                if delta == 0 {
-                    return None;
-                }
-                if delta > 0 {
-                    GwmMessage::WheelUp
-                } else {
-                    GwmMessage::WheelDown
-                }
-            }
-            WindowInputEvent::Key { .. } => GwmMessage::Char,
-        })
-    }
-
     fn update_mouse_region<D: WindowCallbackDispatcher>(
         &mut self,
         target: Option<WindowId>,
@@ -479,17 +395,4 @@ impl WindowManager {
 
 fn status_matches(status: WindowStatus, required: WindowStatus, forbidden: WindowStatus) -> bool {
     (required.is_empty() || status.intersects(required)) && !status.intersects(forbidden)
-}
-
-/// Returns the upstream payload pair (`mData1`, `mData2`) for an input event.
-fn gwm_message_data(
-    message: GwmMessage,
-    event: WindowInputEvent,
-) -> (WindowMsgData, WindowMsgData) {
-    match (message, event) {
-        (GwmMessage::Char, WindowInputEvent::Key { key, state }) => {
-            (WindowMsgData::from(key), WindowMsgData::from(state))
-        }
-        _ => (0, 0),
-    }
 }

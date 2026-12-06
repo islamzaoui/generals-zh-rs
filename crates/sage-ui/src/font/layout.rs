@@ -1,5 +1,8 @@
 //! `DisplayString` text measurement, wrapping, and glyph positioning.
 
+// Pixel and metric extents are small integers, well inside f32's exact integer range.
+#![allow(clippy::cast_precision_loss)]
+
 use super::{FontError, GlyphAtlas, GlyphMetric};
 
 /// Layout options corresponding to `DisplayString`'s word-wrap flags.
@@ -66,6 +69,11 @@ impl GlyphAtlas {
     /// Runs of whitespace collapse to one space when wrapping is enabled.
     /// Explicit newline characters always create a new line. When hard wrapping
     /// is enabled, overlong words split at Unicode scalar boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError::InvalidWrapWidth`] when the configured wrap width is not
+    /// finite or is not positive.
     pub fn layout_text(
         &self,
         text: &str,

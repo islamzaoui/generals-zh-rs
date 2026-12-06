@@ -118,13 +118,13 @@ END
 
 #[test]
 fn rejects_non_positive_creation_resolution() {
-    let source = r#"
+    let source = r"
 FILE_VERSION = 1;
 WINDOW
     WINDOWTYPE = USER;
     SCREENRECT = UPPERLEFT: 0 0, BOTTOMRIGHT: 10 10, CREATIONRESOLUTION: 0 600;
 END
-"#;
+";
     assert!(matches!(
         parse_layout(source, 800, 600),
         Err(WndError::InvalidScreenRect(_))
@@ -170,5 +170,5 @@ END
 fn incomplete_draw_data_records_are_ignored() {
     let source = "FILE_VERSION = 1;\nWINDOW\nWINDOWTYPE = USER;\nSCREENRECT = UPPERLEFT: 0 0, BOTTOMRIGHT: 20 20, CREATIONRESOLUTION: 20 20;\nENABLEDDRAWDATA = IMAGE: NoImage COLOR: 1 2 3 4 BORDERCOLOR: 5 6 7;\nEND\n";
     let layout = parse_layout(source, 20, 20).expect("incomplete draw data is ignored");
-    assert!(layout.windows[0].enabled_draw.is_empty());
+    assert_eq!(layout.windows[0].enabled_draw.len(), 0);
 }

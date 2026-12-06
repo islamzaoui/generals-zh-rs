@@ -1,5 +1,8 @@
 //! Deterministic CPU-side rasterized glyph atlas packing.
 
+// Pixel and metric extents are small integers, well inside f32's exact integer range.
+#![allow(clippy::cast_precision_loss)]
+
 use std::collections::BTreeMap;
 
 use super::{FontError, FontKey};
@@ -169,6 +172,14 @@ impl GlyphAtlasBuilder {
     ///
     /// Duplicate characters, malformed coverage buffers, invalid metrics, and
     /// atlas overflow are rejected rather than creating partially usable fonts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError::InvalidAtlasSize`] for a zero or oversized (above 8192 pixels)
+    /// dimension or invalid metrics, [`FontError::DuplicateGlyph`] for a repeated
+    /// character, [`FontError::InvalidGlyphPixels`] when coverage does not match the
+    /// glyph size, [`FontError::InvalidGlyphMetrics`] for non-finite advances, and
+    /// [`FontError::AtlasFull`] when the glyphs do not fit.
     pub fn build(
         self,
         key: FontKey,

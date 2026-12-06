@@ -19,7 +19,6 @@ impl WindowManager {
             WindowLayout {
                 roots: Vec::new(),
                 defaults: script.defaults.clone(),
-                init: script.init.clone(),
                 update: script.update.clone(),
                 shutdown: script.shutdown.clone(),
             },
@@ -91,6 +90,14 @@ impl WindowManager {
     }
 
     /// Hides or shows a window. Hiding clears interaction state held by descendants.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this manager.
+    ///
+    /// # Panics
+    ///
+    /// Does not panic: the existence check above guarantees the `expect` lookups succeed.
     pub fn set_hidden(&mut self, id: WindowId, hidden: bool) -> Result<(), WindowManagerError> {
         if !self.windows.contains_key(&id) {
             return Err(WindowManagerError::UnknownWindow(id));
@@ -115,6 +122,10 @@ impl WindowManager {
     }
 
     /// Enables or disables a window and all descendants, as winEnable does.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this manager.
     pub fn set_enabled(&mut self, id: WindowId, enabled: bool) -> Result<(), WindowManagerError> {
         if !self.windows.contains_key(&id) {
             return Err(WindowManagerError::UnknownWindow(id));
@@ -163,6 +174,10 @@ impl WindowManager {
     ///
     /// The tree is immediately unlinked so it cannot receive more input. Update
     /// later sends Destroying callbacks and releases the owned allocations.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this manager.
     pub fn destroy_window(&mut self, id: WindowId) -> Result<(), WindowManagerError> {
         if !self.windows.contains_key(&id) {
             return Err(WindowManagerError::UnknownWindow(id));
@@ -172,6 +187,10 @@ impl WindowManager {
     }
 
     /// Unloads a layout, dispatches its shutdown callback, and queues all its roots.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WindowManagerError::UnknownLayout`] if `layout_id` is not loaded.
     pub fn destroy_layout<D: WindowCallbackDispatcher>(
         &mut self,
         layout_id: WindowLayoutId,

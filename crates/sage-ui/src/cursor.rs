@@ -85,6 +85,14 @@ pub struct CursorAnimation {
 
 impl CursorAnimation {
     /// Validates Mouse.ini values using the native W3D cursor frame limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CursorError::EmptyName`] when the name or texture is blank,
+    /// [`CursorError::InvalidFrameCount`] when there are no frames,
+    /// [`CursorError::InvalidDirectionCount`] when the direction count is zero or above
+    /// the supported maximum, and [`CursorError::InvalidFps`] for a negative or
+    /// non-finite rate.
     pub fn new(mut definition: CursorDefinition) -> Result<Self, CursorError> {
         if definition.name.trim().is_empty() || definition.texture.trim().is_empty() {
             return Err(CursorError::EmptyName);
@@ -129,6 +137,12 @@ impl CursorAnimation {
     /// A zero FPS value keeps the first frame visible. Non-looping animations
     /// remain on their last frame; looping animations wrap to the first frame.
     #[must_use]
+    // `elapsed_frames` is non-negative and clamped to `usize::MAX` before each cast.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
     pub fn frame_at(&self, elapsed: Duration) -> CursorFrame {
         let frame = if self.definition.frames == 1 || self.definition.fps == 0.0 {
             0
@@ -162,6 +176,10 @@ pub struct CursorCollection {
 
 impl CursorCollection {
     /// Inserts a validated cursor without replacing an existing definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CursorError::DuplicateName`] when a cursor with the same name exists.
     pub fn insert(&mut self, cursor: CursorAnimation) -> Result<(), CursorError> {
         let key = cursor.definition.name.to_ascii_lowercase();
         if self.cursors.contains_key(&key) {

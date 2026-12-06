@@ -3,6 +3,9 @@
 //! Ported from Core/GameEngine/Source/GameClient/System/Image.cpp,
 //! Image.h, and Core/GameEngine/Source/Common/INI/INIMappedImage.cpp.
 
+// Pixel and metric extents are small integers, well inside f32's exact integer range.
+#![allow(clippy::cast_precision_loss)]
+
 use std::collections::BTreeMap;
 
 /// Pixel rectangle in an atlas texture, using inclusive left/top and exclusive right/bottom.
@@ -126,6 +129,13 @@ pub struct ImageDrawCommand {
 
 impl MappedImage {
     /// Creates an image and computes UVs and display dimensions from its source rectangle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MappedImageError::EmptyName`] when the name or texture path is blank,
+    /// [`MappedImageError::InvalidTextureSize`] when a texture dimension is zero, and
+    /// [`MappedImageError::InvalidSourceRect`] when the source rectangle is empty or
+    /// falls outside the texture.
     pub fn new(
         name: impl Into<String>,
         texture: impl Into<String>,
@@ -209,6 +219,11 @@ pub struct MappedImageCollection {
 
 impl MappedImageCollection {
     /// Inserts an image. The upstream image collection does not allow overrides.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MappedImageError::DuplicateName`] when an image with the same name is
+    /// already stored.
     pub fn insert(&mut self, image: MappedImage) -> Result<(), MappedImageError> {
         let key = image.name.to_ascii_lowercase();
         if self.images.contains_key(&key) {

@@ -1,4 +1,4 @@
-//! Regression tests for font atlas construction and DisplayString behavior.
+//! Regression tests for font atlas construction and `DisplayString` behavior.
 
 use super::*;
 
@@ -156,7 +156,7 @@ fn empty_text_has_zero_extents_and_prefix_width_ignores_newlines() {
     let empty = atlas.layout_text("", TextLayoutOptions::default()).expect("empty");
     assert_eq!(empty.width, 0.0);
     assert_eq!(empty.height, 0.0);
-    assert!(empty.lines.is_empty());
+    assert_eq!(empty.lines.len(), 0);
     assert_eq!(atlas.measure_prefix("A\nA", Some(3)), 8.0);
 }
 
@@ -180,7 +180,7 @@ fn display_string_tracks_content_changes_and_reset_releases_font_assignment() {
     display.set_word_wrap_centered(true);
     display.set_use_hotkey(true);
     display.reset();
-    assert!(display.text().is_empty());
+    assert_eq!(display.text(), "");
     assert!(display.font().is_none());
     assert!(!display.uses_hotkey());
     assert!(matches!(
@@ -215,9 +215,11 @@ fn key_and_global_language_scaling_follow_upstream_clamps() {
         Err(FontError::EmptyFace)
     );
 
-    let mut config = FontConfiguration::default();
-    config.resolution_adjustment = 1.0;
-    config.resolution_method = ResolutionFontSizeMethod::Classic;
+    let mut config = FontConfiguration {
+        resolution_adjustment: 1.0,
+        resolution_method: ResolutionFontSizeMethod::Classic,
+        ..FontConfiguration::default()
+    };
     assert_eq!(config.adjusted_point_size(12, 3200, 1200, None), Ok(24));
     config.resolution_method = ResolutionFontSizeMethod::ClassicNoCeiling;
     assert_eq!(config.adjusted_point_size(12, 2400, 1200, None), Ok(36));
@@ -242,7 +244,7 @@ fn atlas_coverage_expands_to_white_rgba_texture_pixels() {
         .expect("atlas");
     let rgba = atlas.rgba8_pixels();
     assert_eq!(rgba.len(), 4 * 4 * 4);
-    let pixel = (1 * 4 + 1) * 4;
+    let pixel = (4 + 1) * 4;
     assert_eq!(&rgba[pixel..pixel + 4], &[255, 255, 255, 0]);
     assert_eq!(&rgba[pixel + 4..pixel + 8], &[255, 255, 255, 127]);
 }

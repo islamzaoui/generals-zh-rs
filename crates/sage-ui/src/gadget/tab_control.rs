@@ -64,7 +64,7 @@ impl Default for TabControlConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct TabControlState {
+pub(crate) struct TabControlState {
     config: TabControlConfig,
     active_tab: usize,
     disabled: [bool; MAX_TAB_PANES],
@@ -126,7 +126,7 @@ impl TabControlState {
         (0..self.config.tab_count)
             .map(|step| {
                 self.active_tab
-                    .saturating_add_signed(delta.saturating_mul(step as isize))
+                    .saturating_add_signed(delta.saturating_mul(isize::try_from(step).unwrap_or(isize::MAX)))
                     .min(self.config.tab_count.saturating_sub(1))
             })
             .find(|index| !self.disabled[*index] && *index != self.active_tab)
@@ -211,7 +211,6 @@ impl Gadget {
             {
                 Some(state.active_tab)
             }
-            GadgetBehavior::TabControl(_) => None,
             _ => None,
         }
     }

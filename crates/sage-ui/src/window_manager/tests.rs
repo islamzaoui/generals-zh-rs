@@ -291,7 +291,7 @@ fn destroy_is_deferred_and_callbacks_run_from_children_to_parent() {
 
     manager.destroy_window(root_id).expect("queue destruction");
     assert!(manager.window(root_id).is_some());
-    assert!(manager.roots().is_empty());
+    assert_eq!(manager.roots().len(), 0);
     assert!(manager.is_hidden(root_id));
     manager.update(&mut recorder);
 

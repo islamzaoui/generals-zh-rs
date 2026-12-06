@@ -49,7 +49,10 @@ pub enum GadgetInput {
     /// Pointer left the gadget's hit region.
     PointerLeave,
     /// Mouse wheel movement over a scroll-list control; positive values scroll up.
-    MouseWheel { delta: i32 },
+    MouseWheel {
+        /// Signed wheel steps; positive values scroll up.
+        delta: i32,
+    },
     /// Primary button pressed.
     LeftButtonDown {
         /// Pointer position in display pixels.
@@ -76,7 +79,10 @@ pub enum GadgetInput {
     /// Toggle a combo-box drop-down.
     ToggleDropDown,
     /// Select the indexed combo-box option.
-    SelectComboItem { index: usize },
+    SelectComboItem {
+        /// Index of the option to select.
+        index: usize,
+    },
     /// Keyboard action sent to the focused gadget.
     Key {
         /// Abstract key action.
@@ -133,7 +139,10 @@ pub enum GadgetMessage {
         offset: usize,
     },
     /// A list-box item was activated with Enter/Space.
-    ListDoubleClicked { index: usize },
+    ListDoubleClicked {
+        /// Index of the activated row.
+        index: usize,
+    },
     /// A combo-box drop-down was opened.
     DropDownOpened,
     /// A combo-box drop-down was closed.
@@ -143,9 +152,15 @@ pub enum GadgetMessage {
     /// The editable combo-box text was committed.
     ComboTextCommitted,
     /// A combo-box option was selected.
-    ComboSelectionChanged { index: usize },
+    ComboSelectionChanged {
+        /// Index of the newly selected option.
+        index: usize,
+    },
     /// The active tab pane changed.
-    TabChanged { index: usize },
+    TabChanged {
+        /// Index of the newly active tab.
+        index: usize,
+    },
 }
 
 impl Gadget {
