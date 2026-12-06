@@ -14,6 +14,9 @@ use crate::manager::{AudioHandle, AudioManager, affect_of};
 use crate::mixer::{AudioMixer, MixerHandle};
 use crate::types::{AudioAffect, AudioRequest};
 
+/// Snapshot of one live instance for volume adjustment (mixer handle, event, placement).
+type PlayingSnapshot = (MixerHandle, Arc<AudioEvent>, Option<[f32; 3]>, Option<u32>);
+
 impl<M: AudioMixer> AudioManager<M> {
     /// Removes a playing event, playing its decay sound first (`removeAudioEvent`).
     pub fn remove_event(&mut self, handle: AudioHandle) {
@@ -160,7 +163,7 @@ impl<M: AudioMixer> AudioManager<M> {
 
     /// Changes the volume of every live instance of `name` (`adjustVolumeOfPlayingAudio`).
     pub fn adjust_volume_of_playing(&mut self, name: &str, volume: f32) {
-        let entries: Vec<(MixerHandle, Arc<crate::event::AudioEvent>, Option<[f32; 3]>, Option<u32>)> =
+        let entries: Vec<PlayingSnapshot> =
             self.playing
                 .values()
                 .filter(|playing| playing.event.name == name)

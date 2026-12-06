@@ -228,13 +228,12 @@ impl AudioMixer for KiraMixer {
                 KiraHandle::Streaming(sound)
             }
             AudioType::SoundEffect => {
-                let cached = match self.cache.get(&clip.path) {
-                    Some(data) => data.clone(),
-                    None => {
-                        let data = decode_static(&clip.bytes).map_err(decode_error)?;
-                        self.cache.insert(clip.path.clone(), data.clone());
-                        data
-                    }
+                let cached = if let Some(data) = self.cache.get(&clip.path) {
+                    data.clone()
+                } else {
+                    let data = decode_static(&clip.bytes).map_err(decode_error)?;
+                    self.cache.insert(clip.path.clone(), data.clone());
+                    data
                 };
                 let data = cached.volume(volume).playback_rate(pitch).panning(pan);
                 let sound = self

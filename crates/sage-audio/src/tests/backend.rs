@@ -29,7 +29,7 @@ fn wav_pcm16(samples: &[i16], sample_rate: u32) -> Vec<u8> {
 #[test]
 fn tiny_wav_decodes_and_reports_its_duration() {
     // 80 samples at 8000 Hz is exactly 10 ms of audio.
-    let bytes = wav_pcm16(&vec![0i16; 80], 8000);
+    let bytes = wav_pcm16(&[0i16; 80], 8000);
     let data = decode_static(&bytes).expect("valid PCM WAV decodes");
     assert_eq!(data.num_frames(), 80);
 
@@ -60,7 +60,7 @@ fn minimal_mp3_frame_decodes() {
 #[test]
 fn manager_reports_mounted_clip_length() {
     let mut manager = manager_with(vec![]);
-    manager.register_clip(AudioClip::new("beep.wav", wav_pcm16(&vec![0i16; 160], 8000)));
+    manager.register_clip(AudioClip::new("beep.wav", wav_pcm16(&[0i16; 160], 8000)));
     assert!((manager.file_length_ms("beep.wav").unwrap() - 20.0).abs() < 0.5);
     assert_eq!(manager.file_length_ms("missing.wav"), None);
 }
@@ -104,7 +104,7 @@ fn fade_reaches_the_mixer_and_unknown_handles_report_false() {
     assert!(manager.fade_event_volume(handle, 0.25, 500));
     assert!(manager.mixer().calls.iter().any(|call| matches!(
         call,
-        MixerCall::Fade { volume, duration_ms, .. } if *volume == 0.25 && *duration_ms == 500
+        MixerCall::Fade { volume, duration_ms, .. } if (*volume - 0.25).abs() < 1e-6 && *duration_ms == 500
     )));
     assert!(!manager.fade_event_volume(crate::AudioHandle(999), 0.5, 100));
 }
@@ -115,9 +115,11 @@ fn range_fade_exponent_shapes_distance_attenuation() {
     boom.min_distance = 10.0;
     boom.max_distance = 100.0;
     let mut manager = manager_with(vec![boom]);
-    let mut settings = crate::ini::AudioSettings::default();
-    settings.use_3d_range_fade = true;
-    settings.range_fade_exponent = 2.0;
+    let settings = crate::ini::AudioSettings {
+        use_3d_range_fade: true,
+        range_fade_exponent: 2.0,
+        ..crate::ini::AudioSettings::default()
+    };
     manager.apply_audio_settings(&settings);
     manager.set_listener(AudioListener {
         position: [0.0, 0.0, 0.0],
@@ -139,10 +141,12 @@ fn global_events_use_the_audio_settings_ranges() {
     let mut siren = event("Siren", "siren.wav");
     siren.sound_types = SoundTypes::GLOBAL;
     let mut manager = manager_with(vec![siren]);
-    let mut settings = crate::ini::AudioSettings::default();
-    settings.global_min_range = 10;
-    settings.global_max_range = 100;
-    settings.use_3d_range_fade = false;
+    let settings = crate::ini::AudioSettings {
+        global_min_range: 10,
+        global_max_range: 100,
+        use_3d_range_fade: false,
+        ..crate::ini::AudioSettings::default()
+    };
     manager.apply_audio_settings(&settings);
     manager.set_listener(AudioListener {
         position: [0.0, 0.0, 0.0],

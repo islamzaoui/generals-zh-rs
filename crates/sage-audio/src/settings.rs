@@ -47,7 +47,7 @@ impl<M: AudioMixer> AudioManager<M> {
         let voices: usize = [settings.sample_count_2d, settings.sample_count_3d, settings.stream_count]
             .iter()
             .filter(|count| **count > 0)
-            .map(|count| (*count).max(0) as usize)
+            .map(|count| usize::try_from((*count).max(0)).unwrap_or(0))
             .sum();
         self.sample_pool_cap = (voices > 0).then_some(voices);
         self.spatial = SpatialSettings {

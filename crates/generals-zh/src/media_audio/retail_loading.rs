@@ -10,7 +10,7 @@ use sage_audio::ini::{
 };
 use sage_audio::{AudioEvent, AudioType};
 use sage_ini::block::parse_block_from;
-use sage_ini::{IniBlockDef, parse_document};
+use sage_ini::{IniBlockDef, IniDocument, parse_document};
 use sage_vfs::VirtualFileSystem;
 use tracing::warn;
 
@@ -97,24 +97,82 @@ fn has_extension(name: &str) -> bool {
 /// `DefaultSoundEffect` when one was already parsed, music/dialog blocks go through
 /// [`parse_audio_tracks`], and music tracks join the rotation (the `DefaultMusicTrack`
 /// record itself excluded â€” upstream only adds a track once a default exists).
+/// Event registry under construction: `(name, record, block-kind type)` in first-seen order.
+type Registry = Vec<(String, AudioEventInfo, AudioType)>;
+
+/// Inserts or replaces one record (`INI_LOAD_OVERWRITE` same-name semantics).
+fn insert_event(registry: &mut Registry, name: String, info: AudioEventInfo, sound_type: AudioType) {
+    if let Some(slot) = registry.iter_mut().find(|(existing, _, _)| *existing == name) {
+        slot.1 = info;
+        slot.2 = sound_type;
+    } else {
+        registry.push((name, info, sound_type));
+    }
+}
+
+/// Collects one document's `AudioEvent` blocks, copying `DefaultSoundEffect` when parsed.
+fn collect_audio_events(
+    document: &IniDocument,
+    registry: &mut Registry,
+    default_sound_effect: &mut Option<AudioEventInfo>,
+) {
+    for block in &document.blocks {
+        if block.kind != AudioEventInfo::BLOCK {
+            continue;
+        }
+        let base = default_sound_effect.clone().unwrap_or_default();
+        match parse_block_from(block, base) {
+            Ok(info) => {
+                let Some(name) = block.name.clone() else {
+                    continue;
+                };
+                if name == "DefaultSoundEffect" {
+                    *default_sound_effect = Some(info.clone());
+                }
+                insert_event(registry, name, info, AudioType::SoundEffect);
+            }
+            Err(failure) => warn!(%failure, "Could not parse an AudioEvent block"),
+        }
+    }
+}
+
+/// Collects one document's `MusicTrack`/`DialogEvent` blocks and music rotation entries.
+fn collect_tracks(document: &IniDocument, registry: &mut Registry, music_tracks: &mut Vec<String>, path: &str) {
+    match parse_audio_tracks(document) {
+        Ok(definitions) => {
+            for definition in definitions {
+                let AudioTrackDefinition {
+                    name,
+                    audio_type,
+                    event: info,
+                } = definition;
+                let Some(name) = name else {
+                    continue;
+                };
+                let sound_type = match audio_type {
+                    sage_audio::ini::AudioType::SoundEffect => AudioType::SoundEffect,
+                    sage_audio::ini::AudioType::Music => AudioType::Music,
+                    sage_audio::ini::AudioType::Streaming => AudioType::Streaming,
+                };
+                if sound_type == AudioType::Music
+                    && name != sage_audio::ini::DEFAULT_MUSIC_TRACK
+                    && !music_tracks.contains(&name)
+                {
+                    music_tracks.push(name.clone());
+                }
+                insert_event(registry, name, info, sound_type);
+            }
+        }
+        Err(failure) => warn!(%failure, %path, "Could not parse music/dialog blocks"),
+    }
+}
+
 pub(super) fn load_retail_audio(vfs: &VirtualFileSystem, language: Option<String>) -> RetailAudio {
-    let mut registry: Vec<(String, AudioEventInfo, AudioType)> = Vec::new();
+    let mut registry: Registry = Vec::new();
     let mut settings: Option<AudioSettings> = None;
     let mut misc_audio: Option<MiscAudio> = None;
     let mut music_tracks: Vec<String> = Vec::new();
     let mut default_sound_effect: Option<AudioEventInfo> = None;
-
-    let insert = |registry: &mut Vec<(String, AudioEventInfo, AudioType)>,
-                  name: String,
-                  info: AudioEventInfo,
-                  sound_type: AudioType| {
-        if let Some(slot) = registry.iter_mut().find(|(existing, _, _)| *existing == name) {
-            slot.1 = info;
-            slot.2 = sound_type;
-        } else {
-            registry.push((name, info, sound_type));
-        }
-    };
 
     for path in ordered_ini_paths(vfs) {
         let Ok(Some(bytes)) = vfs.read(&path) else {
@@ -143,52 +201,8 @@ pub(super) fn load_retail_audio(vfs: &VirtualFileSystem, language: Option<String
             }
         }
 
-        for block in &document.blocks {
-            if block.kind != AudioEventInfo::BLOCK {
-                continue;
-            }
-            let base = default_sound_effect.clone().unwrap_or_default();
-            match parse_block_from(block, base) {
-                Ok(info) => {
-                    let Some(name) = block.name.clone() else {
-                        continue;
-                    };
-                    if name == "DefaultSoundEffect" {
-                        default_sound_effect = Some(info.clone());
-                    }
-                    insert(&mut registry, name, info, AudioType::SoundEffect);
-                }
-                Err(failure) => warn!(%failure, %path, "Could not parse an AudioEvent block"),
-            }
-        }
-
-        match parse_audio_tracks(&document) {
-            Ok(definitions) => {
-                for definition in definitions {
-                    let AudioTrackDefinition {
-                        name,
-                        audio_type,
-                        event: info,
-                    } = definition;
-                    let Some(name) = name else {
-                        continue;
-                    };
-                    let sound_type = match audio_type {
-                        sage_audio::ini::AudioType::SoundEffect => AudioType::SoundEffect,
-                        sage_audio::ini::AudioType::Music => AudioType::Music,
-                        sage_audio::ini::AudioType::Streaming => AudioType::Streaming,
-                    };
-                    if sound_type == AudioType::Music
-                        && name != sage_audio::ini::DEFAULT_MUSIC_TRACK
-                        && !music_tracks.contains(&name)
-                    {
-                        music_tracks.push(name.clone());
-                    }
-                    insert(&mut registry, name, info, sound_type);
-                }
-            }
-            Err(failure) => warn!(%failure, %path, "Could not parse music/dialog blocks"),
-        }
+        collect_audio_events(&document, &mut registry, &mut default_sound_effect);
+        collect_tracks(&document, &mut registry, &mut music_tracks, &path);
     }
 
     let layout = AudioLayout::from_settings(settings.as_ref(), language);
@@ -215,10 +229,13 @@ pub(super) fn load_retail_audio(vfs: &VirtualFileSystem, language: Option<String
 fn ordered_ini_paths(vfs: &VirtualFileSystem) -> Vec<String> {
     let all: Vec<&str> = vfs.virtual_paths().collect();
     let mut ordered: Vec<String> = Vec::new();
-    for directory in AUDIO_INI_DIRECTORIES.iter() {
+    for directory in &AUDIO_INI_DIRECTORIES {
         let prefix = format!("{}/", directory.to_lowercase());
         for path in &all {
-            if path.starts_with(&prefix) && path.ends_with(".ini") {
+            let is_ini = std::path::Path::new(path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("ini"));
+            if path.starts_with(&prefix) && is_ini {
                 ordered.push((*path).to_owned());
             }
         }

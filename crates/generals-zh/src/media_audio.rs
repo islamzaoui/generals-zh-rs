@@ -30,6 +30,10 @@ mod retail_loading;
 use retail_loading::load_retail_audio;
 
 /// Candidate locations of the sound-effect table, most specific first.
+///
+/// Kept for the media tests and flat installs; the retail loader also folds these in at the
+/// sound-effects stage.
+#[allow(dead_code)]
 pub const AUDIO_INI_CANDIDATES: [&str; 2] = [
     "Data/INI/SoundEffects.ini",
     "Data/INI/Default/SoundEffects.ini",
@@ -109,6 +113,7 @@ trait AudioRuntime {
     fn resume_all(&mut self);
     fn play_named(&mut self, name: &str) -> bool;
     fn add_music_track(&mut self, track: &str);
+    #[allow(dead_code)]
     fn music_track_count(&self) -> usize;
     fn first_playable(&self) -> Option<String>;
     fn event_count(&self) -> usize;
@@ -306,6 +311,7 @@ impl LauncherAudio {
     }
 
     /// The `AudioSettings` record parsed at startup, if the assets carried one.
+    #[allow(dead_code)]
     #[must_use]
     pub fn audio_settings(&self) -> Option<&AudioSettings> {
         self.audio_settings.as_ref()
@@ -319,6 +325,7 @@ impl LauncherAudio {
     }
 
     /// Number of music tracks in the manager's rotation.
+    #[allow(dead_code)]
     #[must_use]
     pub fn music_track_count(&self) -> usize {
         self.manager.music_track_count()

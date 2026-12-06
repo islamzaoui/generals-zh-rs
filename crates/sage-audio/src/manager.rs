@@ -333,7 +333,8 @@ impl<M: AudioMixer> AudioManager<M> {
             self.volume_overrides.clear();
             return;
         }
-        if volume == -1.0 {
+        // The upstream "-1 means clear" sentinel is exact by construction.
+        if (volume + 1.0).abs() < f32::EPSILON {
             self.volume_overrides.remove(name);
             return;
         }

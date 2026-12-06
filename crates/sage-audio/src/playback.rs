@@ -269,28 +269,26 @@ impl<M: crate::AudioMixer> AudioManager<M> {
         let mut current = portion;
         let mut all_next = 0;
         loop {
-            match self.begin_portion(handle, request, current, all_next, explicit)? {
-                true => return Ok(()),
-                false => {
-                    // Missing clip or empty list: skip to the next portion, if any.
-                    let step = match current {
-                        Portion::Attack => Some(Portion::Sound),
-                        Portion::Sound => {
-                            if !explicit && !request.event.decay_sounds.is_empty() {
-                                Some(Portion::Decay)
-                            } else {
-                                None
-                            }
-                        }
-                        Portion::Decay => None,
-                    };
-                    let Some(next) = step else {
-                        return Ok(());
-                    };
-                    current = next;
-                    all_next = 0;
-                }
+            if self.begin_portion(handle, request, current, all_next, explicit)? {
+                return Ok(());
             }
+            // Missing clip or empty list: skip to the next portion, if any.
+            let step = match current {
+                Portion::Attack => Some(Portion::Sound),
+                Portion::Sound => {
+                    if !explicit && !request.event.decay_sounds.is_empty() {
+                        Some(Portion::Decay)
+                    } else {
+                        None
+                    }
+                }
+                Portion::Decay => None,
+            };
+            let Some(next) = step else {
+                return Ok(());
+            };
+            current = next;
+            all_next = 0;
         }
     }
 
