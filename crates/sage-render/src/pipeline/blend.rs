@@ -70,6 +70,11 @@ pub(crate) fn validate_shader_state(state: W3dShader) -> Result<(), RenderError>
         || state.secondary_gradient > 1
         || state.detail_color_function > 12
         || state.detail_alpha_function > 3
+        // Serialized post-detail bytes are ignored by Convert_Shader at
+        // conversion time, but a value outside the detail enums indicates a
+        // corrupt/foreign shader record, so reject it at validation.
+        || state.post_detail_color_function > 12
+        || state.post_detail_alpha_function > 3
         || source_blend_factor(state.source_blend).is_none()
         || destination_blend_factor(state.destination_blend).is_none()
     {

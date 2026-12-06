@@ -73,6 +73,14 @@ pub(crate) struct MaterialUniform {
 }
 
 impl MaterialUniform {
+    /// Converts a serialized W3D shader to the runtime fixed-function state.
+    ///
+    /// Mirrors `W3dUtilityClass::Convert_Shader` in
+    /// `Core/Libraries/Source/WWVegas/WW3D2/w3d_util.cpp` (pinned):
+    /// the serialized post-detail bytes are commented out upstream, and the
+    /// detail color/alpha functions are copied into the post-detail slots
+    /// consumed by stages >= 2. `COLOR_WRITE_ENABLE`/`FOG_DISABLE` are
+    /// upstream-determined here by the pipeline blend and inferred fog mode.
     pub(crate) fn from_shader(
         shader: W3dShader,
         stage_count: u32,
@@ -91,10 +99,12 @@ impl MaterialUniform {
                 stage_count.min(4),
                 u32::from(shader.detail_color_function),
                 u32::from(shader.detail_alpha_function),
-                u32::from(shader.post_detail_color_function),
+                // Post-detail slots copy the detail functions (Convert_Shader);
+                // serialized post_detail_* bytes are ignored.
+                u32::from(shader.detail_color_function),
             ],
             flags2: [
-                u32::from(shader.post_detail_alpha_function),
+                u32::from(shader.detail_alpha_function),
                 pass_kind as u32,
                 u32::from(retail_fog_function(shader)),
                 0,

@@ -70,12 +70,48 @@ mod shader_state_tests {
         invalid.detail_alpha_function = 4;
         assert!(validate_shader_state(invalid).is_err());
 
-        // Convert_Shader maps DetailColorFunc/DetailAlphaFunc into the
-        // runtime post-detail state and does not consume serialized PostDetail*.
+        // PostDetail* bytes are range-validated even though Convert_Shader
+        // ignores them at conversion (see the Detail-to-PostDetail test).
         invalid = shader();
         invalid.post_detail_color_function = 255;
-        invalid.post_detail_alpha_function = 255;
-        assert!(validate_shader_state(invalid).is_ok());
+        assert!(validate_shader_state(invalid).is_err());
+        invalid = shader();
+        invalid.post_detail_alpha_function = 4;
+        assert!(validate_shader_state(invalid).is_err());
+    }
+
+    #[test]
+    fn detail_functions_copy_into_post_detail_slots_ignoring_serialized_post_detail() {
+        // Regression: Convert_Shader (w3d_util.cpp) copies DetailColor/
+        // DetailAlpha into PostDetail* and ignores the serialized bytes.
+        let mut state = shader();
+        state.detail_color_function = 2;
+        state.detail_alpha_function = 3;
+        state.post_detail_color_function = 12;
+        state.post_detail_alpha_function = 1;
+        let uniform = MaterialUniform::from_shader(
+            state,
+            4,
+            RenderPassKind::Opaque,
+            0.0,
+            RenderLighting::default(),
+        );
+        assert_eq!(uniform.flags1, [4, 2, 3, 2]);
+        assert_eq!(uniform.flags2[0], 3);
+
+        // Even out-of-range serialized PostDetail* bytes must not leak into
+        // the runtime state (validation rejects them separately).
+        state.post_detail_color_function = 255;
+        state.post_detail_alpha_function = 255;
+        let uniform = MaterialUniform::from_shader(
+            state,
+            3,
+            RenderPassKind::Opaque,
+            0.0,
+            RenderLighting::default(),
+        );
+        assert_eq!(uniform.flags1, [3, 2, 3, 2]);
+        assert_eq!(uniform.flags2[0], 3);
     }
 
     #[test]
@@ -214,11 +250,15 @@ mod lighting_tests {
         let uniform =
             MaterialUniform::from_shader(shader(), 3, RenderPassKind::Terrain, 12.5, lighting);
         assert_eq!(uniform.flags0, [1, 1, 0, 1]);
-        assert_eq!(uniform.flags1[0], 3);
+        // flags1[1..] are detail ops; flags1[3] copies detail color into the
+        // post-detail slot. This fixture's detail ops are 0/0, so both the
+        // detail-alpha and post-detail-alpha runtime slots are 0 even though
+        // its serialized post_detail_alpha_function byte is 1.
+        assert_eq!(uniform.flags1, [3, 0, 0, 0]);
         assert_eq!(
             uniform.flags2,
             [
-                1,
+                0,
                 RenderPassKind::Terrain as u32,
                 u32::from(retail_fog_function(shader())),
                 0
