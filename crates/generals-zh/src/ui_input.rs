@@ -6,6 +6,7 @@ mod menus;
 pub use menus::{apply_main_menu_commands, load_main_menu_layout};
 
 use game_client::{GameClientUi, GameClientUiDispatcher};
+use sage_platform::{KeyboardState, MouseState, PlatformKey, PlatformMouseButton};
 use sage_ui::GadgetMessage;
 use sage_ui::{
     GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, MouseEvent,
@@ -259,12 +260,28 @@ impl WheelAccumulator {
     }
 }
 
+fn wall_clock_ms() -> u64 {
+    u64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis()),
+    )
+    .unwrap_or(0)
+}
+
 /// Converts physical Winit input into the retained window manager's event model.
+///
+/// Physical key/button state is mirrored into the platform keyboard and
+/// mouse state machines (modifiers/caps lock, double-click synthesis,
+/// limits); routing to the retained UI stays as before, driven by the
+/// translated events below.
 #[derive(Debug, Default)]
 pub struct UiEventAdapter {
     pointer: WindowPoint,
     wheel: WheelAccumulator,
-    shift_held: bool,
+    keyboard: KeyboardState,
+    mouse: MouseState,
+    input_frame: u64,
 }
 
 impl UiEventAdapter {
@@ -280,12 +297,14 @@ impl UiEventAdapter {
         callbacks: &mut UiShellCallbacks,
         event: &WindowEvent,
     ) -> Result<(), WindowManagerError> {
+        self.input_frame += 1;
         match event {
             WindowEvent::CursorMoved { position, .. } => {
-                self.pointer = WindowPoint::new(
+                let (x, y) = self.mouse.move_to(
                     physical_coordinate(position.x),
                     physical_coordinate(position.y),
                 );
+                self.pointer = WindowPoint::new(x, y);
                 ui.process_mouse(
                     MouseEvent::Moved {
                         position: self.pointer,
@@ -303,6 +322,25 @@ impl UiEventAdapter {
                 )?;
             }
             WindowEvent::MouseInput { state, button, .. } => {
+                let platform_button = PlatformMouseButton::from_winit(*button);
+                match state {
+                    ElementState::Pressed => {
+                        self.mouse.button_down(
+                            platform_button,
+                            self.pointer.x,
+                            self.pointer.y,
+                            self.input_frame,
+                        );
+                    }
+                    ElementState::Released => {
+                        self.mouse.button_up(
+                            platform_button,
+                            self.pointer.x,
+                            self.pointer.y,
+                            self.input_frame,
+                        );
+                    }
+                }
                 if let Some(button) = translate_mouse_button(*button) {
                     let mouse_event = match state {
                         ElementState::Pressed => MouseEvent::ButtonDown {
@@ -318,6 +356,14 @@ impl UiEventAdapter {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                match delta {
+                    MouseScrollDelta::LineDelta(_, y) => {
+                        self.mouse.add_wheel_lines(f64::from(*y));
+                    }
+                    MouseScrollDelta::PixelDelta(position) => {
+                        self.mouse.add_wheel_lines(position.y / 40.0);
+                    }
+                }
                 let steps = match delta {
                     MouseScrollDelta::LineDelta(_, y) => self.wheel.push_lines(f64::from(*y)),
                     MouseScrollDelta::PixelDelta(position) => self.wheel.push_pixels(position.y),
@@ -333,7 +379,14 @@ impl UiEventAdapter {
                 }
             }
             WindowEvent::ModifiersChanged(modifiers) => {
-                self.shift_held = modifiers.state().shift_key();
+                self.keyboard.apply_winit_modifiers(modifiers);
+            }
+            WindowEvent::Focused(false) => {
+                // Focus loss drops stuck keys (upstream resetKeys on
+                // KEY_LOST) so a modifier released while unfocused cannot
+                // stay held in the launcher.
+                self.keyboard.reset_keys();
+                self.mouse.reset();
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 self.route_keyboard(ui, callbacks, event)?;
@@ -344,7 +397,7 @@ impl UiEventAdapter {
     }
 
     fn route_keyboard(
-        &self,
+        &mut self,
         ui: &mut GameClientUi,
         callbacks: &mut UiShellCallbacks,
         event: &KeyEvent,
@@ -353,7 +406,15 @@ impl UiEventAdapter {
             ElementState::Pressed => GadgetKeyState::Down,
             ElementState::Released => GadgetKeyState::Up,
         };
-        if let Some(key) = translate_key(event.physical_key, self.shift_held) {
+        if let Some(platform_key) = PlatformKey::from_winit_physical(event.physical_key) {
+            self.keyboard.key_event(
+                platform_key,
+                event.state == ElementState::Pressed,
+                wall_clock_ms(),
+                event.repeat,
+            );
+        }
+        if let Some(key) = translate_key(event.physical_key, self.keyboard.is_shift()) {
             ui.process_focused_gadget_key(key, key_state, callbacks)?;
             if key == GadgetKey::Activate && key_state == GadgetKeyState::Down {
                 ui.commit_focused_text(callbacks)?;

@@ -4,10 +4,20 @@
 
 mod filesystem;
 mod font;
+mod keyboard;
+mod mouse;
 mod window;
 
 pub use filesystem::{DEFAULT_BUFFER_SIZE, PlatformFileInfo, PlatformFileSystem};
 pub use font::PlatformFontRasterizer;
+pub use keyboard::{
+    KEY_REPEAT_DELAY_MS, KEY_REPEAT_INTERVAL_MS, KeyTransition, KeyboardState, PlatformKey,
+};
+pub use mouse::{
+    CLICK_DISTANCE_DELTA_PX, CLICK_DISTANCE_DELTA_SQUARED, CLICK_SENSITIVITY_FRAMES,
+    CLICK_TIME_TOLERANCE_MS, MOUSE_WHEEL_DELTA, MouseButtonTransition, MouseState,
+    PlatformMouseButton,
+};
 pub use window::{PlatformEventHandler, WindowConfig, WindowRuntime};
 
 /// Platform errors.
