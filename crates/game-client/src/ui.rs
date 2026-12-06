@@ -14,7 +14,7 @@ mod draw_callbacks;
 mod sprites;
 mod text;
 mod transitions;
-pub use transitions::{MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
+pub use transitions::{ControlBarArrowImage, ControlBarArrowVisual, MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
 use transitions::TransitionHandler;
 pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
