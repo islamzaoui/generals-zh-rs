@@ -72,9 +72,6 @@ impl GameClientUi {
         self.transitions.visuals.get(&window).copied()
     }
 
-    /// Returns the active full-screen fade alpha in the inclusive range 0..=1.
-    #[must_use]
-
     /// Returns the number of registered transition groups.
     #[must_use]
     pub fn transition_group_count(&self) -> usize {
