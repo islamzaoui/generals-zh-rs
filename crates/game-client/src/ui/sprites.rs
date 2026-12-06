@@ -111,7 +111,7 @@ pub(super) fn push_transition_flash(
     let y = bounds.y as f32;
     let width = bounds.width as f32;
     let height = bounds.height as f32;
-        let fill_alpha = flash_fill_alpha.clamp(0.0, 1.0) * opacity.clamp(0.0, 1.0);
+    let fill_alpha = flash_fill_alpha.clamp(0.0, 1.0) * opacity.clamp(0.0, 1.0);
     let outline_alpha = flash_border_alpha.clamp(0.0, 1.0) * opacity.clamp(0.0, 1.0);
     if fill_alpha > 0.0 || outline_alpha > 0.0 {
         let batch = batch_for_texture(batches, None);
@@ -140,6 +140,36 @@ pub(super) fn push_transition_flash(
                     )?;
                 }
             }
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::cast_precision_loss)]
+pub(super) fn push_transition_full_fade(
+    batches: &mut Vec<UiSpriteBatch>,
+    bounds: sage_ui::WindowBounds,
+    alpha: f32,
+) -> Result<(), RenderError> {
+    let alpha = alpha.clamp(0.0, 1.0);
+    if alpha <= 0.0 {
+        return Ok(());
+    }
+    let x = bounds.x as f32;
+    let y = bounds.y as f32;
+    let width = bounds.width as f32;
+    let height = bounds.height as f32;
+    let batch = batch_for_texture(batches, None);
+    push_solid_quad(batch, [x, y], [width, height], [0.0, 0.0, 0.0, alpha])?;
+    let outline = [60.0 / 255.0, 60.0 / 255.0, 180.0 / 255.0, alpha];
+    push_solid_quad(batch, [x, y], [width, 1.0_f32.min(height)], outline)?;
+    if height > 1.0 {
+        push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], outline)?;
+    }
+    if height > 2.0 {
+        push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], outline)?;
+        if width > 1.0 {
+            push_solid_quad(batch, [x + width - 1.0, y + 1.0], [1.0, height - 2.0], outline)?;
         }
     }
     Ok(())
