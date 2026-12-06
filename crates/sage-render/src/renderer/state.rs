@@ -4,7 +4,7 @@ use std::{
 };
 
 use wgpu::util::DeviceExt;
-use winit::{dpi::PhysicalSize, window::Window};
+use winit::window::Window;
 
 use sage_w3d::W3dShader;
 
@@ -448,46 +448,6 @@ impl WgpuRenderer {
             white_texture,
             checker_texture,
         })
-    }
-
-    /// Resizes the swapchain and depth target after a physical window resize.
-    /// No-op for headless renderers without a surface.
-    pub fn resize(&mut self, size: PhysicalSize<u32>) {
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        if let (Some(surface), Some(config)) = (&self.surface, &mut self.config) {
-            config.width = size.width;
-            config.height = size.height;
-            surface.configure(&self.device, config);
-        }
-        let (texture, view) = create_depth_target(&self.device, size.width, size.height);
-        self.depth_texture = texture;
-        self.depth_view = view;
-    }
-
-    /// Returns the window whose surface is presented, if this renderer was
-    /// created with one (headless renderers return `None`).
-    #[must_use]
-    pub fn window(&self) -> Option<&Arc<Window>> {
-        self.window.as_ref()
-    }
-
-    /// Returns (and clears) the first uncaptured GPU error reported since
-    /// the last call, if any.
-    pub fn take_uncaptured_error(&self) -> Option<String> {
-        self.uncaptured_error
-            .lock()
-            .ok()
-            .and_then(|mut slot| slot.take())
-    }
-
-    /// Returns an error if an uncaptured GPU error has been reported.
-    pub(crate) fn check_gpu_errors(&self) -> Result<(), RenderError> {
-        match self.take_uncaptured_error() {
-            Some(error) => Err(RenderError::Uncaptured(error)),
-            None => Ok(()),
-        }
     }
 
     /// Returns the active GPU adapter description.
