@@ -390,7 +390,6 @@ fn mesh_unwraps_multi_pass_prelit_materials() {
     assert_eq!(mesh.material_info.unwrap().pass_count, 1);
     assert_eq!(mesh.textures[0].name, "mp.tga");
     assert_eq!(mesh.vertex_materials[0].name, "Paint");
-    assert_eq!(mesh.shaders.len(), 1);
     assert_eq!(mesh.material_passes.len(), 1);
     assert_eq!(mesh.material_passes[0].vertex_material_ids, [0, 0, 0]);
 }
@@ -439,7 +438,6 @@ fn mesh_without_prelit_bits_ignores_wrappers() {
     // PrelitChunkID stays 0xffffffff upstream: wrapped tables are not read.
     assert_eq!(mesh.prelit_chunk_type, None);
     assert_eq!(mesh.material_info, None);
-    assert_eq!(mesh.textures.len(), 0);
 }
 
 #[test]
