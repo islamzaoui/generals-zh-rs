@@ -327,7 +327,7 @@ mod tests {
             ("Data/Audio/Streaming/intro_line.wav", b"line"),
         ]);
 
-        let mut audio = LauncherAudio::start(false, &vfs);
+        let mut audio = LauncherAudio::start_with_preferences(false, &vfs, None);
         assert_eq!(audio.registries(), (3, 3), "TankFire + MenuTheme + IntroLine, all mounted");
         assert_eq!(audio.music_track_count(), 1, "the music track joins the rotation");
         assert_eq!(audio.audio_settings().map(|s| s.sounds_extension.as_str()), Some("wav"));

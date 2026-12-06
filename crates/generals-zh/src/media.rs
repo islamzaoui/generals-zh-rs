@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(records.len(), 1);
         assert!((records[0].value.volume - 0.8).abs() < 1e-6);
 
-        let mut audio = LauncherAudio::start(false, &vfs);
+        let mut audio = LauncherAudio::start_with_preferences(false, &vfs, None);
         assert!(!audio.is_device_backed());
         assert_eq!(audio.registries(), (1, 1));
         assert_eq!(audio.mounted_clips(), 1);

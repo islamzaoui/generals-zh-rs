@@ -222,11 +222,6 @@ impl LauncherAudio {
     /// When audio is disabled (`-noaudio`) or no device can be opened, the manager still runs over
     /// [`RecordingMixer`] so the event registry, listener, and timing stay exercised in headless
     /// runs and the launcher keeps exactly one code path.
-    #[must_use]
-    pub fn start(enabled: bool, vfs: &VirtualFileSystem) -> Self {
-        Self::start_with_preferences(enabled, vfs, None)
-    }
-
     /// Applies the `Options.ini` subsystem volumes (`MusicVolume`, `SFXVolume`, `SFX3DVolume`,
     /// `VoiceVolume`), mirroring how the video volume follows the same preferences file. Values
     /// the file does not set keep the manager defaults.
