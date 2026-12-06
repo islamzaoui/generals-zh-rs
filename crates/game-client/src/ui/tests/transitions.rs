@@ -225,3 +225,29 @@ fn count_up_transition_renders_bounded_numeric_values_and_restores_original_labe
     ui.advance_transitions(20.0);
     assert!(ui.transition_visual(score).is_none());
 }
+
+
+#[test]
+fn text_on_frame_hides_and_restores_the_real_window_on_forward_and_reverse() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let mut definition = window("FrameWindow", WindowType::StaticText, "", "", "");
+    definition.text_label = "Frame".to_owned();
+    let layout_id = ui.load_layout(&layout(vec![definition]), &mut recorder);
+    let frame_window = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "FrameToggle".to_owned(),
+        fire_once: false,
+        windows: vec![transition("FrameWindow", UiTransitionStyle::TextOnFrame, 0)],
+    });
+
+    ui.set_transition_group("FrameToggle", true);
+    assert!(ui.window_manager().is_hidden(frame_window));
+    ui.advance_transitions(1.0);
+    assert!(!ui.window_manager().is_hidden(frame_window));
+
+    ui.reverse_transition_group("FrameToggle");
+    ui.advance_transitions(1.0);
+    assert!(ui.window_manager().is_hidden(frame_window));
+}
