@@ -53,15 +53,13 @@ impl TransitionGroupState {
                                 .map(|window| window.definition().text_label.as_str())
                         })
                         .unwrap_or_default();
-                    let text_on_frame_valid = if definition.style == UiTransitionStyle::TextOnFrame {
-                        if manager.is_hidden(window) {
-                            false
-                        } else {
+                    let transition_visibility_valid = match definition.style {
+                        UiTransitionStyle::TextOnFrame if manager.is_hidden(window) => false,
+                        UiTransitionStyle::TextOnFrame | UiTransitionStyle::FullFade => {
                             visibility_changes.push((window, true));
                             true
                         }
-                    } else {
-                        true
+                        _ => true,
                     };
                     let (frame_length, count_up_target, count_up_step, valid) =
                         match definition.style {
@@ -99,8 +97,8 @@ impl TransitionGroupState {
                         } else {
                             UiTransitionVisual::default()
                         },
-                        started: definition.frame_delay == 0 && valid && text_on_frame_valid,
-                        finished: !valid || !text_on_frame_valid,
+                        started: definition.frame_delay == 0 && valid && transition_visibility_valid,
+                        finished: !valid || !transition_visibility_valid,
                     }
                 })
             })
@@ -138,7 +136,11 @@ impl TransitionGroupState {
 
     fn skip(&mut self) {
         for window in &mut self.windows {
-            if window.style == UiTransitionStyle::TextOnFrame && !window.finished {
+            if matches!(
+                window.style,
+                UiTransitionStyle::TextOnFrame | UiTransitionStyle::FullFade
+            ) && !window.finished
+            {
                 self.visibility_changes.push((window.window, self.direction < 0));
             }
             window.visual = if self.direction > 0 {
@@ -193,6 +195,18 @@ impl TransitionGroupState {
                 {
                     self.visibility_changes
                         .push((window.window, self.direction < 0));
+                }
+                if window.style == UiTransitionStyle::FullFade {
+                    let midpoint = length / 2;
+                    let crossing_visibility = if self.direction > 0 {
+                        local == midpoint || local == length
+                    } else {
+                        local == midpoint || local == 0
+                    };
+                    if crossing_visibility {
+                        self.visibility_changes
+                            .push((window.window, self.direction < 0));
+                    }
                 }
                 window.started = true;
                 if self.direction > 0 && local >= length {
