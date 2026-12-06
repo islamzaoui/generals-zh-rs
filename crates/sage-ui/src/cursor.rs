@@ -113,7 +113,7 @@ impl CursorAnimation {
     /// Returns the expected TGA filename for one zero-based frame.
     ///
     /// One-frame cursors use Texture.tga; animated cursors use Texture0000.tga,
-    /// Texture0001.tga, and so on, matching W3DMouse::loadD3DCursorTextures.
+    /// Texture0001.tga, and so on, matching `W3DMouse::loadD3DCursorTextures`.
     #[must_use]
     pub fn texture_file(&self, frame_index: usize) -> String {
         if self.definition.frames == 1 {

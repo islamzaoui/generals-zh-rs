@@ -1,7 +1,7 @@
 //! SAGE UI engine primitives: WND layout parsing, retained windows, styles, and localization.
 //!
 //! The WND reader builds a retained tree of window definitions with display-scaled,
-//! parent-relative rectangles. The CSF and STR readers provide the GameTextManager label lookup
+//! parent-relative rectangles. The CSF and STR readers provide the `GameTextManager` label lookup
 //! used by layout consumers.
 //!
 //! Ported from: `Core/GameEngine/Source/GameClient/GUI/GameWindowManagerScript.cpp`,

@@ -163,8 +163,8 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not a list box,
-    /// or GadgetError::InvalidListBoxConfig for invalid dimensions/capacity.
+    /// Returns `GadgetError::WrongType` when this is not a list box,
+    /// or `GadgetError::InvalidListBoxConfig` for invalid dimensions/capacity.
     pub fn set_list_box_config(&mut self, config: ListBoxConfig) -> Result<(), GadgetError> {
         if config.max_entries == 0 || config.visible_rows == 0 || config.row_height <= 0 {
             return Err(GadgetError::InvalidListBoxConfig);
@@ -191,8 +191,8 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not a list box, or
-    /// GadgetError::ListBoxFull when capacity is exhausted without auto-purge.
+    /// Returns `GadgetError::WrongType` when this is not a list box, or
+    /// `GadgetError::ListBoxFull` when capacity is exhausted without auto-purge.
     pub fn add_list_box_item(&mut self, item: impl Into<String>) -> Result<usize, GadgetError> {
         let GadgetBehavior::ListBox(state) = &mut self.behavior else {
             return Err(GadgetError::WrongType);
@@ -226,8 +226,8 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not a list box, or
-    /// GadgetError::InvalidListBoxIndex when the index is out of range.
+    /// Returns `GadgetError::WrongType` when this is not a list box, or
+    /// `GadgetError::InvalidListBoxIndex` when the index is out of range.
     pub fn remove_list_box_item(&mut self, index: usize) -> Result<String, GadgetError> {
         let GadgetBehavior::ListBox(state) = &mut self.behavior else {
             return Err(GadgetError::WrongType);
@@ -258,7 +258,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not a list box.
+    /// Returns `GadgetError::WrongType` when this is not a list box.
     pub fn clear_list_box(&mut self) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ListBox(state) => {
@@ -276,8 +276,8 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not a list box, or
-    /// GadgetError::InvalidListBoxIndex when the index is out of range.
+    /// Returns `GadgetError::WrongType` when this is not a list box, or
+    /// `GadgetError::InvalidListBoxIndex` when the index is out of range.
     pub fn select_list_box_item(
         &mut self,
         index: Option<usize>,
@@ -325,7 +325,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not a list box.
+    /// Returns `GadgetError::WrongType` when this is not a list box.
     pub fn set_list_box_scroll_offset(&mut self, offset: usize) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ListBox(state) => {

@@ -45,7 +45,7 @@ impl FontKey {
     }
 }
 
-/// Resolution-dependent font scaling mode from GlobalLanguage.
+/// Resolution-dependent font scaling mode from `GlobalLanguage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ResolutionFontSizeMethod {
     /// Original width scaling with a 2x upper ceiling.
@@ -59,12 +59,12 @@ pub enum ResolutionFontSizeMethod {
     Balanced,
 }
 
-/// Font defaults and resolution policy from the GlobalLanguage subsystem.
+/// Font defaults and resolution policy from the `GlobalLanguage` subsystem.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FontConfiguration {
     /// Default UI window font.
     pub default_window_font: FontKey,
-    /// Default DisplayString font.
+    /// Default `DisplayString` font.
     pub default_display_string_font: FontKey,
     /// Default tooltip font.
     pub tooltip_font: FontKey,
@@ -102,7 +102,7 @@ impl Default for FontConfiguration {
 }
 
 impl FontConfiguration {
-    /// Resolves a base point size for the target display using GlobalLanguage's four modes.
+    /// Resolves a base point size for the target display using `GlobalLanguage`'s four modes.
     ///
     /// The baseline layout resolution is 800 x 600. Sizes are never scaled below 1.0,
     /// are rounded down like the upstream integer conversion, and are capped at 512.
@@ -148,7 +148,7 @@ impl FontConfiguration {
                 };
                 let balanced_width = effective_width / 800.0;
                 let balanced_height = effective_height / 600.0;
-                ((balanced_width + balanced_height) * 0.5 - 1.0) * scaler + 1.0
+                (f32::midpoint(balanced_width, balanced_height) - 1.0) * scaler + 1.0
             }
         };
         let adjusted = ((base_size as f32) * factor.max(1.0)).floor();
@@ -171,7 +171,7 @@ pub enum FontError {
     /// The requested font scaling factor was invalid.
     #[error("font resolution adjustment must be finite and non-negative")]
     InvalidScale,
-    /// The DisplayString was reset and currently has no font.
+    /// The `DisplayString` was reset and currently has no font.
     #[error("display string has no font assigned")]
     MissingDisplayStringFont,
     /// Atlas dimensions or padding were invalid.
@@ -221,7 +221,7 @@ pub struct RasterizedFont {
 
 /// Platform-specific font backend boundary.
 ///
-/// Implementations may use DirectWrite, CoreText, FreeType, or another font
+/// Implementations may use DirectWrite, CoreText, `FreeType`, or another font
 /// source. The UI engine only consumes deterministic bitmap/metric results.
 pub trait GlyphRasterizer {
     /// Rasterizes the requested characters for a resolved font key.
@@ -292,13 +292,13 @@ impl FontLibrary {
         self.fonts.is_empty()
     }
 
-    /// Releases all cached font atlases, matching FontLibrary::reset.
+    /// Releases all cached font atlases, matching `FontLibrary::reset`.
     pub fn reset(&mut self) {
         self.fonts.clear();
     }
 }
 
-/// Mutable text value and layout options, corresponding to DisplayString.
+/// Mutable text value and layout options, corresponding to `DisplayString`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayString {
     text: String,
@@ -360,7 +360,7 @@ impl DisplayString {
         }
     }
 
-    /// Clears text, font, and layout options, matching DisplayString::reset.
+    /// Clears text, font, and layout options, matching `DisplayString::reset`.
     pub fn reset(&mut self) {
         let changed = !self.text.is_empty()
             || self.font.is_some()
@@ -398,7 +398,7 @@ impl DisplayString {
         self.truncate_to(keep);
     }
 
-    /// Truncates to at most max_length Unicode scalars.
+    /// Truncates to at most `max_length` Unicode scalars.
     pub fn truncate_to(&mut self, max_length: usize) {
         if self.text.chars().count() > max_length {
             self.text = self.text.chars().take(max_length).collect();

@@ -1,5 +1,5 @@
 //! Screen-rect parsing and display scaling for `.wnd` files (split out of `wnd.rs`).
-use super::*;
+use super::{ScreenRect, WndError};
 
 pub(super) fn parse_screen_rect(value: &str, display_width: i32, display_height: i32) -> Result<ScreenRect, WndError> {
     let mut numbers: Vec<i32> = Vec::new();

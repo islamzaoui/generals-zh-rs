@@ -1,6 +1,6 @@
 //! Mouse target selection and routed pointer transitions.
 
-use super::*;
+use super::{WindowManager, WindowId, MouseButton, MouseEvent, WindowStatus, WindowCallbackDispatcher};
 
 impl WindowManager {
     /// Returns the current mouse-capture window.

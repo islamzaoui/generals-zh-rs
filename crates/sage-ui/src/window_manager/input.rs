@@ -1,6 +1,6 @@
 //! Focus, modal ownership, hit-testing, and input routing for the retained window tree.
 
-use super::*;
+use super::{WindowManager, WindowId, WindowStatus, WindowCallbackDispatcher, WindowManagerError, WindowSystemMessage, GwmMessage, WindowCallbackResult, WindowMsgData};
 
 mod mouse;
 
@@ -224,7 +224,7 @@ impl WindowManager {
         Ok(accepted)
     }
 
-    /// Registers the explicit tab traversal order used by next_tab and previous_tab.
+    /// Registers the explicit tab traversal order used by `next_tab` and `previous_tab`.
     pub fn register_tab_order(&mut self, windows: &[WindowId]) -> Result<(), WindowManagerError> {
         for id in windows {
             if !self.windows.contains_key(id) {
@@ -280,7 +280,7 @@ impl WindowManager {
 
     /// Finds the topmost enabled window at a display coordinate.
     ///
-    /// Required status uses any-bit matching, as the upstream BitIsSet helper
+    /// Required status uses any-bit matching, as the upstream `BitIsSet` helper
     /// does. A modal root restricts hit-testing to its own subtree.
     #[must_use]
     pub fn hit_test(

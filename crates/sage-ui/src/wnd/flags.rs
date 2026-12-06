@@ -1,5 +1,5 @@
 //! Bit-string and status/style name tables for `.wnd` files (split out of `wnd.rs`).
-use super::*;
+use super::{WindowStatus, WindowStyle};
 
 /// Splits a bit string (`A+B+C`) over the given name table.
 pub(super) fn parse_bits(value: &str, names: &[&str]) -> u32 {

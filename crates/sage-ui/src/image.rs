@@ -1,4 +1,4 @@
-//! MappedImage atlas regions and the engine image collection.
+//! `MappedImage` atlas regions and the engine image collection.
 //!
 //! Ported from Core/GameEngine/Source/GameClient/System/Image.cpp,
 //! Image.h, and Core/GameEngine/Source/Common/INI/INIMappedImage.cpp.
@@ -29,7 +29,7 @@ impl ImageRect {
     }
 }
 
-/// Image status flags matching ImageStatus in the upstream image subsystem.
+/// Image status flags matching `ImageStatus` in the upstream image subsystem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct MappedImageStatus(u32);
 
@@ -82,7 +82,7 @@ pub struct MappedImage {
     pub uv_max: [f32; 2],
     /// Logical display dimensions; rotated atlas entries swap width and height.
     pub image_size: [u32; 2],
-    /// Original ImageStatus flags.
+    /// Original `ImageStatus` flags.
     pub status: MappedImageStatus,
 }
 

@@ -24,7 +24,7 @@ impl WindowManager {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow when the ID is not owned by this manager.
+    /// Returns `UnknownWindow` when the ID is not owned by this manager.
     pub fn gadget_mut(&mut self, id: WindowId) -> Result<&mut Gadget, WindowManagerError> {
         self.windows
             .get_mut(&id)
@@ -36,7 +36,7 @@ impl WindowManager {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an unknown window or a gadget error for an invalid
+    /// Returns `UnknownWindow` for an unknown window or a gadget error for an invalid
     /// configuration or a window that is not a combo box.
     pub fn set_combo_box_config(
         &mut self,
@@ -53,7 +53,7 @@ impl WindowManager {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an unknown window or a gadget error for invalid
+    /// Returns `UnknownWindow` for an unknown window or a gadget error for invalid
     /// configuration or a window that is not a tab control.
     pub fn set_tab_control_config(
         &mut self,
@@ -68,7 +68,7 @@ impl WindowManager {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an unknown window or a gadget error for an invalid
+    /// Returns `UnknownWindow` for an unknown window or a gadget error for an invalid
     /// tab index or a window that is not a tab control.
     pub fn set_tab_disabled(
         &mut self,
@@ -85,7 +85,7 @@ impl WindowManager {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an unknown window or a gadget error for an invalid
+    /// Returns `UnknownWindow` for an unknown window or a gadget error for an invalid
     /// tab index or a window that is not a tab control.
     pub fn select_tab(
         &mut self,
@@ -99,13 +99,13 @@ impl WindowManager {
 
     /// Applies one typed input event to a gadget.
     ///
-    /// Hidden, disabled, NOINPUT, and NOT_READY windows ignore gadget input.
+    /// Hidden, disabled, NOINPUT, and `NOT_READY` windows ignore gadget input.
     /// Selection clears all other radio buttons sharing the same nonzero group
     /// and screen pair, including controls in other layouts.
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow when the ID is not live.
+    /// Returns `UnknownWindow` when the ID is not live.
     pub fn process_gadget_input(
         &mut self,
         id: WindowId,

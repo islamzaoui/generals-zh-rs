@@ -220,8 +220,8 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType for another gadget kind or
-    /// InvalidTabControlConfig for invalid dimensions or more than eight tabs.
+    /// Returns `WrongType` for another gadget kind or
+    /// `InvalidTabControlConfig` for invalid dimensions or more than eight tabs.
     pub fn set_tab_control_config(
         &mut self,
         config: TabControlConfig,
@@ -236,7 +236,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType for another gadget kind or InvalidTabIndex for an
+    /// Returns `WrongType` for another gadget kind or `InvalidTabIndex` for an
     /// index outside the configured tab count.
     pub fn set_tab_disabled(
         &mut self,
@@ -268,7 +268,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType for another gadget kind or InvalidTabIndex when the
+    /// Returns `WrongType` for another gadget kind or `InvalidTabIndex` when the
     /// index is outside the configured tab count.
     pub fn select_tab(&mut self, index: usize) -> Result<bool, GadgetError> {
         match &mut self.behavior {

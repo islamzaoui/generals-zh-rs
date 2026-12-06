@@ -115,7 +115,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not an entry field.
+    /// Returns `GadgetError::WrongType` when this is not an entry field.
     pub fn set_entry_text(&mut self, text: impl Into<String>) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::EntryField(state) => {
@@ -130,7 +130,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns GadgetError::WrongType when this is not an entry field.
+    /// Returns `GadgetError::WrongType` when this is not an entry field.
     pub fn set_entry_field_config(
         &mut self,
         config: EntryFieldConfig,

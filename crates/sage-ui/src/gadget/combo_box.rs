@@ -36,6 +36,7 @@ pub struct ComboBoxItem {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub(super) struct ComboBoxState {
     items: Vec<ComboBoxItem>,
     selected: Option<usize>,
@@ -44,17 +45,6 @@ pub(super) struct ComboBoxState {
     drop_down_open: bool,
 }
 
-impl Default for ComboBoxState {
-    fn default() -> Self {
-        Self {
-            items: Vec::new(),
-            selected: None,
-            text: String::new(),
-            config: ComboBoxConfig::default(),
-            drop_down_open: false,
-        }
-    }
-}
 
 impl ComboBoxState {
     fn append_character(&mut self, character: char) -> bool {
@@ -143,7 +133,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType for another gadget kind, or InvalidComboBoxConfig
+    /// Returns `WrongType` for another gadget kind, or `InvalidComboBoxConfig`
     /// when a character limit or display-row count is zero.
     pub fn set_combo_box_config(&mut self, config: ComboBoxConfig) -> Result<(), GadgetError> {
         if config.max_chars == 0 || config.max_display == 0 {
@@ -162,7 +152,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType when this is not a combo box.
+    /// Returns `WrongType` when this is not a combo box.
     pub fn add_combo_box_item(
         &mut self,
         text: impl Into<String>,
@@ -182,7 +172,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType when this is not a combo box.
+    /// Returns `WrongType` when this is not a combo box.
     pub fn clear_combo_box(&mut self) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ComboBox(state) => {
@@ -211,7 +201,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType when this is not a combo box, or InvalidComboBoxIndex
+    /// Returns `WrongType` when this is not a combo box, or `InvalidComboBoxIndex`
     /// when the index is outside the option list.
     pub fn select_combo_box_item(
         &mut self,
@@ -236,7 +226,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType when this is not a combo box.
+    /// Returns `WrongType` when this is not a combo box.
     pub fn set_combo_box_text(&mut self, text: impl Into<String>) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ComboBox(state) => {
@@ -261,7 +251,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns WrongType when this is not a combo box.
+    /// Returns `WrongType` when this is not a combo box.
     pub fn set_combo_box_open(&mut self, open: bool) -> Result<bool, GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ComboBox(state) => {

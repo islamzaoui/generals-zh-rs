@@ -1,7 +1,7 @@
-//! Typed selection data for upstream ControlBarScheme INI blocks.
+//! Typed selection data for upstream `ControlBarScheme` INI blocks.
 //!
 //! Ported from `ControlBarSchemeManager::setControlBarSchemeByPlayerTemplate` and
-//! `ControlBarScheme::init` in the pinned upstream GameClient implementation. Image-part and
+//! `ControlBarScheme::init` in the pinned upstream `GameClient` implementation. Image-part and
 //! animation sub-blocks remain in their parsed fields until their rendering consumers are ported.
 
 use crate::{IniError, IniDocument, IniValue, ParsedField, ParsedIniBlock, SchemaRegistry};
@@ -15,7 +15,7 @@ pub struct ControlBarSchemeDefinition {
     pub side: String,
     /// Authored layout resolution, in logical pixels.
     pub screen_creation_resolution: Option<[f64; 2]>,
-    /// Mapped image name used by the ControlBarArrow transition.
+    /// Mapped image name used by the `ControlBarArrow` transition.
     pub gen_arrow: Option<String>,
     /// Remaining scheme fields retained for later rendering ports.
     pub additional_fields: Vec<ParsedField>,
@@ -25,10 +25,10 @@ pub struct ControlBarSchemeDefinition {
     pub line: usize,
 }
 
-/// Failure while projecting a parsed INI block into a ControlBarScheme model.
+/// Failure while projecting a parsed INI block into a `ControlBarScheme` model.
 #[derive(Debug, thiserror::Error)]
 pub enum ControlBarSchemeError {
-    /// The parsed block is not a ControlBarScheme.
+    /// The parsed block is not a `ControlBarScheme`.
     #[error("expected ControlBarScheme block, got '{0}'")]
     WrongBlock(String),
     /// A scheme block requires a name.
@@ -137,7 +137,7 @@ impl ControlBarSchemeDefinition {
     }
 }
 
-/// Projects ControlBarScheme blocks from an already preprocessed INI document.
+/// Projects `ControlBarScheme` blocks from an already preprocessed INI document.
 ///
 /// This entry point lets VFS-backed callers resolve include directives with their own loader
 /// before sharing the typed scheme parser.
@@ -156,7 +156,7 @@ pub fn control_bar_schemes_from_document(
         .collect()
 }
 
-/// Parses ControlBarScheme definitions while retaining their unported fields.
+/// Parses `ControlBarScheme` definitions while retaining their unported fields.
 ///
 /// # Errors
 ///

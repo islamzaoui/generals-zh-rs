@@ -1,6 +1,6 @@
 //! Tree construction, layout lifetimes, destruction, and rendering traversal.
 
-use super::*;
+use super::{WindowManager, WindowCallbackDispatcher, LayoutScript, WindowLayoutId, WindowLayout, LayoutCallbackPhase, LayoutDefaults, WindowId, GameWindow, WindowBounds, WindowManagerError, WindowStatus, WindowSystemMessage, GwmMessage, WindowDefinition, Gadget, WindowCallbackResult};
 
 impl WindowManager {
     /// Loads one parsed layout and creates all of its windows.
@@ -240,7 +240,7 @@ impl WindowManager {
     /// Returns window identities in draw-callback order.
     ///
     /// Roots and children draw back-to-front. Root BELOW windows draw first,
-    /// ordinary windows second, and ABOVE windows last. A SEE_THRU window skips
+    /// ordinary windows second, and ABOVE windows last. A `SEE_THRU` window skips
     /// its own draw callback but does not suppress its children.
     #[must_use]
     pub fn draw_order(&self) -> Vec<WindowId> {

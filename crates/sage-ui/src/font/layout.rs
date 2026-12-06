@@ -1,27 +1,19 @@
-//! DisplayString text measurement, wrapping, and glyph positioning.
+//! `DisplayString` text measurement, wrapping, and glyph positioning.
 
 use super::{FontError, GlyphAtlas, GlyphMetric};
 
-/// Layout options corresponding to DisplayString's word-wrap flags.
+/// Layout options corresponding to `DisplayString`'s word-wrap flags.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Default)]
 pub struct TextLayoutOptions {
     /// Maximum line width in display pixels; None disables wrapping.
     pub max_width: Option<f32>,
-    /// Center each wrapped line within max_width.
+    /// Center each wrapped line within `max_width`.
     pub center_lines: bool,
-    /// Break tokens longer than max_width at scalar boundaries.
+    /// Break tokens longer than `max_width` at scalar boundaries.
     pub hard_wrap: bool,
 }
 
-impl Default for TextLayoutOptions {
-    fn default() -> Self {
-        Self {
-            max_width: None,
-            center_lines: false,
-            hard_wrap: false,
-        }
-    }
-}
 
 /// One line in a laid-out display string.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -155,7 +147,7 @@ impl GlyphAtlas {
         })
     }
 
-    /// Measures a prefix by scalar count, excluding newline advances like W3DDisplayString.
+    /// Measures a prefix by scalar count, excluding newline advances like `W3DDisplayString`.
     #[must_use]
     pub fn measure_prefix(&self, text: &str, character_count: Option<usize>) -> f32 {
         text.chars()

@@ -16,7 +16,7 @@ pub struct FontMetrics {
 }
 
 impl FontMetrics {
-    /// Returns the line advance used by DisplayString layout.
+    /// Returns the line advance used by `DisplayString` layout.
     #[must_use]
     pub fn line_height(self) -> f32 {
         self.ascent + self.descent + self.line_gap
@@ -133,7 +133,7 @@ impl GlyphAtlas {
 
     /// Expands grayscale coverage into white RGBA pixels with coverage in alpha.
     ///
-    /// The resulting buffer can be passed to sage-render's TextureImage::rgba8.
+    /// The resulting buffer can be passed to sage-render's `TextureImage::rgba8`.
     #[must_use]
     pub fn rgba8_pixels(&self) -> Vec<u8> {
         let mut rgba = Vec::with_capacity(self.pixels.len().saturating_mul(4));

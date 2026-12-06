@@ -37,7 +37,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns InvalidListBoxConfig for invalid percentages, or WrongType if this
+    /// Returns `InvalidListBoxConfig` for invalid percentages, or `WrongType` if this
     /// is not a list-box gadget.
     pub fn set_list_box_column_widths(&mut self, percentages: &[u32]) -> Result<(), GadgetError> {
         let total = percentages.iter().try_fold(0_u32, |sum, width| sum.checked_add(*width));
@@ -64,7 +64,7 @@ impl Gadget {
     ///
     /// # Errors
     ///
-    /// Returns InvalidListBoxIndex or InvalidListBoxColumn for an unknown cell.
+    /// Returns `InvalidListBoxIndex` or `InvalidListBoxColumn` for an unknown cell.
     pub fn set_list_box_cell_text(
         &mut self,
         row: usize,

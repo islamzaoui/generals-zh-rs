@@ -1,5 +1,5 @@
 //! Color and draw-data parsing for `.wnd` files (split out of `wnd.rs`).
-use super::*;
+use super::{WindowColor, TextColors, ColorRgba, DrawData, MAX_DRAW_DATA};
 
 /// `parseDefaultColor`: `TRANSPARENT` or three channel numbers.
 pub(super) fn parse_color_value(value: &str) -> WindowColor {

@@ -24,9 +24,9 @@ mod colors;
 mod flags;
 mod geometry;
 mod validate;
-use colors::*;
-use flags::*;
-use geometry::*;
+use colors::{parse_text_colors, parse_draw_data, parse_color_value};
+use flags::{parse_status, parse_style};
+use geometry::parse_screen_rect;
 use validate::validate_unique_names;
 
 /// Draw-data slots per window state (`MAX_DRAW_DATA`).
