@@ -132,7 +132,7 @@ impl GameClientUi {
         }
         // The ControlBarArrow is a full-screen transition overlay, so draw it after all
         // ordinary WND windows regardless of the ButtonGeneral window's z-order.
-        for window in self.transition_overlay_windows() {
+        for window in self.control_bar_arrow_windows() {
             let Some(transition) = self.transition_visual(window) else {
                 continue;
             };
