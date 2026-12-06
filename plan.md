@@ -121,7 +121,7 @@ Detailed spec: [`docs/game-logic-porting.md`](docs/game-logic-porting.md) | [`do
 - [ ] **4.1 Simulation Loop**: Port `GameLogic::update()` order, the 30 Hz frame counter, `CommandList`/`processCommandList`, and the **sleepy-update heap** exactly.
 - [ ] **4.2 World & Teams**: `PartitionManager` (+ `PartitionSolver`), `TerrainLogic`, `PolygonTrigger`, `SidesList` / `Player` / `Team`, `GameInfo`.
 - [ ] **4.3 Map Loader (`.map`)**: `WorldHeightMap` / `DataChunkInput` parsing of heightmap, blend tiles, objects, polygon triggers, sides/teams, scripts, waypoints (as read by the pinned source).
-- [ ] **4.4 Templates & Factories**: `ThingTemplate`, `ThingFactory`, `ModuleFactory`, `Object`/`ObjectID` arena, `ObjectCreationList`, `Armor`, `Weapon`/`WeaponSet`, `Locomotor`, `Upgrade`, `Science`, `SpecialPower`.
+- [ ] **4.4 Templates & Factories**: `PlayerTemplate` typed definitions/store and raw-field retention are implemented; `ThingTemplate`, `ThingFactory`, `ModuleFactory`, `Object`/`ObjectID` arena, `ObjectCreationList`, and complete `Armor`/`Weapon`/`Locomotor`/`Upgrade`/`Science`/`SpecialPower` stores remain.
 - [ ] **4.5 Modules**: `Body`, `Contain`, `Create`, `Damage`, `Die`, `Destroy`, `Collide`, `Behavior`, `Update` modules (`Core`/`GeneralsMD` `Object/*` trees), `ExperienceTracker`, `FiringTracker`, `GhostObject`.
 - [ ] **4.6 AI**: `AI`, `AIPlayer`, `AISkirmishPlayer`, `AIGroup`, `Squad`, `AIStates`, `AIGuard*`, `TurretAI`, `AIDock`.
 - [ ] **4.7 Pathfinding**: `Pathfinder` (A* on the grid) with the non-retail `RETAIL_COMPATIBLE_PATHFINDING*` branches.
