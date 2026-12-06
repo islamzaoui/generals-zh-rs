@@ -14,7 +14,7 @@ mod draw_callbacks;
 mod sprites;
 mod text;
 mod transitions;
-pub use transitions::{MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
+pub use transitions::{ControlBarArrowImage, ControlBarArrowVisual, MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
 use transitions::TransitionHandler;
 pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
@@ -44,6 +44,7 @@ pub struct GameClientUi {
     tooltip_overrides: BTreeMap<WindowId, Option<String>>,
     draw_callbacks: BTreeMap<String, Vec<DrawData>>,
     transition_draw_overrides: BTreeMap<WindowId, DrawData>,
+    control_bar_arrow_image: Option<transitions::ControlBarArrowImage>,
     transitions: TransitionHandler,
 }
 

@@ -1,7 +1,7 @@
 //! Retained WND sprite batch construction.
 
 use sage_render::{RenderError, SpriteBatch};
-use sage_ui::{MappedImageCollection, WindowStatus};
+use sage_ui::{ColorRgba, DrawData, MappedImageCollection, WindowStatus};
 
 use super::{GameClientUi, UiSpriteBatch, draw_callbacks, sprites};
 
@@ -130,6 +130,41 @@ impl GameClientUi {
                 )?;
             }
         }
+        // The ControlBarArrow is a full-screen transition overlay, so draw it after all
+        // ordinary WND windows regardless of the ButtonGeneral window's z-order.
+        for window in self.control_bar_arrow_windows() {
+            let Some(transition) = self.transition_visual(window) else {
+                continue;
+            };
+            let (Some(arrow), Some(image)) = (
+                transition.control_bar_arrow,
+                self.control_bar_arrow_image.as_ref(),
+            ) else {
+                continue;
+            };
+            if arrow.alpha <= 0.0 {
+                continue;
+            }
+            let draw = DrawData {
+                image: image.name.clone(),
+                color: ColorRgba {
+                    r: 255,
+                    g: 255,
+                    b: 255,
+                    a: 255,
+                },
+                border_color: ColorRgba::default(),
+            };
+            sprites::push_window_draw_data(
+                &mut batches,
+                arrow.bounds,
+                &draw,
+                false,
+                images,
+                arrow.alpha,
+            )?;
+        }
+
         Ok(batches)
     }
 

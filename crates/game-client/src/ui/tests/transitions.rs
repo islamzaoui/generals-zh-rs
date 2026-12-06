@@ -1,5 +1,6 @@
 mod main_menu_grow;
 mod main_menu_sibling;
+mod control_bar_arrow;
 
 use super::*;
 use sage_ui::{MappedImageCollection, WindowBounds};

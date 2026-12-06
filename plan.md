@@ -78,7 +78,8 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] `TEXTONFRAME`, `FULLFADE`, and viewport-sized `SCREENFADE` transition lifecycles and rendering; typed audio events for `COUNTUP`, `REVERSESOUND`, `FLASH`, and logo scale-up cues.
   - [x] MAINMENUSCALEUP grow-marker image interpolation, disabled-art override, and source/marker endpoint visibility.
    - [x] MAINMENUMEDIUMSCALEUP source-name + Medium sibling interpolation; MAINMENUSMALLSCALEDOWN source-name + Small sibling interpolation and enabled-art copy, including forward/reverse endpoint visibility.
-    - [ ] ControlBarArrow asset/scene integration, exact GWM callback side-effects, and modal/focus parity.
+    - [x] ControlBarArrow frame model and topmost overlay renderer using the selected GenArrow image and live ButtonGeneral screen bounds.
+   - [ ] Automatic active-player-side/small-scheme updates, live in-game ControlBar WND/GameState creation, exact GWM callback side-effects, and modal/focus parity.
   - [x] Enabled/disabled/hilited fills and borders, mapped-image atlases, localized glyph text, and delayed static tooltips are emitted as retained sprite batches and composited after the 3D scene.
 - [ ] **3.3 Fonts, Cursors & Images**: CPU-side font metrics/layout, GlobalLanguage scaling, OpenType rasterization, GPU glyph-atlas upload/draw, Language.ini discovery, Mouse.ini 2D TGA cursor animation, and MappedImage atlas decoding/UV rendering are integrated into the launcher. W3D model/animation cursors and retail visual comparison remain.
   - [x] Font cache keys, four resolution scaling modes, grayscale glyph atlas packing, measurement, wrapping, and `DisplayString` edit state.

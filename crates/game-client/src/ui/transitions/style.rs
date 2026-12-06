@@ -1,6 +1,6 @@
 //! Transition style tokens and visual parameters.
 
-use sage_ui::WindowBounds;
+use sage_ui::{MappedImage, WindowBounds};
 
 /// A transition style name supported by the pinned GameWindowTransitions handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,6 +202,41 @@ pub struct MainMenuGrowVisual {
     pub disabled_art: bool,
 }
 
+/// A mapped ControlBarArrow image selected from the active ControlBarScheme.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ControlBarArrowImage {
+    /// Mapped-image name resolved by the WND sprite renderer.
+    pub name: String,
+    /// Visible mapped-image width in pixels.
+    pub width: u32,
+    /// Visible mapped-image height in pixels.
+    pub height: u32,
+}
+
+impl ControlBarArrowImage {
+    /// Creates a ControlBarArrow configuration when the mapped image has non-zero dimensions.
+    #[must_use]
+    pub fn new(name: impl Into<String>, width: u32, height: u32) -> Option<Self> {
+        let name = name.into();
+        (!name.is_empty() && width > 0 && height > 0).then_some(Self { name, width, height })
+    }
+
+    /// Builds the configuration directly from a resolved mapped image's logical dimensions.
+    #[must_use]
+    pub fn from_mapped_image(image: &MappedImage) -> Option<Self> {
+        Self::new(image.name.clone(), image.image_size[0], image.image_size[1])
+    }
+}
+
+/// One frame of the ControlBarArrow overlay.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ControlBarArrowVisual {
+    /// Screen-space rectangle for the selected scheme's arrow artwork.
+    pub bounds: WindowBounds,
+    /// Fade opacity in the inclusive range 0..=1.
+    pub alpha: f32,
+}
+
 /// Visual transform applied to one retained window while a transition is active.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UiTransitionVisual {
@@ -227,6 +262,8 @@ pub struct UiTransitionVisual {
     pub screen_fade_alpha: f32,
     /// Source button artwork moving to the authored Main Menu marker or sibling window.
     pub main_menu_grow: Option<MainMenuGrowVisual>,
+    /// Moving ControlBarScheme GenArrow overlay, when the specialized transition is active.
+    pub control_bar_arrow: Option<ControlBarArrowVisual>,
 }
 
 impl Default for UiTransitionVisual {
@@ -243,6 +280,7 @@ impl Default for UiTransitionVisual {
             full_fade_alpha: 0.0,
             screen_fade_alpha: 0.0,
             main_menu_grow: None,
+            control_bar_arrow: None,
         }
     }
 }
