@@ -1,7 +1,7 @@
-//! Runtime player identity initialized from a PlayerTemplate.
+//! Runtime player identity initialized from a `PlayerTemplate`.
 //!
 //! Ported from: GeneralsMD/Code/GameEngine/Source/Common/RTS/Player.cpp
-//! (Player::Player, Player::init) and
+//! (`Player::Player`, `Player::init`) and
 //! GeneralsMD/Code/GameEngine/Include/Common/Player.h.
 //! The fixed slot capacity comes from Core/GameEngine/Include/Common/GameCommon.h.
 //!
@@ -11,7 +11,7 @@
 
 use crate::ini::tables::player_template::PlayerTemplateRecord;
 
-/// Maximum number of runtime player slots (upstream MAX_PLAYER_COUNT).
+/// Maximum number of runtime player slots (upstream `MAX_PLAYER_COUNT`).
 pub const MAX_PLAYER_COUNT: usize = 16;
 
 /// A validated zero-based player slot index.
@@ -38,7 +38,7 @@ impl PlayerIndex {
 
 /// Player control type during initialization.
 ///
-/// Upstream Player::init initially sets new players to PLAYER_COMPUTER; lobby/game setup may
+/// Upstream `Player::init` initially sets new players to `PLAYER_COMPUTER`; lobby/game setup may
 /// replace this before the game begins.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PlayerType {
@@ -49,16 +49,16 @@ pub enum PlayerType {
     Human,
 }
 
-/// Identity fields copied from a PlayerTemplate during Player::init.
+/// Identity fields copied from a `PlayerTemplate` during `Player::init`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerIdentity {
     /// Stable runtime slot index.
     pub index: PlayerIndex,
-    /// Name of the selected PlayerTemplate, or None for the neutral player.
+    /// Name of the selected `PlayerTemplate`, or `None` for the neutral player.
     pub template_name: Option<String>,
-    /// Player side copied from PlayerTemplate::getSide.
+    /// Player side copied from `PlayerTemplate::getSide`.
     pub side: String,
-    /// Base faction side copied from PlayerTemplate::getBaseSide.
+    /// Base faction side copied from `PlayerTemplate::getBaseSide`.
     pub base_side: String,
     /// Whether this is an observer template.
     pub observer: bool,
@@ -69,11 +69,11 @@ pub struct PlayerIdentity {
 }
 
 impl PlayerIdentity {
-    /// Initializes a runtime player slot from a selected PlayerTemplate.
+    /// Initializes a runtime player slot from a selected `PlayerTemplate`.
     ///
     /// Passing no template creates the neutral player with empty side identifiers. A template
-    /// copies Side and BaseSide, copies its observer flag, and marks observers dead at start,
-    /// matching Player::init.
+    /// copies `Side` and `BaseSide`, copies its observer flag, and marks observers dead at start,
+    /// matching `Player::init`.
     #[must_use]
     pub fn from_template(index: PlayerIndex, template: Option<&PlayerTemplateRecord>) -> Self {
         match template {
@@ -110,7 +110,7 @@ impl PlayerIdentity {
 
 /// Fixed-capacity, slot-indexed collection of runtime player identities.
 ///
-/// Slots are stored in index order and are never reordered, matching the upstream PlayerList
+/// Slots are stored in index order and are never reordered, matching the upstream `PlayerList`
 /// index semantics used by masks, map sides, and deterministic simulation state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerRoster {
@@ -157,7 +157,7 @@ impl PlayerRoster {
     ///
     /// # Errors
     ///
-    /// Returns PlayerRosterError::IndexOutOfRange when the index is not below MAX_PLAYER_COUNT.
+    /// Returns `PlayerRosterError::IndexOutOfRange` when the index is not below `MAX_PLAYER_COUNT`.
     pub fn initialize(
         &mut self,
         index: usize,
@@ -175,7 +175,7 @@ impl PlayerRoster {
     ///
     /// # Errors
     ///
-    /// Returns PlayerRosterError::IndexOutOfRange when the index is not below MAX_PLAYER_COUNT.
+    /// Returns `PlayerRosterError::IndexOutOfRange` when the index is not below `MAX_PLAYER_COUNT`.
     pub fn remove(&mut self, index: usize) -> Result<Option<PlayerIdentity>, PlayerRosterError> {
         let Some(slot) = self.slots.get_mut(index) else {
             return Err(PlayerRosterError::IndexOutOfRange {

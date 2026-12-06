@@ -15,6 +15,7 @@ impl GameClientUi {
     ///
     /// Returns an error when a WND rectangle cannot be represented as a valid
     /// finite sprite quad.
+    #[allow(clippy::too_many_lines)]
     pub fn build_sprite_batches(
         &self,
         images: &MappedImageCollection,
@@ -91,7 +92,7 @@ impl GameClientUi {
             } else if self
                 .windows
                 .gadget(id)
-                .is_some_and(|gadget| gadget.is_hovered())
+                .is_some_and(sage_ui::Gadget::is_hovered)
                 && !window.definition().hilite_draw.is_empty()
             {
                 &window.definition().hilite_draw

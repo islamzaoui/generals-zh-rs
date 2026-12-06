@@ -350,7 +350,7 @@ fn transition_audio_side_effects_are_emitted_on_the_authored_frames() {
     let mut recorder = Recorder::default();
     let mut score = window("Score", WindowType::StaticText, "2500", "", "");
     score.text_label = "2500".to_owned();
-    let layout_id = ui.load_layout(
+    ui.load_layout(
         &layout(vec![score, window("Reverse", WindowType::User, "", "", "")]),
         &mut recorder,
     );

@@ -2,6 +2,7 @@ use super::*;
 use sage_ui::{ComboBoxConfig, ListBoxConfig, TabControlConfig};
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn retained_gadgets_emit_visuals_for_their_mutable_states() {
     let mut tab = window("Tabs", WindowType::TabControl, "", "", "");
     tab.rect.width = 160;

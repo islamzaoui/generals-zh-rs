@@ -10,6 +10,7 @@ use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, Wi
 use super::{UiSpriteBatch, sprites};
 
 /// Adds visible geometry for retained controls that carry mutable gadget state.
+#[allow(clippy::too_many_lines)]
 pub(super) fn append_control_visuals(
     ui: &GameClientUi,
     batches: &mut Vec<UiSpriteBatch>,
@@ -152,12 +153,13 @@ pub(super) fn append_control_visuals(
                 }
             }
             GadgetType::ListBox => {
+                let selection = gadget.list_box_selection().unwrap_or_default();
                 detail::draw_list_box(
                     batches,
                     bounds,
                     gadget,
                     gadget.list_box_config(),
-                    gadget.list_box_selection().unwrap_or_default(),
+                    &selection,
                     gadget.list_box_scroll_offset().unwrap_or(0),
                     key.as_ref(),
                     fonts,

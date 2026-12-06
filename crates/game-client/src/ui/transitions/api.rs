@@ -1,4 +1,4 @@
-//! Public GameClientUi accessors for retained transition state.
+//! Public `GameClientUi` accessors for retained transition state.
 
 use sage_ui::WindowId;
 
@@ -8,10 +8,10 @@ use super::{
 };
 
 impl GameClientUi {
-    /// Sets or clears the mapped GenArrow image from the active ControlBarScheme.
+    /// Sets or clears the mapped `GenArrow` image from the active `ControlBarScheme`.
     ///
-    /// Call this when the active player side or compact ControlBar scheme changes.
-    /// The image's logical dimensions are retained for the next ControlBarArrow group start.
+    /// Call this when the active player side or compact `ControlBar` scheme changes.
+    /// The image's logical dimensions are retained for the next `ControlBarArrow` group start.
     pub fn set_control_bar_arrow_image(&mut self, image: Option<ControlBarArrowImage>) {
         self.control_bar_arrow_image = image;
     }
@@ -112,7 +112,7 @@ impl GameClientUi {
             .collect()
     }
 
-    /// Returns windows that own an active full-screen ControlBarArrow overlay.
+    /// Returns windows that own an active full-screen `ControlBarArrow` overlay.
     pub(crate) fn control_bar_arrow_windows(&self) -> Vec<WindowId> {
         self.transitions
             .visuals

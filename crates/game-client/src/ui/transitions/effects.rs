@@ -46,8 +46,7 @@ pub(super) fn event_for_frame(
             Some(UiTransitionEvent::PlaySound("GUITypeText"))
         }
         (UiTransitionStyle::Flash, 1, 1) => Some(UiTransitionEvent::PlaySound("GUIBoarderFadeIn")),
-        (UiTransitionStyle::WindowScaleUp, 1, 1)
-        | (UiTransitionStyle::MainMenuMediumScaleUp, 1, 1) => {
+        (UiTransitionStyle::WindowScaleUp | UiTransitionStyle::MainMenuMediumScaleUp, 1, 1) => {
             Some(UiTransitionEvent::PlaySound("GUILogoMouseOver"))
         }
         // MainMenuScaleUpTransition::update plays GUILogoSelect on frame 1

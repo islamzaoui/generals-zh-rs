@@ -5,7 +5,7 @@
 
 use sage_ui::{MappedImage, WindowBounds};
 
-/// A transition style name supported by the pinned GameWindowTransitions handler.
+/// A transition style name supported by the pinned `GameWindowTransitions` handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UiTransitionStyle {
     /// Short flash/highlight sequence.
@@ -41,12 +41,12 @@ pub enum UiTransitionStyle {
 }
 
 impl UiTransitionStyle {
-    /// Resolves a style token from the WindowTransitions INI files.
+    /// Resolves a style token from the `WindowTransitions` INI files.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         let normalized = name
             .chars()
-            .filter(|character| character.is_ascii_alphanumeric())
+            .filter(char::is_ascii_alphanumeric)
             .collect::<String>()
             .to_ascii_uppercase();
         Some(match normalized.as_str() {
@@ -75,14 +75,12 @@ impl UiTransitionStyle {
         match self {
             Self::Flash => 8,
             Self::ButtonFlash => 17,
-            Self::WindowFade => 10,
-            Self::WindowScaleUp | Self::ScoreScaleUp => 6,
+            Self::WindowFade | Self::FullFade => 10,
+            Self::WindowScaleUp | Self::ScoreScaleUp | Self::MainMenuSmallScaleDown => 6,
             Self::MainMenuScaleUp => 5,
             Self::TextType | Self::ScreenFade | Self::CountUp => 30,
-            Self::FullFade => 10,
             Self::TextOnFrame => 1,
             Self::MainMenuMediumScaleUp => 3,
-            Self::MainMenuSmallScaleDown => 6,
             Self::ControlBarArrow => 22,
             Self::ReverseSound => 2,
         }
@@ -93,6 +91,7 @@ impl UiTransitionStyle {
     /// This is the forward (`m_isForward == TRUE`) evaluation. Reverse playback
     /// differs only for BUTTONFLASH; use [`Self::visual_for`] when the group
     /// direction is known.
+    #[must_use]
     #[allow(clippy::cast_precision_loss)]
     pub fn visual(self, frame: u32) -> UiTransitionVisual {
         let progress = frame as f32 / self.frame_length().max(1) as f32;
@@ -115,10 +114,12 @@ impl UiTransitionStyle {
                 hide_window_content: frame == 0,
                 ..UiTransitionVisual::default()
             },
-            Self::MainMenuScaleUp => UiTransitionVisual::default(),
-            Self::MainMenuMediumScaleUp | Self::MainMenuSmallScaleDown => {
-                UiTransitionVisual::default()
-            }
+            Self::MainMenuScaleUp
+            | Self::MainMenuMediumScaleUp
+            | Self::MainMenuSmallScaleDown
+            | Self::TextOnFrame
+            | Self::ControlBarArrow
+            | Self::ReverseSound => UiTransitionVisual::default(),
             Self::TextType => UiTransitionVisual {
                 text_reveal_characters: Some(frame as usize),
                 hide_window_content: true,
@@ -173,9 +174,6 @@ impl UiTransitionStyle {
                     ..UiTransitionVisual::default()
                 }
             }
-            Self::TextOnFrame | Self::ControlBarArrow | Self::ReverseSound => {
-                UiTransitionVisual::default()
-            }
         }
     }
 
@@ -210,10 +208,9 @@ fn button_flash_alphas(frame: u32) -> (f32, f32, f32) {
         6 => (50.0, 250.0, 0.0),
         7 => (15.0, 250.0, 0.0),
         // BUTTONFLASHTRANSITION_FADE_TO_GRADE_IN_1..FADE_TO_GRADE_OUT_4
-        11 => (0.0, 0.0, 100.0),
+        11 | 14 => (0.0, 0.0, 100.0),
         12 => (0.0, 0.0, 200.0),
         13 => (0.0, 0.0, 150.0),
-        14 => (0.0, 0.0, 100.0),
         15 => (0.0, 0.0, 50.0),
         16 => (0.0, 0.0, 17.0),
         _ => (0.0, 0.0, 0.0),
@@ -241,14 +238,13 @@ fn button_flash_reverse_alphas(frame: u32) -> (f32, f32, f32) {
         11 => (0.0, 0.0, 17.0),
         // FADE_TO_GRADE_IN_2 -> FADE_TO_GRADE_OUT_3
         12 => (0.0, 0.0, 50.0),
-        // FADE_TO_GRADE_OUT_1 -> FADE_TO_GRADE_OUT_2
-        13 => (0.0, 0.0, 100.0),
+        // FADE_TO_GRADE_OUT_1 -> FADE_TO_GRADE_OUT_2 and
+        // FADE_TO_GRADE_OUT_4 -> FADE_TO_GRADE_IN_1
+        13 | 16 => (0.0, 0.0, 100.0),
         // FADE_TO_GRADE_OUT_2 -> FADE_TO_GRADE_OUT_1
         14 => (0.0, 0.0, 150.0),
         // FADE_TO_GRADE_OUT_3 -> FADE_TO_GRADE_IN_2
         15 => (0.0, 0.0, 200.0),
-        // FADE_TO_GRADE_OUT_4 -> FADE_TO_GRADE_IN_1
-        16 => (0.0, 0.0, 100.0),
         _ => (0.0, 0.0, 0.0),
     }
 }
@@ -275,7 +271,7 @@ pub struct MainMenuGrowVisual {
     pub disabled_art: bool,
 }
 
-/// A mapped ControlBarArrow image selected from the active ControlBarScheme.
+/// A mapped `ControlBarArrow` image selected from the active `ControlBarScheme`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ControlBarArrowImage {
     /// Mapped-image name resolved by the WND sprite renderer.
@@ -287,7 +283,7 @@ pub struct ControlBarArrowImage {
 }
 
 impl ControlBarArrowImage {
-    /// Creates a ControlBarArrow configuration when the mapped image has non-zero dimensions.
+    /// Creates a `ControlBarArrow` configuration when the mapped image has non-zero dimensions.
     #[must_use]
     pub fn new(name: impl Into<String>, width: u32, height: u32) -> Option<Self> {
         let name = name.into();
@@ -305,7 +301,7 @@ impl ControlBarArrowImage {
     }
 }
 
-/// One frame of the ControlBarArrow overlay.
+/// One frame of the `ControlBarArrow` overlay.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ControlBarArrowVisual {
     /// Screen-space rectangle for the selected scheme's arrow artwork.
@@ -325,7 +321,7 @@ pub struct UiTransitionVisual {
     pub flash_fill_alpha: f32,
     /// White flash outline alpha in the inclusive range 0..=1.
     pub flash_border_alpha: f32,
-    /// ButtonFlash gradient-image alpha in the inclusive range 0..=1.
+    /// `ButtonFlash` gradient-image alpha in the inclusive range 0..=1.
     pub flash_gradient_alpha: f32,
     /// Character count to reveal for a TEXTTYPE transition.
     pub text_reveal_characters: Option<usize>,
@@ -339,7 +335,7 @@ pub struct UiTransitionVisual {
     pub screen_fade_alpha: f32,
     /// Source button artwork moving to the authored Main Menu marker or sibling window.
     pub main_menu_grow: Option<MainMenuGrowVisual>,
-    /// Moving ControlBarScheme GenArrow overlay, when the specialized transition is active.
+    /// Moving `ControlBarScheme` `GenArrow` overlay, when the specialized transition is active.
     pub control_bar_arrow: Option<ControlBarArrowVisual>,
 }
 

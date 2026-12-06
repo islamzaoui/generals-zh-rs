@@ -1,6 +1,7 @@
 use super::*;
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn control_bar_arrow_uses_the_live_general_button_bounds_and_fades_after_frame_sixteen() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();

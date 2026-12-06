@@ -83,76 +83,8 @@ impl UiCursorAssets {
             let Some(name) = definition.name else {
                 continue;
             };
-            let cursor = definition.value;
-            let animation = match CursorAnimation::new(CursorDefinition {
-                name: name.clone(),
-                cursor_text: cursor.cursor_text,
-                cursor_text_color: cursor.cursor_text_color,
-                cursor_text_drop_color: cursor.cursor_text_drop_color,
-                w3d_model: cursor.w3d_model,
-                w3d_anim: cursor.w3d_anim,
-                w3d_scale: cursor.w3d_scale,
-                texture: cursor.texture,
-                image: cursor.image,
-                hot_spot: cursor.hot_spot,
-                frames: usize::try_from(cursor.frames.max(1)).unwrap_or(1),
-                fps: cursor.fps,
-                looping: cursor.loop_animation,
-                directions: usize::try_from(cursor.directions.max(1)).unwrap_or(1),
-            }) {
-                Ok(animation) => animation,
-                Err(failure) => {
-                    warn!(cursor = name, %failure, "Skipping invalid mouse cursor");
-                    continue;
-                }
-            };
-
-            let mut frames = BTreeMap::new();
-            for index in 0..animation.definition().frames {
-                let requested = animation.texture_file(index);
-                let Some(texture_path) = resolve_cursor_texture(vfs, &requested) else {
-                    continue;
-                };
-                let Some(encoded) = vfs.read(&texture_path).ok().flatten() else {
-                    continue;
-                };
-                let decoded = match decode_tga(&encoded) {
-                    Ok(image) => image,
-                    Err(failure) => {
-                        warn!(cursor = name, path = texture_path, %failure, "Could not decode cursor TGA");
-                        continue;
-                    }
-                };
-                let Some(mip) = decoded.mips.first() else {
-                    continue;
-                };
-                let (Ok(width), Ok(height)) = (u16::try_from(mip.width), u16::try_from(mip.height))
-                else {
-                    continue;
-                };
-                if width == 0 || height == 0 {
-                    continue;
-                }
-                let hot_spot = animation.definition().hot_spot;
-                let hot_spot = [
-                    u16::try_from(hot_spot[0].clamp(0, i32::from(width) - 1)).unwrap_or(0),
-                    u16::try_from(hot_spot[1].clamp(0, i32::from(height) - 1)).unwrap_or(0),
-                ];
-                frames.insert(
-                    index,
-                    CursorImage {
-                        width,
-                        height,
-                        rgba: mip.data.clone(),
-                        hot_spot,
-                    },
-                );
-            }
-            if !frames.is_empty() {
-                assets.cursors.insert(
-                    name.to_ascii_lowercase(),
-                    CursorResource { animation, frames },
-                );
+            if let Some((key, resource)) = load_cursor_resource(vfs, &name, definition.value) {
+                assets.cursors.insert(key, resource);
             }
         }
 
@@ -170,6 +102,7 @@ impl UiCursorAssets {
     }
 
     /// Selects the named Mouse.ini cursor when its 2D resources are available.
+    #[allow(dead_code)]
     pub fn set_active(&mut self, name: &str) -> bool {
         let key = name.to_ascii_lowercase();
         if !self.cursors.contains_key(&key) {
@@ -228,6 +161,84 @@ impl UiCursorAssets {
             self.last_applied = Some(key);
         }
     }
+}
+
+/// Builds one cursor animation and decodes its available TGA frame sequence.
+fn load_cursor_resource(
+    vfs: &VirtualFileSystem,
+    name: &str,
+    cursor: MouseCursorDefinition,
+) -> Option<(String, CursorResource)> {
+    let animation = match CursorAnimation::new(CursorDefinition {
+        name: name.to_string(),
+        cursor_text: cursor.cursor_text,
+        cursor_text_color: cursor.cursor_text_color,
+        cursor_text_drop_color: cursor.cursor_text_drop_color,
+        w3d_model: cursor.w3d_model,
+        w3d_anim: cursor.w3d_anim,
+        w3d_scale: cursor.w3d_scale,
+        texture: cursor.texture,
+        image: cursor.image,
+        hot_spot: cursor.hot_spot,
+        frames: usize::try_from(cursor.frames.max(1)).unwrap_or(1),
+        fps: cursor.fps,
+        looping: cursor.loop_animation,
+        directions: usize::try_from(cursor.directions.max(1)).unwrap_or(1),
+    }) {
+        Ok(animation) => animation,
+        Err(failure) => {
+            warn!(cursor = name, %failure, "Skipping invalid mouse cursor");
+            return None;
+        }
+    };
+
+    let mut frames = BTreeMap::new();
+    for index in 0..animation.definition().frames {
+        let requested = animation.texture_file(index);
+        let Some(texture_path) = resolve_cursor_texture(vfs, &requested) else {
+            continue;
+        };
+        let Some(encoded) = vfs.read(&texture_path).ok().flatten() else {
+            continue;
+        };
+        let decoded = match decode_tga(&encoded) {
+            Ok(image) => image,
+            Err(failure) => {
+                warn!(cursor = name, path = texture_path, %failure, "Could not decode cursor TGA");
+                continue;
+            }
+        };
+        let Some(mip) = decoded.mips.first() else {
+            continue;
+        };
+        let (Ok(width), Ok(height)) = (u16::try_from(mip.width), u16::try_from(mip.height)) else {
+            continue;
+        };
+        if width == 0 || height == 0 {
+            continue;
+        }
+        let hot_spot = animation.definition().hot_spot;
+        let hot_spot = [
+            u16::try_from(hot_spot[0].clamp(0, i32::from(width) - 1)).unwrap_or(0),
+            u16::try_from(hot_spot[1].clamp(0, i32::from(height) - 1)).unwrap_or(0),
+        ];
+        frames.insert(
+            index,
+            CursorImage {
+                width,
+                height,
+                rgba: mip.data.clone(),
+                hot_spot,
+            },
+        );
+    }
+    if frames.is_empty() {
+        return None;
+    }
+    Some((
+        name.to_ascii_lowercase(),
+        CursorResource { animation, frames },
+    ))
 }
 
 fn resolve_cursor_texture(vfs: &VirtualFileSystem, requested: &str) -> Option<String> {

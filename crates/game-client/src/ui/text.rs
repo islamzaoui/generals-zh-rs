@@ -25,6 +25,7 @@ impl GameClientUi {
         Ok(batches)
     }
 
+    #[allow(clippy::cast_precision_loss)]
     pub(super) fn append_screen_fade_overlay(
         &self,
         batches: &mut Vec<UiSpriteBatch>,
@@ -48,7 +49,7 @@ impl GameClientUi {
     pub fn tooltip_ready(&self, id: WindowId, delay_frames: u32) -> bool {
         self.windows
             .gadget(id)
-            .is_some_and(|gadget| gadget.is_hovered())
+            .is_some_and(sage_ui::Gadget::is_hovered)
             && self
                 .tooltip_hover_frames
                 .get(&id)
@@ -70,11 +71,12 @@ impl GameClientUi {
     /// Builds mapped-image and font-atlas sprite batches in retained WND order.
     ///
     /// Text uses each window's explicit WND font or its layout default, with
-    /// GlobalLanguage scaling, wrapping, and enabled/disabled/hilited text colors.
+    /// `GlobalLanguage` scaling, wrapping, and enabled/disabled/hilited text colors.
     ///
     /// # Errors
     ///
     /// Returns an error when sprite geometry or text layout input is invalid.
+    #[allow(clippy::too_many_lines)]
     pub fn build_sprite_batches_with_fonts(
         &self,
         images: &MappedImageCollection,
@@ -160,7 +162,7 @@ impl GameClientUi {
             let hovered = self
                 .windows
                 .gadget(id)
-                .is_some_and(|gadget| gadget.is_hovered());
+                .is_some_and(sage_ui::Gadget::is_hovered);
             let fallback = self
                 .windows
                 .layout_defaults(window.layout())
@@ -200,7 +202,11 @@ impl GameClientUi {
     }
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::too_many_lines
+)]
 fn append_tooltips(
     ui: &GameClientUi,
     batches: &mut Vec<UiSpriteBatch>,

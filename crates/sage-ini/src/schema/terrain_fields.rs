@@ -3,7 +3,8 @@
 //! Ported from:
 //! - `Core/GameEngine/Source/Common/TerrainTypes.cpp` (`TerrainType::m_terrainTypeFieldParseTable`),
 //!   block parser `Core/GameEngine/Source/Common/INI/INITerrain.cpp`. `Class` resolves against
-//!   `terrainTypeNames`, which mirrors the `TerrainClass` enum in `Common/TerrainTypes.h`.
+//!   `terrainTypeNames`, which mirrors the `TerrainClass` enum in
+//!   `Core/GameEngine/Include/Common/TerrainTypes.h`.
 //! - `Core/GameEngine/Source/GameClient/Terrain/TerrainRoads.cpp` (`m_terrainRoadFieldParseTable`),
 //!   block parser `Core/GameEngine/Source/Common/INI/INITerrainRoad.cpp`.
 //! - `Core/GameEngine/Source/GameClient/Terrain/TerrainRoads.cpp` (`m_terrainBridgeFieldParseTable`),

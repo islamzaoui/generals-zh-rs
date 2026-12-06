@@ -28,38 +28,7 @@ impl UiFontAssets {
     #[must_use]
     pub fn load(vfs: &VirtualFileSystem, ui: &GameClientUi, size: [u32; 2]) -> Self {
         let language = load_language(vfs);
-        let mut configuration = FontConfiguration::default();
-        if let Some(language) = &language {
-            if !language.unicode_font_name.trim().is_empty() {
-                if let Ok(key) = FontKey::new(&language.unicode_font_name, 12, false) {
-                    configuration.default_window_font = key.clone();
-                    configuration.default_display_string_font = key;
-                }
-            }
-            if language.resolution_font_adjustment > 0.0 {
-                configuration.resolution_adjustment = language.resolution_font_adjustment;
-            }
-            configuration.use_hard_word_wrap = language.use_hard_word_wrap;
-            configuration.resolution_method = match language
-                .resolution_font_size_method
-                .trim()
-                .to_ascii_uppercase()
-                .as_str()
-            {
-                "CLASSIC" => ResolutionFontSizeMethod::Classic,
-                "STRICT" => ResolutionFontSizeMethod::Strict,
-                "BALANCED" => ResolutionFontSizeMethod::Balanced,
-                "CLASSIC_NO_CEILING" | "CLASSICNOCEILING" => {
-                    ResolutionFontSizeMethod::ClassicNoCeiling
-                }
-                _ => ResolutionFontSizeMethod::ClassicNoCeiling,
-            };
-            if !language.local_font_file.trim().is_empty() {
-                configuration
-                    .local_font_files
-                    .push(language.local_font_file.clone());
-            }
-        }
+        let configuration = configuration_for_language(language.as_ref());
 
         let mut required = BTreeSet::<FontKey>::new();
         required.insert(configuration.default_window_font.clone());
@@ -144,7 +113,7 @@ impl UiFontAssets {
         &self.library
     }
 
-    /// Returns the active GlobalLanguage font scaling and wrapping configuration.
+    /// Returns the active `GlobalLanguage` font scaling and wrapping configuration.
     #[must_use]
     pub const fn configuration(&self) -> &FontConfiguration {
         &self.configuration
@@ -165,6 +134,40 @@ impl UiFontAssets {
             }
         }
     }
+}
+
+/// Builds the font configuration from the mounted `GlobalLanguage` definition, if any.
+fn configuration_for_language(language: Option<&GlobalLanguage>) -> FontConfiguration {
+    let mut configuration = FontConfiguration::default();
+    if let Some(language) = language {
+        if !language.unicode_font_name.trim().is_empty() {
+            if let Ok(key) = FontKey::new(&language.unicode_font_name, 12, false) {
+                configuration.default_window_font = key.clone();
+                configuration.default_display_string_font = key;
+            }
+        }
+        if language.resolution_font_adjustment > 0.0 {
+            configuration.resolution_adjustment = language.resolution_font_adjustment;
+        }
+        configuration.use_hard_word_wrap = language.use_hard_word_wrap;
+        configuration.resolution_method = match language
+            .resolution_font_size_method
+            .trim()
+            .to_ascii_uppercase()
+            .as_str()
+        {
+            "CLASSIC" => ResolutionFontSizeMethod::Classic,
+            "STRICT" => ResolutionFontSizeMethod::Strict,
+            "BALANCED" => ResolutionFontSizeMethod::Balanced,
+            _ => ResolutionFontSizeMethod::ClassicNoCeiling,
+        };
+        if !language.local_font_file.trim().is_empty() {
+            configuration
+                .local_font_files
+                .push(language.local_font_file.clone());
+        }
+    }
+    configuration
 }
 
 fn resolve_font_key(
@@ -241,7 +244,14 @@ fn find_matching_vfs_font(vfs: &VirtualFileSystem, face: &str, bold: bool) -> Op
     let wanted = normalize_face(face);
     let mut candidates = vfs
         .virtual_paths()
-        .filter(|path| path.ends_with(".ttf") || path.ends_with(".otf") || path.ends_with(".ttc"))
+        .filter(|path| {
+            Path::new(path).extension().is_some_and(|extension| {
+                let extension = extension.to_string_lossy();
+                extension.eq_ignore_ascii_case("ttf")
+                    || extension.eq_ignore_ascii_case("otf")
+                    || extension.eq_ignore_ascii_case("ttc")
+            })
+        })
         .collect::<Vec<_>>();
     candidates.sort_by_key(|path| {
         let filename = Path::new(path)
@@ -304,7 +314,7 @@ fn system_font_candidates(face: &str, bold: bool) -> Vec<PathBuf> {
 
 fn normalize_face(face: &str) -> String {
     face.chars()
-        .filter(|character| character.is_ascii_alphanumeric())
+        .filter(char::is_ascii_alphanumeric)
         .flat_map(char::to_lowercase)
         .collect()
 }

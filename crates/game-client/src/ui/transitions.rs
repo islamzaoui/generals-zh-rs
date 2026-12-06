@@ -64,16 +64,7 @@ impl TransitionGroupState {
             .iter()
             .filter_map(|definition| {
                 manager.find_window(&definition.window_name).map(|window| {
-                    let label = manager
-                        .gadget(window)
-                        .map(|gadget| gadget.label())
-                        .filter(|text| !text.is_empty())
-                        .or_else(|| {
-                            manager
-                                .window(window)
-                                .map(|window| window.definition().text_label.as_str())
-                        })
-                        .unwrap_or_default();
+                    let label = transition_label(manager, window);
                     let transition_visibility_valid = effects::visibility_valid(
                         definition.style,
                         window,
@@ -323,9 +314,7 @@ impl TransitionGroupState {
                     }
                 }
                 window.started = true;
-                if self.direction > 0 && local >= length {
-                    window.finished = true;
-                } else if self.direction < 0 && local <= 0 {
+                if (self.direction > 0 && local >= length) || (self.direction < 0 && local <= 0) {
                     window.finished = true;
                 }
             }
@@ -343,4 +332,18 @@ impl TransitionGroupState {
             }
         }
     }
+}
+
+/// Returns a window's non-empty gadget label, falling back to its authored text label.
+fn transition_label(manager: &WindowManager, window: WindowId) -> &str {
+    manager
+        .gadget(window)
+        .map(sage_ui::Gadget::label)
+        .filter(|text| !text.is_empty())
+        .or_else(|| {
+            manager
+                .window(window)
+                .map(|window| window.definition().text_label.as_str())
+        })
+        .unwrap_or_default()
 }

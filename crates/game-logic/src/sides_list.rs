@@ -1,10 +1,10 @@
 //! Map side and team dictionaries used to initialize runtime players.
 //!
 //! Ported from: Core/GameEngine/Source/GameLogic/Map/SidesList.cpp and
-//! Core/GameEngine/Include/GameLogic/SidesList.h (SidesInfo, TeamsInfo,
-//! SidesList::addPlayerByTemplate, SidesList::prepareForMP_or_Skirmish,
-//! SidesList::addSide, SidesList::addTeam, and removal operations).
-//! The fixed side capacity is MAX_PLAYER_COUNT from
+//! Core/GameEngine/Include/GameLogic/SidesList.h (`SidesInfo`, `TeamsInfo`,
+//! `SidesList::addPlayerByTemplate`, `SidesList::prepareForMP_or_Skirmish`,
+//! `SidesList::addSide`, `SidesList::addTeam`, and removal operations).
+//! The fixed side capacity is `MAX_PLAYER_COUNT` from
 //! Core/GameEngine/Include/Common/GameCommon.h.
 //!
 //! This slice preserves the upstream dictionary model, skirmish snapshot/prune ordering, and
@@ -20,7 +20,7 @@ mod validation_tests;
 use crate::dict::{Dict, DictError};
 use crate::player::MAX_PLAYER_COUNT;
 
-/// Name keys required by the SidesList operations in this module.
+/// Name keys required by the `SidesList` operations in this module.
 ///
 /// The engine's name-key registry supplies these values after its key-name table is loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub struct SidesListKeys {
     pub player_is_human: NameKey,
     /// Dictionary key for the translated player display name.
     pub player_display_name: NameKey,
-    /// Dictionary key for the PlayerTemplate name.
+    /// Dictionary key for the `PlayerTemplate` name.
     pub player_faction: NameKey,
     /// Dictionary key containing player allies.
     pub player_allies: NameKey,
@@ -150,7 +150,7 @@ impl SidesList {
     ///
     /// # Errors
     ///
-    /// Returns TooManySides after the fixed MAX_PLAYER_COUNT capacity has been reached.
+    /// Returns `TooManySides` after the fixed `MAX_PLAYER_COUNT` capacity has been reached.
     pub fn add_side(&mut self, dict: &Dict) -> Result<usize, SidesListError> {
         if self.sides.len() >= MAX_PLAYER_COUNT {
             return Err(SidesListError::TooManySides);
@@ -218,16 +218,16 @@ impl SidesList {
             .position(|team| team.dict.get_ascii_string(team_name_key).to_string() == name)
     }
 
-    /// Creates the map side and default singleton team for a PlayerTemplate name.
+    /// Creates the map side and default singleton team for a `PlayerTemplate` name.
     ///
     /// The caller supplies the already translated player display name, because localization is
     /// owned by the game text subsystem. Empty template names create the neutral player; faction
-    /// names have the Faction prefix removed from their runtime player name. FactionCivilian is
-    /// treated as non-human, matching SidesList::addPlayerByTemplate.
+    /// names have the `Faction` prefix removed from their runtime player name. `FactionCivilian` is
+    /// treated as non-human, matching `SidesList::addPlayerByTemplate`.
     ///
     /// # Errors
     ///
-    /// Returns TooManySides when no additional player side fits, or Dict when a name key is invalid.
+    /// Returns `TooManySides` when no additional player side fits, or `Dict` when a name key is invalid.
     pub fn add_player_by_template(
         &mut self,
         template_name: &str,
@@ -271,7 +271,7 @@ impl SidesList {
     /// Upstream snapshots all teams and sides, clears the active team list, then removes
     /// non-civilian sides from the active list until only one remains. The skirmish snapshot
     /// retains the original complete side list. External skirmish script-file loading and
-    /// ScriptList attachment are deliberately not performed here.
+    /// `ScriptList` attachment are deliberately not performed here.
     pub fn prepare_for_mp_or_skirmish(&mut self, player_faction_key: NameKey) {
         self.skirmish_teams.clone_from(&self.teams);
         self.teams.clear();
@@ -420,8 +420,8 @@ mod tests {
             invalid_keys,
         );
         assert_eq!(result, Err(SidesListError::Dict(DictError::InvalidKey)));
-        assert!(sides.sides().is_empty());
-        assert!(sides.teams().is_empty());
+        assert_eq!(sides.sides(), []);
+        assert_eq!(sides.teams(), []);
     }
 
     #[test]
@@ -445,7 +445,7 @@ mod tests {
             "Civilian"
         );
         assert_eq!(sides.skirmish_teams().len(), 1);
-        assert!(sides.teams().is_empty());
+        assert_eq!(sides.teams(), []);
     }
 
     #[test]

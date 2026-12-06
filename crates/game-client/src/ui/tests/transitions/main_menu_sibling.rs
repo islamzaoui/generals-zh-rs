@@ -25,6 +25,7 @@ fn set_rect(definition: &mut WindowDefinition, rect: [i32; 4]) {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn medium_scale_up_interpolates_enabled_art_toward_the_medium_sibling() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();

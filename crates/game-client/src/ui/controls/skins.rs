@@ -20,8 +20,6 @@
 //!   and `W3DVerticalSlider.cpp` (image draws).
 //! - `Core/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DProgressBar.cpp`
 //!   (`W3DGadgetProgressBarImageDraw`).
-//! - `Core/GameEngineDevice/Source/W3DDevice/GameClient/GUI/Gadget/W3DTabControl.cpp`
-//!   (`W3DGadgetTabControlImageDraw`).
 //! - `Core/GameEngine/Include/GameClient/GadgetPushButton.h`,
 //!   `GadgetCheckBox.h`, `GadgetRadioButton.h`, `GadgetSlider.h`, and
 //!   `GadgetProgressBar.h` (draw-data index organization).
@@ -61,11 +59,11 @@ pub(super) struct StateDraw<'a> {
 /// its enabled artwork (the background pass does the same) so controls without
 /// hover art do not lose their base skin.
 #[must_use]
-pub(super) fn state_draw<'a>(
-    definition: &'a WindowDefinition,
+pub(super) fn state_draw(
+    definition: &WindowDefinition,
     enabled: bool,
     hovered: bool,
-) -> StateDraw<'a> {
+) -> StateDraw<'_> {
     if !enabled {
         StateDraw {
             draws: &definition.disabled_draw,
@@ -297,7 +295,11 @@ fn draw_three_piece(
 /// hilited beats enabled) and uses indices `0` (left), `1` (right), `2`
 /// (center), `6` (bar center), and `5` (bar right). The bar begins ten pixels
 /// inside the control and spans `(width - 20) * progress / 100` pixels.
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
+)]
 pub(super) fn draw_progress(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
@@ -385,23 +387,4 @@ pub(super) fn draw_progress(
         }
     }
     Ok(true)
-}
-
-/// Draws one authored tab-strip image.
-///
-/// `W3DGadgetTabControlImageDraw` indexes the active state list by tab number
-/// (`0..=7`) and uses the same disabled/hilited/enabled precedence as the window
-/// background.
-pub(super) fn push_tab_image(
-    batches: &mut Vec<UiSpriteBatch>,
-    definition: &WindowDefinition,
-    enabled: bool,
-    hovered: bool,
-    index: usize,
-    position: [f32; 2],
-    size: [f32; 2],
-    opacity: f32,
-) -> Result<bool, RenderError> {
-    let state = state_draw(definition, enabled, hovered);
-    push_entry(batches, state.draws, index, position, size, opacity)
 }

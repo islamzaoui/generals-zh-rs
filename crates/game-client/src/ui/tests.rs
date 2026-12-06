@@ -278,7 +278,7 @@ fn gadget_messages_reach_shell_and_focus_requests_use_registered_tab_order() {
             &mut recorder,
         )
         .unwrap();
-    assert!(down.is_empty());
+    assert_eq!(down, []);
 
     let selected = ui
         .process_gadget_input(
@@ -480,9 +480,9 @@ fn mapped_image_batches_preserve_atlas_texture_and_border_order() {
 
 #[test]
 fn key_routing_without_focus_is_ignored() {
-    let mut ui = GameClientUi::new();
+    let ui = GameClientUi::new();
     let mut recorder = Recorder::default();
     assert!(!ui.process_key(0, 1, &mut recorder));
     assert!(!ui.process_key(13, 1, &mut recorder));
-    assert!(recorder.events.is_empty());
+    assert_eq!(recorder.events, []);
 }

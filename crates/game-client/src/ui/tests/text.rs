@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn WND_labels_are_batched_from_registered_glyph_atlases() {
+fn wnd_labels_are_batched_from_registered_glyph_atlases() {
     let key = FontKey::new("Arial", 12, false).expect("font key");
     let atlas = GlyphAtlasBuilder::new(16, 16, 1)
         .build(
@@ -24,8 +24,10 @@ fn WND_labels_are_batched_from_registered_glyph_atlases() {
         .expect("glyph atlas");
     let mut fonts = FontLibrary::default();
     fonts.register(atlas).expect("register atlas");
-    let mut configuration = FontConfiguration::default();
-    configuration.default_window_font = key;
+    let configuration = FontConfiguration {
+        default_window_font: key,
+        ..FontConfiguration::default()
+    };
 
     let mut panel = window("Panel", WindowType::User, "", "", "");
     panel.text_label = "Panel".to_owned();

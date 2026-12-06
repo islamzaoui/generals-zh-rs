@@ -1,4 +1,4 @@
-//! VFS loader for the upstream WindowTransitions group definitions.
+//! VFS loader for the upstream `WindowTransitions` group definitions.
 
 use game_client::{
     GameClientUi, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionWindowDefinition,
@@ -8,12 +8,12 @@ use sage_ini::IniPreprocessor;
 use sage_vfs::VirtualFileSystem;
 use tracing::{debug, warn};
 
-/// Loads every mounted WindowTransitions INI file and registers its groups.
+/// Loads every mounted `WindowTransitions` INI file and registers its groups.
 pub fn load_and_register(vfs: &VirtualFileSystem, ui: &mut GameClientUi) -> usize {
     let files = vfs
         .virtual_paths()
         .filter(|path| {
-            path.ends_with(".ini")
+            path.to_ascii_lowercase().ends_with(".ini")
                 && path.split('/').any(|component| {
                     component.eq_ignore_ascii_case("windowtransitions")
                         || component.eq_ignore_ascii_case("windowtransitions.ini")

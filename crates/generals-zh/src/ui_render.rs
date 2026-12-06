@@ -77,6 +77,7 @@ fn mesh_draws<'a>(batches: &'a [UploadedUiBatch], assets: &'a UiImageAssets) -> 
 }
 
 /// Renders the animated world model with the current retained WND overlay.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_model(
     ui: &GameClientUi,
     renderer: &mut GameClientRenderer,

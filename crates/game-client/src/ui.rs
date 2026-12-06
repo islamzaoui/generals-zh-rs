@@ -1,7 +1,7 @@
 //! Game-client orchestration for retained WND layouts and typed gadget messages.
 //!
 //! Platform adapters translate native window events into the platform-neutral
-//! MouseEvent and GadgetInput values in sage-ui. This layer owns the UI
+//! `MouseEvent` and `GadgetInput` values in sage-ui. This layer owns the UI
 //! manager and forwards callback/message traffic to the game shell.
 
 use std::collections::BTreeMap;
@@ -83,7 +83,7 @@ impl GameClientUi {
     ///
     /// # Errors
     ///
-    /// Returns UnknownLayout when the requested layout is not loaded.
+    /// Returns `UnknownLayout` when the requested layout is not loaded.
     pub fn destroy_layout<D: WindowCallbackDispatcher>(
         &mut self,
         layout: WindowLayoutId,
@@ -98,13 +98,13 @@ impl GameClientUi {
         self.tooltip_hover_frames.retain(|id, _| {
             self.windows
                 .gadget(*id)
-                .is_some_and(|gadget| gadget.is_hovered())
+                .is_some_and(sage_ui::Gadget::is_hovered)
                 && !self.windows.is_hidden(*id)
         });
         self.tooltip_overrides.retain(|id, _| {
             self.windows
                 .gadget(*id)
-                .is_some_and(|gadget| gadget.is_hovered())
+                .is_some_and(sage_ui::Gadget::is_hovered)
                 && !self.windows.is_hidden(*id)
         });
 
@@ -114,7 +114,7 @@ impl GameClientUi {
                 || !self
                     .windows
                     .gadget(id)
-                    .is_some_and(|gadget| gadget.is_hovered())
+                    .is_some_and(sage_ui::Gadget::is_hovered)
             {
                 continue;
             }
@@ -145,12 +145,12 @@ impl GameClientUi {
     /// and applies the corresponding typed gadget transition.
     ///
     /// Hit-testing, modal restriction, capture, grabs, focus negotiation, and
-    /// callback bubbling remain owned by WindowManager. Pointer region changes
+    /// callback bubbling remain owned by `WindowManager`. Pointer region changes
     /// produce gadget enter/leave events; primary-button drags update sliders.
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow if a routed pointer target is destroyed during
+    /// Returns `UnknownWindow` if a routed pointer target is destroyed during
     /// dispatch, or a gadget error if its input transition is invalid.
     pub fn process_mouse<D: GameClientUiDispatcher>(
         &mut self,
@@ -239,8 +239,8 @@ impl GameClientUi {
 
     /// Sends an abstract key action to the currently focused retained gadget.
     ///
-    /// This complements process_key, which preserves the original byte-oriented
-    /// WND callback path. Platform adapters map native keys to GadgetKey values.
+    /// This complements `process_key`, which preserves the original byte-oriented
+    /// WND callback path. Platform adapters map native keys to `GadgetKey` values.
     ///
     /// # Errors
     ///
@@ -317,7 +317,7 @@ impl GameClientUi {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an ID not owned by the runtime, or a wrapped
+    /// Returns `UnknownWindow` for an ID not owned by the runtime, or a wrapped
     /// gadget error for an invalid control configuration/state operation.
     pub fn process_gadget_input<D: GameClientUiDispatcher>(
         &mut self,
@@ -352,7 +352,7 @@ impl GameClientUi {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow if any listed ID is not owned by this runtime.
+    /// Returns `UnknownWindow` if any listed ID is not owned by this runtime.
     pub fn register_tab_order(&mut self, order: &[WindowId]) -> Result<(), WindowManagerError> {
         self.windows.register_tab_order(order)
     }
@@ -361,7 +361,7 @@ impl GameClientUi {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow when the target ID is not live.
+    /// Returns `UnknownWindow` when the target ID is not live.
     pub fn set_focus<D: WindowCallbackDispatcher>(
         &mut self,
         target: Option<WindowId>,
@@ -374,7 +374,7 @@ impl GameClientUi {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an unknown window or a gadget error when the
+    /// Returns `UnknownWindow` for an unknown window or a gadget error when the
     /// control type/configuration is invalid.
     pub fn set_combo_box_config(
         &mut self,
@@ -388,7 +388,7 @@ impl GameClientUi {
     ///
     /// # Errors
     ///
-    /// Returns UnknownWindow for an unknown window or a gadget error for an
+    /// Returns `UnknownWindow` for an unknown window or a gadget error for an
     /// invalid tab/control.
     pub fn select_tab(
         &mut self,

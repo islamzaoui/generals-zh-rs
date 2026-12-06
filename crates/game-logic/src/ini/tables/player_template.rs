@@ -1,8 +1,8 @@
-//! PlayerTemplate blocks from PlayerTemplate.ini.
+//! `PlayerTemplate` blocks from `PlayerTemplate.ini`.
 //!
 //! Ported from: GeneralsMD/Code/GameEngine/Source/Common/RTS/PlayerTemplate.cpp
-//! (PlayerTemplate::getFieldParse, PlayerTemplate::PlayerTemplate,
-//! PlayerTemplateStore::parsePlayerTemplateDefinition) and
+//! (`PlayerTemplate::getFieldParse`, `PlayerTemplate::PlayerTemplate`,
+//! `PlayerTemplateStore::parsePlayerTemplateDefinition`) and
 //! GeneralsMD/Code/GameEngine/Include/Common/PlayerTemplate.h.
 //!
 //! This first logic slice types the fields needed to identify a player's side, observer status,
@@ -16,12 +16,12 @@ use crate::ini::block::{IniBlockDef, ParseError, UnknownField, parse_block_lenie
 crate::ini_block! {
     /// Typed subset of one upstream player/faction template.
     ///
-    /// The source block is retained separately by PlayerTemplateRecord, including every field
+    /// The source block is retained separately by `PlayerTemplateRecord`, including every field
     /// not yet represented here.
     pub struct PlayerTemplateDefinition : "PlayerTemplate" {
-        /// Runtime player side (PlayerTemplate::getSide).
+        /// Runtime player side (`PlayerTemplate::getSide`).
         "Side" => side: String, text = String::new();
-        /// Base faction side (PlayerTemplate::getBaseSide).
+        /// Base faction side (`PlayerTemplate::getBaseSide`).
         "BaseSide" => base_side: String, text = String::new();
         /// Whether this template is a selectable playable faction.
         "PlayableSide" => playable_side: bool, boolean = false;
@@ -29,16 +29,25 @@ crate::ini_block! {
         "DisplayName" => display_name: String, text = String::new();
         /// Starting building template name.
         "StartingBuilding" => starting_building: String, text = String::new();
-        /// Starting units 0–9, retained as authored template names.
+        /// Starting unit 0, retained as an authored template name.
         "StartingUnit0" => starting_unit_0: String, text = String::new();
+        /// Starting unit 1, retained as an authored template name.
         "StartingUnit1" => starting_unit_1: String, text = String::new();
+        /// Starting unit 2, retained as an authored template name.
         "StartingUnit2" => starting_unit_2: String, text = String::new();
+        /// Starting unit 3, retained as an authored template name.
         "StartingUnit3" => starting_unit_3: String, text = String::new();
+        /// Starting unit 4, retained as an authored template name.
         "StartingUnit4" => starting_unit_4: String, text = String::new();
+        /// Starting unit 5, retained as an authored template name.
         "StartingUnit5" => starting_unit_5: String, text = String::new();
+        /// Starting unit 6, retained as an authored template name.
         "StartingUnit6" => starting_unit_6: String, text = String::new();
+        /// Starting unit 7, retained as an authored template name.
         "StartingUnit7" => starting_unit_7: String, text = String::new();
+        /// Starting unit 8, retained as an authored template name.
         "StartingUnit8" => starting_unit_8: String, text = String::new();
+        /// Starting unit 9, retained as an authored template name.
         "StartingUnit9" => starting_unit_9: String, text = String::new();
         /// Intrinsic science names granted when the player is initialized.
         "IntrinsicSciences" => intrinsic_sciences: Vec<String>, names = Vec::new();
@@ -96,7 +105,7 @@ crate::ini_block! {
 /// One named player template with its original INI block and unported-field diagnostics.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerTemplateRecord {
-    /// Name following the PlayerTemplate block token.
+    /// Name following the `PlayerTemplate` block token.
     pub name: String,
     /// Typed fields currently consumed by game logic and the client.
     pub definition: PlayerTemplateDefinition,
@@ -106,7 +115,7 @@ pub struct PlayerTemplateRecord {
     pub unknown_fields: Vec<UnknownField>,
 }
 
-/// Errors while projecting a PlayerTemplate INI document into the typed store.
+/// Errors while projecting a `PlayerTemplate` INI document into the typed store.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum PlayerTemplateError {
     /// A player template block has no name token.
@@ -122,17 +131,17 @@ pub enum PlayerTemplateError {
     Parse(#[from] ParseError),
 }
 
-/// Ordered collection of player templates, matching the upstream PlayerTemplateStore.
+/// Ordered collection of player templates, matching the upstream `PlayerTemplateStore`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlayerTemplateStore {
     templates: Vec<PlayerTemplateRecord>,
 }
 
 impl PlayerTemplateStore {
-    /// Parses all PlayerTemplate blocks from a preprocessed INI document.
+    /// Parses all `PlayerTemplate` blocks from a preprocessed INI document.
     ///
     /// Duplicate names update the earlier definition in place, matching
-    /// PlayerTemplateStore::parsePlayerTemplateDefinition. Unknown fields are retained in the
+    /// `PlayerTemplateStore::parsePlayerTemplateDefinition`. Unknown fields are retained in the
     /// raw block and separately reported; they do not prevent the known subset from loading.
     ///
     /// # Errors

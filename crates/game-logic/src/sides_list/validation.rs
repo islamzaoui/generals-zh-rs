@@ -1,4 +1,4 @@
-//! SidesList invariant repair based on the pinned upstream validateSides implementation.
+//! `SidesList` invariant repair based on the pinned upstream `validateSides` implementation.
 
 use std::collections::BTreeSet;
 
@@ -11,14 +11,14 @@ use super::{SidesList, SidesListError, SidesListKeys};
 impl SidesList {
     /// Repairs neutral-side, default-team, ally/enemy, and team-owner invariants.
     ///
-    /// This follows SidesList::validateSides: ensure a neutral player exists; ensure every
+    /// This follows `SidesList::validateSides`: ensure a neutral player exists; ensure every
     /// player has a singleton team named team + playerName; remove self/unknown allies and enemies;
     /// remove teams whose names collide with player names; and reparent teams with invalid owners
     /// to neutral. Returns whether any data was changed.
     ///
     /// # Errors
     ///
-    /// Returns SidesListError when a required dictionary mutation uses an invalid key.
+    /// Returns `SidesListError` when a required dictionary mutation uses an invalid key.
     pub fn validate_sides(&mut self, keys: SidesListKeys) -> Result<bool, SidesListError> {
         let mut modified = false;
         let has_neutral = self.sides.iter().any(|side| {

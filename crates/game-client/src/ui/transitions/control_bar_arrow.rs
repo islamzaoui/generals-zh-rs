@@ -1,10 +1,10 @@
-//! Native ControlBarArrow transition geometry and frame interpolation.
+//! Native `ControlBarArrow` transition geometry and frame interpolation.
 
 use sage_ui::{WindowBounds, WindowManager};
 
 use super::{ControlBarArrowImage, ControlBarArrowVisual};
 
-/// Geometry captured from ControlBar.wnd:ButtonGeneral when the group starts.
+/// Geometry captured from `ControlBar.wnd:ButtonGeneral` when the group starts.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Geometry {
     x: i32,
@@ -14,7 +14,7 @@ pub(super) struct Geometry {
     increment_y: i32,
 }
 
-/// Resolves the active scheme's arrow image against the live ControlBar button rectangle.
+/// Resolves the active scheme's arrow image against the live `ControlBar` button rectangle.
 pub(super) fn resolve(
     manager: &WindowManager,
     image: Option<&ControlBarArrowImage>,
@@ -44,6 +44,7 @@ pub(super) fn resolve(
 }
 
 /// Applies one of the 23 drawable frames (0 through 22) to a transition visual.
+#[allow(clippy::cast_possible_wrap, clippy::cast_precision_loss)]
 pub(super) fn visual(geometry: Geometry, frame: u32) -> ControlBarArrowVisual {
     let frame = frame.min(22);
     let travel_frame = frame.min(15);

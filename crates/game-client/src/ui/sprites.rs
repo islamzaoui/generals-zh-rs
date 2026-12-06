@@ -28,7 +28,7 @@ pub(super) struct CachedImage {
 
 thread_local! {
     static IMAGE_GEOMETRY: RefCell<BTreeMap<String, CachedImage>> =
-        RefCell::new(BTreeMap::new());
+        const { RefCell::new(BTreeMap::new()) };
 }
 
 fn remember_image(image: &sage_ui::MappedImage, command: &sage_ui::ImageDrawCommand) {
@@ -333,7 +333,7 @@ fn push_solid_quad(
 
 pub(super) fn with_opacity(mut color: ColorRgba, opacity: f32) -> ColorRgba {
     let alpha = (f32::from(color.a) * opacity.clamp(0.0, 1.0)).round();
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     {
         color.a = alpha as u8;
     }
@@ -360,6 +360,7 @@ pub fn font_texture_key(key: &FontKey) -> String {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn push_window_text(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,

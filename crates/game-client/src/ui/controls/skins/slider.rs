@@ -14,7 +14,7 @@ use super::{has_authored_image, image_width, state_draw};
 /// filled boxes, `disabledDrawData[1]` for the blank boxes, and
 /// `hiliteDrawData[0]` as the hover highlight. `W3DGadgetVerticalSliderImageDraw`
 /// uses top/bottom/center pieces from the active state.
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss, clippy::too_many_arguments)]
 pub(in crate::ui::controls) fn draw_slider(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
@@ -39,7 +39,7 @@ pub(in crate::ui::controls) fn draw_slider(
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss, clippy::too_many_arguments)]
 fn draw_horizontal_slider(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
@@ -87,7 +87,7 @@ fn draw_horizontal_slider(
             return Ok(false);
         };
         let highlight_y = y + box_width / 3.0;
-        let highlight_x = x - (box_width + padding) / 2.0;
+        let highlight_x = x - f32::midpoint(box_width, padding);
         for index in 0..=boxes {
             let px = highlight_x + index as f32 * (box_width + padding);
             let _ = sprites::push_cached_image(

@@ -99,6 +99,7 @@ impl UiShellCallbacks {
     /// Registers the display text returned by a named WND TOOLTIPCALLBACK.
     ///
     /// The callback key is matched case-insensitively; an empty value suppresses the tooltip.
+    #[allow(dead_code)]
     pub fn register_tooltip_callback(
         &mut self,
         callback: impl Into<String>,
@@ -249,7 +250,7 @@ impl WheelAccumulator {
         let bounded = integral.clamp(f64::from(i32::MIN), f64::from(i32::MAX));
         #[allow(clippy::cast_possible_truncation)]
         let steps = bounded as i32;
-        self.remainder = if integral == bounded {
+        self.remainder = if integral >= f64::from(i32::MIN) && integral <= f64::from(i32::MAX) {
             accumulated - integral
         } else {
             0.0

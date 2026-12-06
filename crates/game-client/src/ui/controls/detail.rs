@@ -203,13 +203,18 @@ pub(super) fn draw_progress(
     )
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::too_many_arguments
+)]
 pub(super) fn draw_list_box(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
     gadget: &sage_ui::Gadget,
     config: Option<sage_ui::ListBoxConfig>,
-    selection: Vec<usize>,
+    selection: &[usize],
     offset: usize,
     key: Option<&FontKey>,
     fonts: &FontLibrary,
@@ -284,7 +289,12 @@ pub(super) fn draw_list_box(
     Ok(())
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::too_many_arguments
+)]
 pub(super) fn draw_combo_box(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
@@ -352,7 +362,12 @@ pub(super) fn draw_combo_box(
     Ok(())
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::too_many_arguments
+)]
 pub(super) fn draw_tab_control(
     ui: &GameClientUi,
     id: sage_ui::WindowId,
@@ -430,11 +445,7 @@ pub(super) fn draw_tab_control(
                     .saturating_add((index as i32).saturating_mul(tab_size)),
             ]
         };
-        let size = if horizontal {
-            [config.tab_width, config.tab_height]
-        } else {
-            [config.tab_width, config.tab_height]
-        };
+        let size = [config.tab_width, config.tab_height];
         sprites::push_ui_rect_with_opacity(
             batches,
             [position[0] as f32, position[1] as f32],
@@ -447,11 +458,10 @@ pub(super) fn draw_tab_control(
             opacity,
         )?;
         if let (Some(child), Some(key)) = (child, key) {
-            let label = ui
-                .window_manager()
-                .gadget(child.id())
-                .map(|gadget| gadget.label())
-                .unwrap_or(child.definition().text_label.as_str());
+            let label = ui.window_manager().gadget(child.id()).map_or(
+                child.definition().text_label.as_str(),
+                sage_ui::Gadget::label,
+            );
             sprites::push_window_text(
                 batches,
                 WindowBounds {

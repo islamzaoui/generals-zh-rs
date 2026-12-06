@@ -150,9 +150,8 @@ fn push_image(target: &mut Anim2DTemplateDefinition, name: String) -> Result<(),
 /// Converts `AnimationDelay` milliseconds to frames, rounding up like `WWMath::Ceilf`.
 fn delay_frames(values: &[String]) -> Result<u16, FieldError> {
     let milliseconds = parse_uint(values)?;
-    let frames = (u64::from(milliseconds) * u64::from(sage_ini::value::LOGIC_FRAMES_PER_SECOND)
-        + 999)
-        / 1000;
+    let frames = (u64::from(milliseconds) * u64::from(sage_ini::value::LOGIC_FRAMES_PER_SECOND))
+        .div_ceil(1000);
     u16::try_from(frames).map_err(|_| FieldError::Range {
         value: f64::from(milliseconds),
         min: 0.0,

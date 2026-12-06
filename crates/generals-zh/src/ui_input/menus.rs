@@ -53,6 +53,7 @@ pub fn load_main_menu_layout(
 }
 
 /// Applies queued Main Menu dropdown changes after input dispatch has completed.
+#[allow(clippy::too_many_lines)]
 pub fn apply_main_menu_commands(
     ui: &mut GameClientUi,
     callbacks: &mut UiShellCallbacks,

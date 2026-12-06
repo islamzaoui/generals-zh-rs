@@ -38,7 +38,7 @@ impl UiImageAssets {
         let files = vfs
             .virtual_paths()
             .filter(|path| {
-                path.ends_with(".ini")
+                path.to_ascii_lowercase().ends_with(".ini")
                     && path
                         .split('/')
                         .any(|component| component.eq_ignore_ascii_case("mappedimages"))
@@ -55,7 +55,7 @@ impl UiImageAssets {
         let mut scheme_files = vfs
             .virtual_paths()
             .filter(|path| {
-                path.ends_with(".ini")
+                path.to_ascii_lowercase().ends_with(".ini")
                     && path
                         .split('/')
                         .any(|component| component.eq_ignore_ascii_case("controlbarscheme"))
@@ -75,14 +75,15 @@ impl UiImageAssets {
         assets
     }
 
-    /// Returns the case-insensitive mapped-image collection consumed by GameClientUi.
+    /// Returns the case-insensitive mapped-image collection consumed by `GameClientUi`.
     #[must_use]
     pub const fn images(&self) -> &MappedImageCollection {
         &self.images
     }
 
-    /// Returns the selected ControlBarScheme for a player side and compact-layout mode.
+    /// Returns the selected `ControlBarScheme` for a player side and compact-layout mode.
     #[must_use]
+    #[allow(dead_code)]
     pub fn control_bar_scheme(
         &self,
         player_side: &str,
@@ -91,16 +92,18 @@ impl UiImageAssets {
         select_control_bar_scheme(&self.control_bar_schemes, player_side, use_small)
     }
 
-    /// Resolves the selected scheme's GenArrow field to a mounted mapped-image definition.
+    /// Resolves the selected scheme's `GenArrow` field to a mounted mapped-image definition.
     #[must_use]
+    #[allow(dead_code)]
     pub fn control_bar_arrow(&self, player_side: &str, use_small: bool) -> Option<&MappedImage> {
         self.control_bar_scheme(player_side, use_small)
             .and_then(|scheme| scheme.gen_arrow.as_deref())
             .and_then(|name| self.images.get(name))
     }
 
-    /// Resolves the selected scheme's GenArrow and converts its atlas entry to UI transition data.
+    /// Resolves the selected scheme's `GenArrow` and converts its atlas entry to UI transition data.
     #[must_use]
+    #[allow(dead_code)]
     pub fn control_bar_arrow_config(
         &self,
         player_side: &str,
@@ -110,8 +113,9 @@ impl UiImageAssets {
             .and_then(game_client::ControlBarArrowImage::from_mapped_image)
     }
 
-    /// Returns all loaded ControlBarScheme definitions in upstream load order.
+    /// Returns all loaded `ControlBarScheme` definitions in upstream load order.
     #[must_use]
+    #[allow(dead_code)]
     pub fn control_bar_schemes(&self) -> &[ControlBarSchemeDefinition] {
         &self.control_bar_schemes
     }
@@ -230,7 +234,7 @@ impl UiImageAssets {
                 warn!(path, "Skipping unnamed MappedImage definition");
                 continue;
             };
-            self.register_definition(vfs, path, name, definition.value)?;
+            self.register_definition(vfs, path, &name, &definition.value)?;
         }
         Ok(())
     }
@@ -263,8 +267,8 @@ impl UiImageAssets {
         &mut self,
         vfs: &VirtualFileSystem,
         source: &str,
-        name: String,
-        definition: MappedImageDefinition,
+        name: &str,
+        definition: &MappedImageDefinition,
     ) -> Result<(), String> {
         let texture_path = resolve_texture_path(vfs, &definition.texture)
             .unwrap_or_else(|| normalize_vfs_path(&definition.texture));
@@ -290,7 +294,7 @@ impl UiImageAssets {
                 .map_err(|_| "TextureHeight must be positive".to_owned())?,
         ];
         let image = MappedImage::new(
-            name.clone(),
+            name.to_owned(),
             texture_path,
             texture_size,
             ImageRect {
@@ -356,7 +360,7 @@ fn resolve_texture_path(vfs: &VirtualFileSystem, texture: &str) -> Option<String
 }
 
 fn decode_texture(path: &str, bytes: &[u8]) -> Result<TextureImage, String> {
-    if path.ends_with(".dds") {
+    if path.to_ascii_lowercase().ends_with(".dds") {
         decode_dds(bytes).map_err(|failure| failure.to_string())
     } else {
         decode_tga(bytes)

@@ -1,6 +1,7 @@
 use super::*;
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();
@@ -60,8 +61,8 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
     let marker_id = manager
         .find_window("MainMenu.wnd:WinGrowMarker")
         .expect("grow marker is retained");
-    let source_bounds = manager.bounds(button_id).unwrap();
-    let target_bounds = manager.bounds(marker_id).unwrap();
+    let _source_bounds = manager.bounds(button_id).unwrap();
+    let _target_bounds = manager.bounds(marker_id).unwrap();
     assert_eq!(
         layout_id.get(),
         manager.window(button_id).unwrap().layout().get()
