@@ -208,4 +208,12 @@ Added a typed PlayerTemplate definition based on the pinned GeneralsMD PlayerTem
 
 PlayerTemplateStore parses blocks in source order, updates a duplicate name in place, exposes case-insensitive name and playable-side lookups, and returns observer/base-side matches. Each record retains the complete raw IniBlock and separately reports fields not yet typed. Thus retail fields such as StartMoney, PreferredColor, ProductionCostChange/ProductionTimeChange/ProductionVeterancyLevel remain available to subsequent ports rather than being dropped.
 
-This is a data-definition foundation, not a runtime Player implementation. Player initialization, SidesList/GameState, map-driven faction assignment, and automatic ControlBar side selection remain outstanding.
+This is a data-definition foundation; the runtime Player identity and map-side container are implemented as a separate Phase 4.2 slice. Full Player state, GameState, map-driven faction assignment, and automatic ControlBar side selection remain outstanding.
+
+### Phase 4.2: Player identity and map-side foundations
+
+Added a fixed 16-slot PlayerRoster with validated PlayerIndex values. PlayerIdentity initialization copies Side/BaseSide and observer state from PlayerTemplate, starts the controller type as computer, and marks observer players dead, matching the pinned Player::Player and Player::init identity behavior. Missing templates initialize the neutral player with empty side identifiers. Roster updates replace a slot without shifting other indices.
+
+Added SidesList, SideInfo and TeamInfo dictionary containers matching the separate upstream map subsystem. The implementation supports bounded side insertion, side removal (never removing the final side), team insertion/removal, key-driven name lookups, and addPlayerByTemplate construction of the player Dict plus its default singleton team. Side/team dictionaries are constructed before mutating the list, so invalid keys do not leave a side without its default team. prepare_for_mp_or_skirmish clones the team and side snapshots, clears active teams, and prunes non-civilian active sides while retaining at least one.
+
+The map-side and runtime Player layers remain separate. BuildListInfo and ScriptList ownership, standard skirmish scripts, full side/team validation, map Sides DataChunk loading/Xfer, relationships, player money/color, squads, AI and complete Team runtime behavior remain outstanding.
