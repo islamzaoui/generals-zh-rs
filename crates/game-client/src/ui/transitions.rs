@@ -229,6 +229,14 @@ impl TransitionGroupState {
             }
         }
     }
+
+    fn screen_fade_alpha(&self) -> f32 {
+        self.windows
+            .iter()
+            .filter(|window| window.started && window.style == UiTransitionStyle::ScreenFade)
+            .map(|window| window.visual.screen_fade_alpha)
+            .fold(0.0, f32::max)
+    }
 }
 
 #[derive(Debug, Default)]
@@ -387,6 +395,18 @@ impl TransitionHandler {
         self.rebuild_visuals();
     }
 
+    fn screen_fade_alpha(&self) -> f32 {
+        [
+            self.draw_secondary.as_ref(),
+            self.draw_current.as_ref(),
+            self.current.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(TransitionGroupState::screen_fade_alpha)
+        .fold(0.0, f32::max)
+    }
+
     fn rebuild_visuals(&mut self) {
         self.visuals.clear();
         if let Some(group) = self.draw_current.as_ref() {
@@ -454,6 +474,12 @@ impl GameClientUi {
     #[must_use]
     pub fn transition_visual(&self, window: WindowId) -> Option<UiTransitionVisual> {
         self.transitions.visuals.get(&window).copied()
+    }
+
+    /// Returns the active full-screen fade alpha in the inclusive range 0..=1.
+    #[must_use]
+    pub fn screen_fade_alpha(&self) -> f32 {
+        self.transitions.screen_fade_alpha()
     }
 
     /// Returns the number of registered transition groups.
