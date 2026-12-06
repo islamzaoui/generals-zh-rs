@@ -4,14 +4,12 @@ use std::collections::BTreeMap;
 
 use sage_ui::{WindowBounds, WindowId, WindowManager};
 
-use super::GameClientUi;
-
 mod api;
-mod style;
 mod effects;
+mod style;
 pub use style::{
-    UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
-    UiTransitionWindowDefinition,
+    MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
+    UiTransitionVisual, UiTransitionWindowDefinition,
 };
 
 #[derive(Debug, Clone)]
