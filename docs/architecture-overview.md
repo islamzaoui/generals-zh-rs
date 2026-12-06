@@ -22,7 +22,7 @@ sage-ui      -> sage-vfs, sage-math, sage-core
 sage-render  -> sage-w3d, sage-math, wgpu, winit
 sage-audio   -> sage-vfs, kira
 sage-video   -> sage-vfs
-sage-platform-> winit
+sage-platform-> sage-ui, ab_glyph, winit
 sage-ini     -> sage-vfs, sage-core
 sage-w3d     -> sage-math
 sage-vfs     -> sage-core
@@ -45,7 +45,7 @@ Paths are relative to `external/generals-game-code/`.
 | `Core/Libraries/Source/WWVegas/WW3D2/`, `Core/GameEngineDevice/Source/W3DDevice/`, `GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/` | `crates/sage-render` | `wgpu` rendering backend replacing Direct3D 8 / WW3D2 |
 | `Core/GameEngineDevice/Source/MilesAudioDevice/`, `Core/GameEngine/Source/Common/Audio/` | `crates/sage-audio` | Audio manager replacing the Miles Sound System, built on `kira` (the `WWAudio` library is not used by the Zero Hour audio path) |
 | `Core/GameEngineDevice/Source/VideoDevice/`, `Core/GameEngine/Source/GameClient/VideoPlayer.cpp`, `VideoStream.cpp` | `crates/sage-video` | Video playback abstraction replacing Bink |
-| `Core/GameEngineDevice/Source/Win32Device/`, `StdDevice/`, `GeneralsMD/Code/Main/WinMain.cpp` | `crates/sage-platform` | `winit` windowing, input, OS paths, cursors, clipboard |
+| `Core/GameEngineDevice/Source/Win32Device/`, `StdDevice/`, `GeneralsMD/Code/Main/WinMain.cpp` | `crates/sage-platform` | `winit` windowing, input, OS paths, cursors |
 | `Core/GameEngine/Source/GameClient/` (`GameText.cpp`, `GUI/`, `GlobalLanguage.cpp`, `DisplayString*.cpp`) and `GeneralsMD/Code/GameEngine/Source/GameClient/GUI/` | `crates/sage-ui` | `.wnd` layout parser, `GameWindow`, gadgets, fonts, `.csf` localization |
 | `Core/GameEngine/Source/GameLogic/`, `GeneralsMD/Code/GameEngine/Source/GameLogic/`, plus `Common/System/Xfer*.cpp`, `Snapshot.cpp`, `Common/Dict.cpp`, `Common/Thing/`, `Common/RTS/` | `crates/game-logic` | Deterministic 30 Hz simulation, objects, modules, AI, pathfinding, scripts, save/load (Xfer), map loading |
 | `Core/GameEngine/Source/GameClient/` (remaining), `GeneralsMD/Code/GameEngine/Source/GameClient/` | `crates/game-client` | Drawables, particles, FX, tactical camera, HUD, input translators, menu callbacks |
