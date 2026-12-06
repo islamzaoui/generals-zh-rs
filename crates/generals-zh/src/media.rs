@@ -150,7 +150,8 @@ pub fn start_media(
     preferences: Option<&OptionPreferences>,
     vfs: &VirtualFileSystem,
 ) -> (LauncherAudio, VideoPlayer) {
-    let mut audio = LauncherAudio::start(command_line.audio_enabled(), vfs);
+    let mut audio =
+        LauncherAudio::start_with_preferences(command_line.audio_enabled(), vfs, preferences);
     let (event_count, clip_count) = audio.registries();
     info!(
         events = event_count,
