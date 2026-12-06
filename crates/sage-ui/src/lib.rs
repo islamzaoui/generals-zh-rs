@@ -41,9 +41,10 @@ pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};
 pub use gametext::{FormatArg, GameText, LoadedTable, StringTableKind, format_text};
 pub use strfile::{StrFileError, StringEntry, parse_string_table};
 pub use window_manager::{
-    GameWindow, LayoutCallbackPhase, MouseButton, MouseEvent, WindowBounds,
-    WindowCallbackDispatcher, WindowCallbackResult, WindowId, WindowInputEvent,
-    WindowLayoutId, WindowManager, WindowManagerError, WindowPoint, WindowSystemMessage,
+    GameWindow, GwmMessage, LayoutCallbackPhase, MouseButton, MouseEvent, UnknownGwmMessage,
+    WindowBounds, WindowCallbackDispatcher, WindowCallbackResult, WindowId, WindowInputEvent,
+    WindowLayoutId, WindowManager, WindowManagerError, WindowMsgData, WindowMsgHandledType,
+    WindowPoint, WindowSystemMessage, GWM_USER,
 };
 pub use window_style::{
     ColorRgba, DrawData, FontSpec, TextColors, WindowCallbacks, WindowColor, WindowStatus,

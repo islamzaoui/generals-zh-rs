@@ -162,7 +162,15 @@ impl WindowManager {
         if self.keyboard_focus == target {
             return Ok(true);
         }
+        // Upstream `winSetFocus`: tell the old focus window it is losing focus
+        // (GWM_INPUT_FOCUS with FALSE), then set the new focus and ask it, then
+        // its ancestors, whether it wants focus (GWM_INPUT_FOCUS with TRUE).
+        // The retained layer additionally mirrors the status bits requested by
+        // the port: clear ACTIVE on the old window, set it on the new one.
         if let Some(previous) = self.keyboard_focus {
+            if let Some(window) = self.windows.get_mut(&previous) {
+                window.definition.status.remove(WindowStatus::ACTIVE);
+            }
             let callback = self.windows.get(&previous).map_or_else(
                 String::new,
                 |window| window.definition.callbacks.system.clone(),
@@ -173,6 +181,7 @@ impl WindowManager {
                 WindowSystemMessage::FocusChanged(false),
                 dispatcher,
             );
+            self.send_system_message(previous, GwmMessage::InputFocus, 0, 0, dispatcher);
         }
         self.keyboard_focus = target;
 
@@ -181,25 +190,35 @@ impl WindowManager {
         };
         let mut current = Some(id);
         let mut accepted = false;
+        let mut accepted_window = id;
         while let Some(window_id) = current {
             let parent = self.windows.get(&window_id).and_then(|window| window.parent);
             let callback = self.windows.get(&window_id).map_or_else(
                 String::new,
                 |window| window.definition.callbacks.system.clone(),
             );
-            if self.dispatch_system(
+            let legacy = self.dispatch_system(
                 window_id,
                 &callback,
                 WindowSystemMessage::FocusChanged(true),
                 dispatcher,
-            ) == WindowCallbackResult::WantsFocus(true)
-            {
+            ) == WindowCallbackResult::WantsFocus(true);
+            // A GWM_INPUT_FOCUS(TRUE) handler accepts focus by returning Handled.
+            let typed = self
+                .send_system_message(window_id, GwmMessage::InputFocus, 1, 0, dispatcher)
+                .is_handled();
+            if legacy || typed {
                 accepted = true;
+                accepted_window = window_id;
                 break;
             }
             current = parent;
         }
-        if !accepted {
+        if accepted {
+            if let Some(window) = self.windows.get_mut(&accepted_window) {
+                window.definition.status.insert(WindowStatus::ACTIVE);
+            }
+        } else {
             self.keyboard_focus = None;
         }
         Ok(accepted)
@@ -346,6 +365,7 @@ impl WindowManager {
         event: WindowInputEvent,
         dispatcher: &mut D,
     ) -> bool {
+        let typed_message = self.gwm_for_input(target, event);
         let mut current = Some(target);
         while let Some(id) = current {
             let Some(window) = self.windows.get(&id) else {
@@ -361,9 +381,60 @@ impl WindowManager {
             {
                 return true;
             }
+            if let Some(message) = typed_message {
+                let (data1, data2) = gwm_message_data(message, event);
+                if self
+                    .send_input_message(id, message, data1, data2, dispatcher)
+                    .is_handled()
+                {
+                    return true;
+                }
+            }
             current = parent;
         }
         false
+    }
+
+    /// Maps a retained input event to the upstream `GWM_*` message it carries.
+    ///
+    /// Hover and wheel transitions are delivered by `process_mouse`, while
+    /// drags use the button that established the current grab.
+    fn gwm_for_input(&self, target: WindowId, event: WindowInputEvent) -> Option<GwmMessage> {
+        Some(match event {
+            // Upstream only forwards GWM_MOUSE_POS when `sendMousePosMessages`
+            // is enabled; drags are always delivered to the grab window.
+            WindowInputEvent::MouseMove { .. } => {
+                if self.grab_window != Some(target) {
+                    return None;
+                }
+                match self.grab_button? {
+                    MouseButton::Left => GwmMessage::LeftDrag,
+                    MouseButton::Middle => GwmMessage::MiddleDrag,
+                    MouseButton::Right => GwmMessage::RightDrag,
+                }
+            }
+            WindowInputEvent::MouseButtonDown { button, .. } => match button {
+                MouseButton::Left => GwmMessage::LeftDown,
+                MouseButton::Middle => GwmMessage::MiddleDown,
+                MouseButton::Right => GwmMessage::RightDown,
+            },
+            WindowInputEvent::MouseButtonUp { button, .. } => match button {
+                MouseButton::Left => GwmMessage::LeftUp,
+                MouseButton::Middle => GwmMessage::MiddleUp,
+                MouseButton::Right => GwmMessage::RightUp,
+            },
+            WindowInputEvent::MouseWheel { delta, .. } => {
+                if delta == 0 {
+                    return None;
+                }
+                if delta > 0 {
+                    GwmMessage::WheelUp
+                } else {
+                    GwmMessage::WheelDown
+                }
+            }
+            WindowInputEvent::Key { .. } => GwmMessage::Char,
+        })
     }
 
     fn update_mouse_region<D: WindowCallbackDispatcher>(
@@ -385,6 +456,8 @@ impl WindowManager {
                 WindowSystemMessage::MouseLeft,
                 dispatcher,
             );
+            // Upstream `winProcessMouseEvent`: leaving is an input message.
+            self.send_input_message(previous, GwmMessage::MouseLeaving, 0, 0, dispatcher);
         }
         self.mouse_region = target;
         if let Some(current) = target {
@@ -398,10 +471,25 @@ impl WindowManager {
                 WindowSystemMessage::MouseEntered,
                 dispatcher,
             );
+            // Upstream `winProcessMouseEvent`: entering is an input message.
+            self.send_input_message(current, GwmMessage::MouseEntering, 0, 0, dispatcher);
         }
     }
 }
 
 fn status_matches(status: WindowStatus, required: WindowStatus, forbidden: WindowStatus) -> bool {
     (required.is_empty() || status.intersects(required)) && !status.intersects(forbidden)
+}
+
+/// Returns the upstream payload pair (`mData1`, `mData2`) for an input event.
+fn gwm_message_data(
+    message: GwmMessage,
+    event: WindowInputEvent,
+) -> (WindowMsgData, WindowMsgData) {
+    match (message, event) {
+        (GwmMessage::Char, WindowInputEvent::Key { key, state }) => {
+            (WindowMsgData::from(key), WindowMsgData::from(state))
+        }
+        _ => (0, 0),
+    }
 }

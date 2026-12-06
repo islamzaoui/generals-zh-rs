@@ -221,6 +221,8 @@ impl WindowManager {
                     WindowSystemMessage::Destroying,
                     dispatcher,
                 );
+                // Upstream `processDestroyList`: send GWM_DESTROY before freeing.
+                self.send_system_message(id, GwmMessage::Destroy, 0, 0, dispatcher);
             }
             self.windows.remove(&id);
         }
@@ -315,6 +317,8 @@ impl WindowManager {
 
         let callback = self.windows[&id].definition.callbacks.system.clone();
         self.dispatch_system(id, &callback, WindowSystemMessage::Created, dispatcher);
+        // Upstream `winCreate`: send GWM_CREATE through the system function.
+        self.send_system_message(id, GwmMessage::Create, 0, 0, dispatcher);
 
         for child in &definition.children {
             self.create_definition(child, Some(id), layout, dispatcher);

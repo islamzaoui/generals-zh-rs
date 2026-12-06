@@ -14,11 +14,13 @@ use crate::{
 
 mod gadgets;
 mod input;
+mod message;
 mod tree;
 #[cfg(test)]
 mod tests;
 
 pub use input::{MouseButton, MouseEvent, WindowInputEvent, WindowPoint};
+pub use message::{GwmMessage, GWM_USER, UnknownGwmMessage, WindowMsgData, WindowMsgHandledType};
 
 /// Stable identity for one live window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -138,6 +140,37 @@ pub trait WindowCallbackDispatcher {
         _label: &str,
     ) -> Option<String> {
         None
+    }
+
+    /// Dispatches one upstream `GWM_*` system message to a named callback.
+    ///
+    /// This is the lower, numeric layer beneath [`Self::system`]. Returning
+    /// [`WindowMsgHandledType::Handled`] stops parent bubbling. The default
+    /// implementation mirrors `GameWinDefaultSystem` by ignoring the message.
+    fn system_message(
+        &mut self,
+        _window: WindowId,
+        _callback: &str,
+        _message: GwmMessage,
+        _data1: WindowMsgData,
+        _data2: WindowMsgData,
+    ) -> WindowMsgHandledType {
+        WindowMsgHandledType::Ignored
+    }
+
+    /// Dispatches one upstream `GWM_*` input message to a named callback.
+    ///
+    /// Returning [`WindowMsgHandledType::Handled`] stops parent bubbling. The
+    /// default implementation mirrors `GameWinDefaultInput` by ignoring it.
+    fn input_message(
+        &mut self,
+        _window: WindowId,
+        _callback: &str,
+        _message: GwmMessage,
+        _data1: WindowMsgData,
+        _data2: WindowMsgData,
+    ) -> WindowMsgHandledType {
+        WindowMsgHandledType::Ignored
     }
 
     /// Dispatches a window draw callback.

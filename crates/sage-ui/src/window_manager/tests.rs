@@ -373,3 +373,4 @@ fn unloading_layout_runs_shutdown_then_releases_all_windows() {
 }
 
 mod input_tests;
+mod message_tests;
