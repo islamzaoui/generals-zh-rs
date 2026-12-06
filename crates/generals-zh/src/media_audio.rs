@@ -102,6 +102,7 @@ trait AudioRuntime {
     fn register_clip(&mut self, clip: AudioClip);
     fn update(&mut self, elapsed: Duration);
     fn set_volume(&mut self, which: VolumeType, volume: f32);
+    fn apply_audio_settings(&mut self, settings: &AudioSettings);
     fn set_listener(&mut self, listener: AudioListener);
     fn set_muted(&mut self, muted: bool);
     fn pause_all(&mut self);
@@ -130,6 +131,10 @@ impl<M: AudioMixer> AudioRuntime for AudioManager<M> {
 
     fn set_volume(&mut self, which: VolumeType, volume: f32) {
         AudioManager::set_volume(self, which, volume);
+    }
+
+    fn apply_audio_settings(&mut self, settings: &AudioSettings) {
+        AudioManager::apply_audio_settings(self, settings);
     }
 
     fn set_listener(&mut self, listener: AudioListener) {
@@ -251,6 +256,9 @@ impl LauncherAudio {
         };
 
         let retail = load_retail_audio(vfs, None);
+        if let Some(settings) = &retail.settings {
+            manager.apply_audio_settings(settings);
+        }
         let mut events = 0;
         let mut mounted = 0;
         let mut paths: BTreeSet<String> = BTreeSet::new();

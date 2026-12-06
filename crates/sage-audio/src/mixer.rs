@@ -19,6 +19,7 @@ use kira::DefaultBackend;
 use kira::Tween;
 use kira::sound::PlaybackState;
 use kira::sound::static_sound::StaticSoundData;
+use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
 
 use crate::AudioError;
 use crate::event::AudioType;
@@ -92,14 +93,45 @@ pub trait AudioMixer {
     /// Changes the volume of a playing sound.
     fn set_volume(&mut self, handle: MixerHandle, volume: f32);
 
+    /// Fades a playing sound to `volume` over `duration_ms` (music crossfades); the default
+    /// implementation steps straight to the target.
+    fn fade_volume(&mut self, handle: MixerHandle, volume: f32, duration_ms: u32) {
+        let _ = duration_ms;
+        self.set_volume(handle, volume);
+    }
+
     /// Whether the backend finished (or rejected) this handle.
     fn is_finished(&self, handle: MixerHandle) -> bool;
+}
+
+/// Decodes one clip's bytes to static sound data. Kept free of the device so the decode path
+/// is testable headless, and so [`KiraMixer`] decodes each clip once and caches the result.
+pub(crate) fn decode_static(bytes: &[u8]) -> Result<StaticSoundData, String> {
+    StaticSoundData::from_cursor(std::io::Cursor::new(bytes.to_vec()))
+        .map_err(|error| error.to_string())
+}
+
+/// Duration of one clip in milliseconds (`MilesAudioManager::getFileLength`-equivalent),
+/// decoded from its header/data through the same path playback uses.
+#[must_use]
+pub fn clip_duration_ms(clip: &AudioClip) -> Option<f64> {
+    decode_static(&clip.bytes)
+        .ok()
+        .map(|data| data.duration().as_secs_f64() * 1000.0)
+}
+
+/// One live `kira` sound, static (decoded once, cached) or streaming (decoder per play).
+enum KiraHandle {
+    Static(kira::sound::static_sound::StaticSoundHandle),
+    Streaming(StreamingSoundHandle<kira::sound::FromFileError>),
 }
 
 /// `kira`-backed mixer using the platform default device.
 pub struct KiraMixer {
     manager: AudioManager<DefaultBackend>,
-    handles: BTreeMap<MixerHandle, kira::sound::static_sound::StaticSoundHandle>,
+    handles: BTreeMap<MixerHandle, KiraHandle>,
+    /// Decoded static sounds by clip path, so a repeated play never re-decodes.
+    cache: BTreeMap<String, StaticSoundData>,
     next_handle: u64,
 }
 
@@ -115,6 +147,7 @@ impl KiraMixer {
         Ok(Self {
             manager,
             handles: BTreeMap::new(),
+            cache: BTreeMap::new(),
             next_handle: 1,
         })
     }
@@ -123,6 +156,29 @@ impl KiraMixer {
         let handle = MixerHandle(self.next_handle);
         self.next_handle += 1;
         handle
+    }
+
+    /// Drops backend handles whose sound already finished, so the map cannot grow unbounded.
+    fn prune_finished(&mut self) {
+        let finished: Vec<MixerHandle> = self
+            .handles
+            .iter()
+            .filter(|(_, sound)| match sound {
+                KiraHandle::Static(sound) => sound.state() == PlaybackState::Stopped,
+                KiraHandle::Streaming(sound) => sound.state() == PlaybackState::Stopped,
+            })
+            .map(|(handle, _)| *handle)
+            .collect();
+        for handle in finished {
+            self.handles.remove(&handle);
+        }
+    }
+
+    fn tween(duration_ms: u32) -> Tween {
+        Tween {
+            duration: std::time::Duration::from_millis(u64::from(duration_ms)),
+            ..Tween::default()
+        }
     }
 }
 
@@ -137,55 +193,110 @@ fn linear_to_db(volume: f32) -> f32 {
 
 impl AudioMixer for KiraMixer {
     fn play(&mut self, clip: &AudioClip, settings: MixSettings) -> Result<MixerHandle, AudioError> {
-        let data = StaticSoundData::from_cursor(std::io::Cursor::new(clip.bytes.clone())).map_err(
-            |error| AudioError::Decode {
-                path: clip.path.clone(),
-                reason: error.to_string(),
-            },
-        )?;
-        let data = data
-            .volume(linear_to_db(settings.volume))
-            .playback_rate(f64::from(settings.pitch.max(0.01)))
-            .panning(settings.pan.clamp(-1.0, 1.0));
-        let sound = self
-            .manager
-            .play(data)
-            .map_err(|error| AudioError::Playback {
-                path: clip.path.clone(),
-                reason: error.to_string(),
-            })?;
+        self.prune_finished();
+        let volume = linear_to_db(settings.volume);
+        let pitch = f64::from(settings.pitch.max(0.01));
+        let pan = settings.pan.clamp(-1.0, 1.0);
+        let decode_error = |reason: String| AudioError::Decode {
+            path: clip.path.clone(),
+            reason,
+        };
+        let playback_error = |reason: String| AudioError::Playback {
+            path: clip.path.clone(),
+            reason,
+        };
         let handle = self.handle_for();
+        // Music and streaming events stream (the decoder reads the retained bytes
+        // incrementally, so nothing is fully decoded up front); sound effects decode once
+        // and are served from the cache on every repeat play.
+        let sound = match settings.category {
+            AudioType::Music | AudioType::Streaming => {
+                let data = StreamingSoundData::from_cursor(std::io::Cursor::new(clip.bytes.clone()))
+                    .map_err(|error| decode_error(error.to_string()))?
+                    .volume(volume)
+                    .playback_rate(pitch)
+                    .panning(pan);
+                let sound = self
+                    .manager
+                    .play(data)
+                    .map_err(|error| playback_error(error.to_string()))?;
+                KiraHandle::Streaming(sound)
+            }
+            AudioType::SoundEffect => {
+                let cached = match self.cache.get(&clip.path) {
+                    Some(data) => data.clone(),
+                    None => {
+                        let data = decode_static(&clip.bytes).map_err(decode_error)?;
+                        self.cache.insert(clip.path.clone(), data.clone());
+                        data
+                    }
+                };
+                let data = cached.volume(volume).playback_rate(pitch).panning(pan);
+                let sound = self
+                    .manager
+                    .play(data)
+                    .map_err(|error| playback_error(error.to_string()))?;
+                KiraHandle::Static(sound)
+            }
+        };
         self.handles.insert(handle, sound);
         Ok(handle)
     }
 
     fn stop(&mut self, handle: MixerHandle) {
-        if let Some(mut sound) = self.handles.remove(&handle) {
-            sound.stop(Tween::default());
+        if let Some(sound) = self.handles.remove(&handle) {
+            match sound {
+                KiraHandle::Static(mut sound) => sound.stop(Tween::default()),
+                KiraHandle::Streaming(mut sound) => sound.stop(Tween::default()),
+            }
         }
     }
 
     fn pause(&mut self, handle: MixerHandle) {
-        if let Some(sound) = self.handles.get_mut(&handle) {
-            sound.pause(Tween::default());
+        match self.handles.get_mut(&handle) {
+            Some(KiraHandle::Static(sound)) => sound.pause(Tween::default()),
+            Some(KiraHandle::Streaming(sound)) => sound.pause(Tween::default()),
+            None => {}
         }
     }
 
     fn resume(&mut self, handle: MixerHandle) {
-        if let Some(sound) = self.handles.get_mut(&handle) {
-            sound.resume(Tween::default());
+        match self.handles.get_mut(&handle) {
+            Some(KiraHandle::Static(sound)) => sound.resume(Tween::default()),
+            Some(KiraHandle::Streaming(sound)) => sound.resume(Tween::default()),
+            None => {}
         }
     }
 
     fn set_volume(&mut self, handle: MixerHandle, volume: f32) {
-        if let Some(sound) = self.handles.get_mut(&handle) {
-            sound.set_volume(linear_to_db(volume), Tween::default());
+        match self.handles.get_mut(&handle) {
+            Some(KiraHandle::Static(sound)) => {
+                sound.set_volume(linear_to_db(volume), Tween::default());
+            }
+            Some(KiraHandle::Streaming(sound)) => {
+                sound.set_volume(linear_to_db(volume), Tween::default());
+            }
+            None => {}
+        }
+    }
+
+    fn fade_volume(&mut self, handle: MixerHandle, volume: f32, duration_ms: u32) {
+        let tween = if duration_ms == 0 {
+            Tween::default()
+        } else {
+            Self::tween(duration_ms)
+        };
+        match self.handles.get_mut(&handle) {
+            Some(KiraHandle::Static(sound)) => sound.set_volume(linear_to_db(volume), tween),
+            Some(KiraHandle::Streaming(sound)) => sound.set_volume(linear_to_db(volume), tween),
+            None => {}
         }
     }
 
     fn is_finished(&self, handle: MixerHandle) -> bool {
         match self.handles.get(&handle) {
-            Some(sound) => sound.state() == PlaybackState::Stopped,
+            Some(KiraHandle::Static(sound)) => sound.state() == PlaybackState::Stopped,
+            Some(KiraHandle::Streaming(sound)) => sound.state() == PlaybackState::Stopped,
             None => true,
         }
     }
@@ -215,6 +326,15 @@ pub enum MixerCall {
         handle: MixerHandle,
         /// New linear volume.
         volume: f32,
+    },
+    /// Volume fading toward a target.
+    Fade {
+        /// Handle whose volume is fading.
+        handle: MixerHandle,
+        /// Target linear volume.
+        volume: f32,
+        /// Fade duration in milliseconds.
+        duration_ms: u32,
     },
 }
 
@@ -300,6 +420,14 @@ impl AudioMixer for RecordingMixer {
 
     fn set_volume(&mut self, handle: MixerHandle, volume: f32) {
         self.calls.push(MixerCall::Volume { handle, volume });
+    }
+
+    fn fade_volume(&mut self, handle: MixerHandle, volume: f32, duration_ms: u32) {
+        self.calls.push(MixerCall::Fade {
+            handle,
+            volume,
+            duration_ms,
+        });
     }
 
     fn is_finished(&self, handle: MixerHandle) -> bool {

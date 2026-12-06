@@ -81,6 +81,10 @@ pub struct AudioManager<M: AudioMixer> {
     all_paused: bool,
     /// Number of requests dropped because the clip was not mounted.
     pub missing_clips: u32,
+    /// Cross-event live-sound cap from `AudioSettings` sample counts, when configured.
+    pub(crate) sample_pool_cap: Option<usize>,
+    /// 3-D range-fade parameters from `AudioSettings`.
+    pub(crate) spatial: crate::settings::SpatialSettings,
 }
 
 impl<M: AudioMixer> AudioManager<M> {
@@ -113,6 +117,8 @@ impl<M: AudioMixer> AudioManager<M> {
             ambient_paused: false,
             all_paused: false,
             missing_clips: 0,
+            sample_pool_cap: None,
+            spatial: crate::settings::SpatialSettings::default(),
         }
     }
 
@@ -439,6 +445,13 @@ impl<M: AudioMixer> AudioManager<M> {
         }
         if self.does_violate_limit(&request.event) && !self.kill_lowest_priority(&request.event) {
             return Ok(None);
+        }
+        // Device sample pool: when every voice is busy, only a request that outranks a
+        // playing sound may take a slot (cross-event preemption).
+        if let Some(cap) = self.sample_pool_cap {
+            if self.playing.len() >= cap && !self.preempt_lowest_priority(&request.event) {
+                return Ok(None);
+            }
         }
 
         let handle = self.allocate_handle();

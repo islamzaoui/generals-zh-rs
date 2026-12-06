@@ -35,6 +35,7 @@ pub mod mixer;
 pub mod music;
 pub mod playback;
 pub mod policy;
+pub mod settings;
 pub mod types;
 
 #[cfg(test)]
