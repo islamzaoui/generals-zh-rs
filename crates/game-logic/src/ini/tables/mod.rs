@@ -16,6 +16,7 @@ pub mod mouse;
 pub mod object;
 pub mod object_creation_list;
 pub mod particle;
+pub mod player_template;
 pub mod science;
 pub mod special_power;
 pub mod upgrade;
