@@ -375,3 +375,43 @@ fn regular_and_score_scale_up_start_at_zero_and_advance_in_sixths() {
         assert!(!style.visual(6).hide_window_content);
     }
 }
+
+
+#[test]
+fn count_up_reverses_the_displayed_value_ticks_and_hides_at_frame_zero() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let mut score_definition = window("Score", WindowType::StaticText, "", "", "");
+    score_definition.text_label = "2500".to_owned();
+    let layout_id = ui.load_layout(&layout(vec![score_definition]), &mut recorder);
+    let score = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "ScoreCountUpReverse".to_owned(),
+        fire_once: false,
+        windows: vec![transition("Score", UiTransitionStyle::CountUp, 0)],
+    });
+
+    ui.set_transition_group("ScoreCountUpReverse", true);
+    ui.advance_transitions(10.0);
+    assert_eq!(
+        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        Some(1000)
+    );
+    assert!(!ui.window_manager().is_hidden(score));
+
+    ui.take_transition_events();
+    ui.reverse_transition_group("ScoreCountUpReverse");
+    ui.advance_transitions(1.0);
+    assert_eq!(
+        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        Some(900)
+    );
+    assert_eq!(
+        ui.take_transition_events(),
+        vec![UiTransitionEvent::PlaySound("GUIScoreScreenTick")]
+    );
+
+    ui.advance_transitions(9.0);
+    assert!(ui.transition_visual(score).is_none());
+    assert!(ui.window_manager().is_hidden(score));
+}
