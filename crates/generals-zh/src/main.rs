@@ -80,6 +80,7 @@ impl ClientApplication {
         self.audio.tick(elapsed);
         self.video.update(elapsed);
         self.ui.advance_transitions(elapsed.as_secs_f32() * 30.0);
+        self.audio.play_transition_events(self.ui.take_transition_events());
         self.decode_movie_frame();
         if self.video.stream_count() > 0 && !self.video.is_playing() {
             info!("Movie finished; closing the video stream");
