@@ -258,3 +258,123 @@ pub(super) fn mapper_config(
         flags,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use sage_w3d::{W3dVertexMaterial, W3dVertexMaterialInfo};
+
+    use super::mapper_config;
+
+    fn material(stage0: u32, args0: Option<&str>) -> W3dVertexMaterial {
+        material_both(stage0, 0, args0, None)
+    }
+    fn material_both(
+        stage0: u32,
+        stage1: u32,
+        args0: Option<&str>,
+        args1: Option<&str>,
+    ) -> W3dVertexMaterial {
+        W3dVertexMaterial {
+            name: "test".into(),
+            info: Some(W3dVertexMaterialInfo {
+                attributes: (stage0 << 16) | (stage1 << 8),
+                ambient: [0; 3],
+                diffuse: [0; 3],
+                specular: [0; 3],
+                emissive: [0; 3],
+                shininess: 1.0,
+                opacity: 1.0,
+                translucency: 0.0,
+            }),
+            mapper_args0: args0.map(str::to_owned),
+            mapper_args1: args1.map(str::to_owned),
+        }
+    }
+
+    /// Wire codes from w3d_file.h W3DVERTMAT_STAGE*_MAPPING_* (669-713)
+    /// mapped to runtime TextureMapperClass IDs (vertmaterial.cpp
+    /// Parse_Mapping_Args dispatch).
+    #[test]
+    fn every_wire_mapper_code_maps_on_both_stages() {
+        const EXPECTED: [u32; 21] = [
+            0, 3, 2, 4, 1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+        ];
+        for (wire, expected) in EXPECTED.iter().enumerate() {
+            let wire = wire as u32;
+            let stage0 = mapper_config(Some(&material(wire, None)), 0).unwrap();
+            assert_eq!(stage0.code, *expected, "stage0 wire {wire}");
+            let stage1_input = material_both(0, wire, None, None);
+            let stage1 = mapper_config(Some(&stage1_input), 1).unwrap();
+            assert_eq!(stage1.code, *expected, "stage1 wire {wire}");
+        }
+        assert!(
+            mapper_config(Some(&material(21, None)), 0).is_err(),
+            "wire 21 is not a pinned mapper"
+        );
+        assert_eq!(
+            mapper_config(Some(&material(0, None)), 2).unwrap().code,
+            0,
+            "stages beyond 1 use the UV default"
+        );
+        assert_eq!(mapper_config(None, 0).unwrap().code, 0);
+    }
+
+    #[test]
+    fn mapper_arguments_parse_numeric_and_boolean_values() {
+        // LINEAR_OFFSET (wire 4): UPerSec/VPerSec/UOffset/VOffset/ClampFix.
+        let config = mapper_config(
+            Some(&material(
+                4,
+                Some("UScale=2 VScale=3 UPerSec=0.5 VPerSec=0.25 ClampFix=true"),
+            )),
+            0,
+        )
+        .unwrap();
+        assert_eq!(config.code, 1);
+        assert_eq!(config.params, [2.0, 3.0, 0.5, 0.25]);
+        assert_eq!(config.extra, [0.0, 0.0, 1.0, 0.0]);
+
+        // GRID (wire 7): Log2Width=2 -> width 4; Last=0 -> width*width.
+        let config = mapper_config(Some(&material(7, Some("Log2Width=2 FPS=8"))), 0).unwrap();
+        assert_eq!(config.code, 9);
+        assert_eq!(config.params, [8.0, 4.0, 16.0, 0.0]);
+
+        // WS_ENVIRONMENT (wire 13) Axis=X -> extra[2] = 0.
+        let config = mapper_config(Some(&material(13, Some("Axis=X"))), 0).unwrap();
+        assert_eq!(config.code, 15);
+        assert_eq!(config.extra[2], 0.0);
+
+        // ROTATE (wire 8).
+        let config = mapper_config(
+            Some(&material(8, Some("Speed=0.5 UCenter=0.25 VCenter=0.75 UScale=2 VScale=4"))),
+            0,
+        )
+        .unwrap();
+        assert_eq!(config.code, 10);
+        assert_eq!(config.params, [0.5, 0.25, 0.75, 2.0]);
+        assert_eq!(config.extra[0], 4.0);
+
+        // BUMPENV (wire 18): ClampFix becomes the flag bit.
+        let config = mapper_config(
+            Some(&material(18, Some("BumpRotation=0.5 BumpScale=2 ClampFix=1"))),
+            0,
+        )
+        .unwrap();
+        assert_eq!(config.code, 20);
+        assert_eq!(config.params[..2], [0.5, 2.0]);
+        assert_eq!(config.flags, 1);
+
+        // EDGE (wire 17) and SINE_LINEAR_OFFSET (wire 9) argument slots.
+        let config = mapper_config(Some(&material(17, Some("UseReflect=true"))), 0).unwrap();
+        assert_eq!(config.code, 19);
+        assert_eq!(config.params[2], 1.0);
+        let config = mapper_config(
+            Some(&material(9, Some("UAmp=2 UScale=3 VScale=5"))),
+            0,
+        )
+        .unwrap();
+        assert_eq!(config.code, 11);
+        assert_eq!(config.params[0], 2.0);
+        assert_eq!(config.extra[2..], [3.0, 5.0]);
+    }
+}

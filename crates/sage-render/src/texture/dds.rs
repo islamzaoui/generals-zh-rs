@@ -229,6 +229,19 @@ mod tests {
         assert_eq!(image.format, TextureFormat::Rgba8);
         assert_eq!(image.mips[0].data, [255, 0, 0, 255, 0, 255, 0, 255]);
 
+        // 1x1 32-bit masked BGRA: LE bytes [10,20,30,40] -> RGBA [30,20,10,40].
+        let mut dds = header(
+            1,
+            1,
+            0x40,
+            b"\0\0\0\0",
+            32,
+            [0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0xff00_0000],
+        );
+        dds.extend_from_slice(&[10, 20, 30, 40]);
+        let image = decode_dds(&dds).unwrap();
+        assert_eq!(image.mips[0].data, [30, 20, 10, 40]);
+
         // 1x1 24-bit BGR-stored masks R=0xFF0000 G=0xFF00 B=0xFF, LE pixel blue.
         let mut dds = header(1, 1, 0x40, b"\0\0\0\0", 24, [0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0]);
         dds.extend_from_slice(&[255, 0, 0]);

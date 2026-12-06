@@ -185,3 +185,81 @@ impl GpuMaterialBatch {
         self.pass_index
     }
 }
+
+#[cfg(test)]
+mod vertex_color_tests {
+    use sage_w3d::W3dVertexMaterialInfo;
+
+    use super::{MaterialColorUsage, material_vertex_colors};
+
+    fn info() -> W3dVertexMaterialInfo {
+        W3dVertexMaterialInfo {
+            attributes: 0,
+            ambient: [255, 0, 0],
+            diffuse: [0, 255, 0],
+            specular: [0; 3],
+            emissive: [0, 0, 255],
+            shininess: 1.0,
+            opacity: 0.5,
+            translucency: 0.0,
+        }
+    }
+    fn usage(diffuse: bool, ambient: bool, emissive: bool) -> MaterialColorUsage {
+        MaterialColorUsage {
+            diffuse,
+            ambient,
+            emissive,
+        }
+    }
+
+    #[test]
+    fn dcg_and_dig_combinations_follow_post_load_rules() {
+        // DIG multiplies into DCG first: (255,128,0)*(128,255,255)/255^2.
+        let dcg = Some([255, 128, 0, 255]);
+        let dig = Some([128, 255, 255]);
+        let combined = [128.0 / 255.0, 128.0 / 255.0, 0.0];
+
+        // Diffuse-only: DCG*DIG * material diffuse (green); opacity scales alpha.
+        let result = material_vertex_colors(Some(info()), dcg, dig, usage(true, false, false));
+        assert_eq!(result.diffuse, [0.0, combined[1], 0.0, 0.5]);
+
+        // Ambient-only: DCG*DIG feeds ambient scaled by material ambient.
+        let result = material_vertex_colors(Some(info()), dcg, dig, usage(false, true, false));
+        assert_eq!(result.ambient, [combined[0] * 0.5, 0.0, 0.0]);
+        assert_eq!(result.diffuse, [0.0, 1.0, 0.0, 0.5]);
+
+        // Diffuse+ambient: combined array drives both channels.
+        let result = material_vertex_colors(Some(info()), dcg, dig, usage(true, true, false));
+        assert_eq!(result.diffuse, [0.0, combined[1], 0.0, 0.5]);
+        // The ambient copy is taken after the diffuse multiply, so it carries
+        // the same diffuse-scaled values as result.diffuse.
+        assert_eq!(result.ambient, [0.0, combined[1], 0.0]);
+
+        // Emissive-only: combined array * material emissive (blue).
+        let result = material_vertex_colors(Some(info()), dcg, dig, usage(false, false, true));
+        assert_eq!(result.diffuse, [0.0, 0.0, 0.0, 0.5]);
+
+        // Other combinations keep the combined array as diffuse only.
+        let result = material_vertex_colors(Some(info()), dcg, dig, usage(true, true, true));
+        assert_eq!(result.diffuse[..3], combined);
+        assert_eq!(result.ambient, [1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn without_dcg_the_material_channels_are_kept_and_dig_is_ignored() {
+        let result = material_vertex_colors(
+            Some(info()),
+            None,
+            Some([255, 255, 255]),
+            usage(true, true, true),
+        );
+        assert_eq!(result.diffuse, [0.0, 1.0, 0.0, 0.5]);
+        assert_eq!(result.ambient, [1.0, 0.0, 0.0]);
+        assert_eq!(result.emissive, [0.0, 0.0, 1.0]);
+
+        let result = material_vertex_colors(None, None, None, usage(false, false, false));
+        assert_eq!(result.diffuse, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(result.ambient, [1.0; 3]);
+        assert_eq!(result.emissive, [0.0; 3]);
+    }
+}
