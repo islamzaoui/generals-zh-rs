@@ -44,7 +44,7 @@ pub(super) fn resolve(
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 pub(super) fn visual(geometry: Geometry, frame: u32) -> ControlBarArrowVisual {
     let frame = frame.min(22);
-    let travel_frame = frame.min(16);
+    let travel_frame = frame.min(15);
     let y = geometry
         .start_y
         .saturating_add((geometry.increment_y * travel_frame as f32).round() as i32);
