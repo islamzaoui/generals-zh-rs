@@ -90,7 +90,7 @@ pub(super) fn append_control_visuals(
                 detail::draw_list_box(
                     batches,
                     bounds,
-                    gadget.list_box_items().unwrap_or_default(),
+                    gadget,
                     gadget.list_box_config(),
                     gadget.list_box_selection().unwrap_or_default(),
                     gadget.list_box_scroll_offset().unwrap_or(0),
