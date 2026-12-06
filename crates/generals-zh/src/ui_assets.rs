@@ -106,6 +106,17 @@ impl UiImageAssets {
             .and_then(|name| self.images.get(name))
     }
 
+    /// Resolves the selected scheme's GenArrow and converts its atlas entry to UI transition data.
+    #[must_use]
+    pub fn control_bar_arrow_config(
+        &self,
+        player_side: &str,
+        use_small: bool,
+    ) -> Option<game_client::ControlBarArrowImage> {
+        self.control_bar_arrow(player_side, use_small)
+            .and_then(game_client::ControlBarArrowImage::from_mapped_image)
+    }
+
     /// Returns all loaded ControlBarScheme definitions in upstream load order.
     #[must_use]
     pub fn control_bar_schemes(&self) -> &[ControlBarSchemeDefinition] {
