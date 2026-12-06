@@ -121,7 +121,12 @@ impl TransitionGroupState {
                         main_menu_grow_source,
                         control_bar_arrow,
                         visual: if definition.frame_delay == 0 && valid {
-                            definition.style.visual(0)
+                            let mut visual = definition.style.visual(0);
+                            if definition.style == UiTransitionStyle::ControlBarArrow {
+                                visual.control_bar_arrow = control_bar_arrow
+                                    .map(|geometry| control_bar_arrow::visual(geometry, 0));
+                            }
+                            visual
                         } else {
                             UiTransitionVisual::default()
                         },
@@ -181,6 +186,12 @@ impl TransitionGroupState {
             } else {
                 window.style.visual(0)
             };
+            if window.style == UiTransitionStyle::ControlBarArrow {
+                let frame = if self.direction > 0 { window.frame_length } else { 0 };
+                window.visual.control_bar_arrow = window
+                    .control_bar_arrow
+                    .map(|geometry| control_bar_arrow::visual(geometry, frame));
+            }
             window.started = true;
             window.finished = true;
         }
@@ -349,7 +360,7 @@ impl TransitionHandler {
             self.rebuild_visuals();
             return;
         }
-        let next = self.create_group(name, manager);
+        let next = self.create_group(name, manager, control_bar_arrow_image);
         if let Some(current) = self.current.as_mut() {
             if !current.fire_once && current.direction > 0 {
                 current.reverse(manager, false);
@@ -390,7 +401,7 @@ impl TransitionHandler {
             pending.skip();
         }
         self.collect_visibility_changes();
-        self.current = self.create_group(name, manager);
+        self.current = self.create_group(name, manager, control_bar_arrow_image);
         if let Some(current) = self.current.as_mut() {
             current.skip();
             current.reverse(manager, true);
