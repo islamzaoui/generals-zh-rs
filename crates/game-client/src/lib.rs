@@ -20,7 +20,7 @@ use sage_render::{
     GpuMaterialBatch, GpuMesh, GpuTexture, GpuTextureSet, MeshDraw, RenderError, RenderLighting,
     RenderPassKind, RenderScene, W3dPose, WgpuRenderer, decode_dds, decode_tga,
 };
-use sage_vfs::VirtualFileSystem;
+use sage_vfs::{VirtualFileSystem, normalize_vfs_path};
 use winit::{dpi::PhysicalSize, window::Window};
 
 /// Uploaded geometry and textures for one decoded W3D mesh.
@@ -94,12 +94,17 @@ impl GameClientRenderer {
     /// Decodes and uploads every material pass and referenced TGA/DDS texture.
     ///
     /// Texture paths are resolved through the same mounted virtual filesystem
-    /// used for retail game assets and mods. Repeated texture names are only
-    /// decoded and uploaded once.
+    /// used for retail game assets and mods, with `Art/Textures/` prefix and
+    /// basename-search parity with upstream `W3DFileSystem.cpp` `Set_Name`
+    /// (GeneralsMD GameClient) and the UI texture resolver. Repeated texture
+    /// names are only decoded and uploaded once.
+    ///
+    /// A referenced texture that cannot be resolved, decoded, or uploaded no
+    /// longer fails the whole mesh: it is left out of the cache and binds the
+    /// renderer's checker fallback texture at render time.
     ///
     /// # Errors
-    /// Returns an error for malformed W3D geometry, missing referenced textures,
-    /// unsupported image encodings, or GPU upload failures.
+    /// Returns an error for malformed W3D geometry or invalid material passes.
     pub fn prepare_w3d_mesh(
         &self,
         mesh: &sage_w3d::W3dMesh,
@@ -118,33 +123,30 @@ impl GameClientRenderer {
                 if textures.contains_key(name) {
                     continue;
                 }
-                let bytes = vfs
-                    .read(name)
-                    .map_err(|error| {
-                        RenderError::Texture(format!("could not read W3D texture {name}: {error}"))
-                    })?
-                    .ok_or_else(|| {
-                        RenderError::Texture(format!(
-                            "W3D texture {name} is not mounted in the virtual filesystem"
-                        ))
-                    })?;
+                // Missing/undecodable textures fall back to the renderer's
+                // checker texture instead of failing the whole mesh.
+                let Some(path) = resolve_w3d_texture_path(vfs, name) else {
+                    continue;
+                };
+                let Ok(Some(bytes)) = vfs.read(&path) else {
+                    continue;
+                };
                 let decoded = if bytes.starts_with(b"DDS ") {
                     decode_dds(&bytes)
                 } else {
-                    decode_tga(&bytes)
-                }
-                .map_err(|error| {
-                    RenderError::Texture(format!("could not decode W3D texture {name}: {error}"))
-                })?;
+                    decode_tga(&bytes).or_else(|_| decode_dds(&bytes))
+                };
+                let Ok(decoded) = decoded else {
+                    continue;
+                };
                 let attributes = mesh
                     .textures
                     .iter()
                     .find(|texture| texture.name == *name)
                     .and_then(|texture| texture.attributes);
-                textures.insert(
-                    name.to_owned(),
-                    self.renderer.upload_w3d_texture(&decoded, attributes)?,
-                );
+                if let Ok(texture) = self.renderer.upload_w3d_texture(&decoded, attributes) {
+                    textures.insert(name.to_owned(), texture);
+                }
             }
         }
         Ok(PreparedW3dMesh { batches, textures })
@@ -275,7 +277,9 @@ impl GameClientRenderer {
         lighting: RenderLighting,
         overlay_sprites: &[MeshDraw<'_>],
     ) -> Result<(), RenderError> {
-        let white = self.renderer.white_texture();
+        // Stages whose texture failed to resolve/decode bind the checker
+        // fallback rather than disappearing or failing the frame.
+        let white = self.renderer.checker_texture();
         let mut texture_sets = Vec::<GpuTextureSet>::new();
         let mut queued = Vec::new();
 
@@ -396,6 +400,61 @@ impl GameClientRenderer {
     }
 }
 
+/// Candidate VFS paths for a W3D texture name, in resolution order.
+///
+/// Parity with GeneralsMD `W3DFileSystem.cpp` `Set_Name` (image files are
+/// looked up under `Art/Textures/`, `TGA_DIR_PATH`) and the existing UI
+/// `resolve_texture_path`: exact name first, extension completion when the
+/// name has none, then the `Art/Textures/`-prefixed basename.
+fn w3d_texture_candidates(name: &str) -> Vec<String> {
+    let requested = normalize_vfs_path(name);
+    if requested.is_empty() {
+        return Vec::new();
+    }
+    let basename = requested.rsplit('/').next().unwrap_or(&requested);
+    let has_extension = basename.contains('.');
+    let mut candidates = vec![requested.clone()];
+    if !has_extension {
+        candidates.push(format!("{requested}.tga"));
+        candidates.push(format!("{requested}.dds"));
+    }
+    candidates.push(format!("art/textures/{basename}"));
+    if !has_extension {
+        candidates.push(format!("art/textures/{basename}.tga"));
+        candidates.push(format!("art/textures/{basename}.dds"));
+    }
+    candidates.dedup();
+    candidates
+}
+
+/// Resolves a W3D texture name against the mounted VFS: direct candidate
+/// paths first, then a case-insensitive basename search over mounted paths.
+fn resolve_w3d_texture_path(vfs: &VirtualFileSystem, name: &str) -> Option<String> {
+    let candidates = w3d_texture_candidates(name);
+    if candidates.is_empty() {
+        return None;
+    }
+    if let Some(path) = candidates.iter().find(|candidate| vfs.exists(candidate)) {
+        return Some(path.clone());
+    }
+    let filename = candidates[0].rsplit('/').next()?;
+    let has_extension = filename.contains('.');
+    let wanted: Vec<String> = if has_extension {
+        vec![filename.to_owned()]
+    } else {
+        vec![format!("{filename}.tga"), format!("{filename}.dds")]
+    };
+    vfs.virtual_paths()
+        .find(|path| {
+            wanted.iter().any(|name| {
+                path.rsplit('/')
+                    .next()
+                    .is_some_and(|entry| entry.eq_ignore_ascii_case(name))
+            })
+        })
+        .map(str::to_owned)
+}
+
 /// High-level menu screen states.
 ///
 /// Online and Network are intentionally separate destinations: Online is the Steam-powered
@@ -428,11 +487,32 @@ impl MenuScreen {
 
 #[cfg(test)]
 mod tests {
-    use super::MenuScreen;
+    use super::{MenuScreen, w3d_texture_candidates};
 
     #[test]
     fn multiplayer_opens_online_without_replacing_network() {
         assert_eq!(MenuScreen::multiplayer_destination(), MenuScreen::Online);
         assert_ne!(MenuScreen::multiplayer_destination(), MenuScreen::Network);
+    }
+
+    #[test]
+    fn w3d_texture_candidates_prefer_exact_then_art_textures_basename() {
+        assert_eq!(
+            w3d_texture_candidates("Some\\Path\\Rock.TGA"),
+            vec!["some/path/rock.tga", "art/textures/rock.tga"]
+        );
+        assert_eq!(
+            w3d_texture_candidates("rock"),
+            vec![
+                "rock",
+                "rock.tga",
+                "rock.dds",
+                "art/textures/rock",
+                "art/textures/rock.tga",
+                "art/textures/rock.dds"
+            ]
+        );
+        assert!(w3d_texture_candidates("").is_empty());
+        assert!(w3d_texture_candidates("../escape.tga").is_empty());
     }
 }
