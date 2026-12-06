@@ -17,6 +17,10 @@ use winit::{
 
 use crate::PlatformError;
 
+mod pacing;
+
+use pacing::WaitDecision;
+
 /// Returns true for a zero (minimized) physical size.
 ///
 /// A minimized window reports `0x0`; forwarding that size to a renderer or
@@ -215,24 +219,23 @@ struct WindowApplication<H> {
 impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
         if matches!(cause, StartCause::ResumeTimeReached { .. }) {
-            if !self.minimized {
+            let (request_redraw, advanced) = pacing::on_resume_time_reached(
+                self.minimized,
+                self.next_redraw,
+                self.config.frame_interval,
+                Instant::now(),
+            );
+            self.next_redraw = advanced;
+            if request_redraw {
                 if let Some(window) = self.window.as_ref() {
                     window.request_redraw();
-                }
-            }
-            if let (Some(interval), Some(next_redraw)) =
-                (self.config.frame_interval, self.next_redraw.as_mut())
-            {
-                let now = Instant::now();
-                while *next_redraw <= now {
-                    *next_redraw += interval;
                 }
             }
         }
     }
 
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_some() {
+        if !pacing::should_create_window(self.window.is_some()) {
             return;
         }
 
@@ -314,7 +317,9 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         }
         self.handler
             .window_event_with_loop(event_loop, window, &event);
-        if matches!(event, WindowEvent::CloseRequested) && self.handler.close_requested() {
+        if matches!(event, WindowEvent::CloseRequested)
+            && pacing::should_exit_on_close(self.handler.close_requested())
+        {
             event_loop.exit();
         }
     }
@@ -334,16 +339,19 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         if let Some(window) = self.window.as_ref() {
             self.handler.about_to_wait_with_loop(event_loop, window);
         }
-        if self.handler.exit_requested() {
-            event_loop.exit();
-        } else if let Some(next_redraw) = self.next_redraw {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(next_redraw));
+        match pacing::decide_about_to_wait(self.handler.exit_requested(), self.next_redraw) {
+            WaitDecision::Exit => event_loop.exit(),
+            WaitDecision::WaitUntil(deadline) => {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
+            }
+            WaitDecision::Wait => {}
         }
     }
 
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.handler.suspended();
         self.window = None;
+        self.minimized = false;
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
