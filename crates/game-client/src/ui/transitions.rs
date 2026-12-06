@@ -32,10 +32,12 @@ struct TransitionGroupState {
     windows: Vec<WindowTransitionState>,
     current_frame: f32,
     direction: i8,
+    visibility_changes: Vec<(WindowId, bool)>,
 }
 
 impl TransitionGroupState {
     fn new(definition: &UiTransitionGroupDefinition, manager: &WindowManager) -> Self {
+        let mut visibility_changes = Vec::new();
         let windows = definition
             .windows
             .iter()
@@ -51,6 +53,16 @@ impl TransitionGroupState {
                                 .map(|window| window.definition().text_label.as_str())
                         })
                         .unwrap_or_default();
+                    let text_on_frame_valid = if definition.style == UiTransitionStyle::TextOnFrame {
+                        if manager.is_hidden(window) {
+                            false
+                        } else {
+                            visibility_changes.push((window, true));
+                            true
+                        }
+                    } else {
+                        true
+                    };
                     let (frame_length, count_up_target, count_up_step, valid) =
                         match definition.style {
                             UiTransitionStyle::TextType => (
@@ -87,8 +99,8 @@ impl TransitionGroupState {
                         } else {
                             UiTransitionVisual::default()
                         },
-                        started: definition.frame_delay == 0 && valid,
-                        finished: !valid,
+                        started: definition.frame_delay == 0 && valid && text_on_frame_valid,
+                        finished: !valid || !text_on_frame_valid,
                     }
                 })
             })
@@ -99,6 +111,7 @@ impl TransitionGroupState {
             windows,
             current_frame: 0.0,
             direction: 1,
+            visibility_changes,
         }
     }
 
@@ -125,6 +138,9 @@ impl TransitionGroupState {
 
     fn skip(&mut self) {
         for window in &mut self.windows {
+            if window.style == UiTransitionStyle::TextOnFrame && !window.finished {
+                self.visibility_changes.push((window.window, self.direction < 0));
+            }
             window.visual = if self.direction > 0 {
                 window.style.visual(window.frame_length)
             } else {
@@ -171,6 +187,13 @@ impl TransitionGroupState {
                         );
                     }
                 }
+                if window.style == UiTransitionStyle::TextOnFrame
+                    && ((self.direction > 0 && local >= length)
+                        || (self.direction < 0 && local <= 0))
+                {
+                    self.visibility_changes
+                        .push((window.window, self.direction < 0));
+                }
                 window.started = true;
                 if self.direction > 0 && local >= length {
                     window.finished = true;
@@ -202,6 +225,7 @@ pub(super) struct TransitionHandler {
     draw_current: Option<TransitionGroupState>,
     draw_secondary: Option<TransitionGroupState>,
     visuals: BTreeMap<WindowId, UiTransitionVisual>,
+    visibility_changes: Vec<(WindowId, bool)>,
 }
 
 impl TransitionHandler {
@@ -209,6 +233,20 @@ impl TransitionHandler {
         self.definitions
             .get(&name.to_ascii_lowercase())
             .map(|definition| TransitionGroupState::new(definition, manager))
+    }
+
+    fn collect_visibility_changes(&mut self) {
+        if let Some(current) = self.current.as_mut() {
+            self.visibility_changes.append(&mut current.visibility_changes);
+        }
+        if let Some(pending) = self.pending.as_mut() {
+            self.visibility_changes.append(&mut pending.visibility_changes);
+        }
+    }
+
+    fn take_visibility_changes(&mut self) -> Vec<(WindowId, bool)> {
+        self.collect_visibility_changes();
+        std::mem::take(&mut self.visibility_changes)
     }
 
     fn set_group(&mut self, name: &str, immediate: bool, manager: &WindowManager) {
@@ -225,8 +263,10 @@ impl TransitionHandler {
             if let Some(current) = self.current.as_mut() {
                 current.skip();
             }
+            self.collect_visibility_changes();
             self.current = self.create_group(name, manager);
             self.pending = None;
+            self.collect_visibility_changes();
             self.rebuild_visuals();
             return;
         }
@@ -236,9 +276,11 @@ impl TransitionHandler {
                 current.reverse();
             }
             self.pending = next;
+            self.collect_visibility_changes();
             return;
         }
         self.current = next;
+        self.collect_visibility_changes();
         self.rebuild_visuals();
     }
 
@@ -263,12 +305,14 @@ impl TransitionHandler {
         if let Some(pending) = self.pending.as_mut() {
             pending.skip();
         }
+        self.collect_visibility_changes();
         self.current = self.create_group(name, manager);
         if let Some(current) = self.current.as_mut() {
             current.skip();
             current.reverse();
         }
         self.pending = None;
+        self.collect_visibility_changes();
         self.rebuild_visuals();
     }
 
@@ -286,8 +330,10 @@ impl TransitionHandler {
             if let Some(current) = self.current.as_mut() {
                 current.skip();
             }
+            self.collect_visibility_changes();
             self.current = self.pending.take();
         }
+        self.collect_visibility_changes();
         self.rebuild_visuals();
     }
 
@@ -296,6 +342,7 @@ impl TransitionHandler {
         self.draw_current = self.current.clone();
         let finished_fire_once = if let Some(current) = self.current.as_mut() {
             current.update(delta_frames);
+            self.visibility_changes.append(&mut current.visibility_changes);
             current.is_finished() && current.fire_once
         } else {
             false
@@ -356,24 +403,36 @@ impl GameClientUi {
             .insert(definition.name.to_ascii_lowercase(), definition);
     }
 
+    fn apply_transition_visibility_changes(&mut self) {
+        for (window, hidden) in self.transitions.take_visibility_changes() {
+            if let Err(failure) = self.windows.set_hidden(window, hidden) {
+                tracing::warn!(window = window.get(), %failure, "Could not apply transition window visibility");
+            }
+        }
+    }
+
     /// Starts a named group or queues it behind the active group.
     pub fn set_transition_group(&mut self, name: &str, immediate: bool) {
         self.transitions.set_group(name, immediate, &self.windows);
+        self.apply_transition_visibility_changes();
     }
 
     /// Reverses the active group, cancels a pending group, or replays a group in reverse.
     pub fn reverse_transition_group(&mut self, name: &str) {
         self.transitions.reverse_group(name, &self.windows);
+        self.apply_transition_visibility_changes();
     }
 
     /// Removes a current or pending transition group.
     pub fn remove_transition_group(&mut self, name: &str, skip_pending: bool) {
         self.transitions.remove_group(name, skip_pending);
+        self.apply_transition_visibility_changes();
     }
 
     /// Advances active transitions by a count of 30-Hz logical UI frames.
     pub fn advance_transitions(&mut self, delta_frames: f32) {
         self.transitions.update(delta_frames);
+        self.apply_transition_visibility_changes();
     }
 
     /// Returns the active transition visual for a window, if one is running.
