@@ -235,3 +235,13 @@ The in-flight Phase 3 work now builds and passes the workspace tests (428 passin
 - `font.rs` was split (`DisplayString` in `font/display_string.rs`), and `window_manager/input.rs` was split (event types in `input/event.rs`, GWM mapping in `input/gwm.rs`); every file is under 500 lines.
 
 Still open and not checked in `plan.md`: `game-logic` has 51 clippy errors (Phase 4 scope), which blocks the clippy run for `game-client`, `generals-zh`, and the other downstream crates until it is fixed. The W3D model/animation cursor and the retail shell-map scene need the retail assets and the `sage-w3d` model path, and the Bink video codec is proprietary and cannot be ported.
+
+### Phase 1–3 engine audit (2026-12-06)
+
+Audited the engine phases against the pinned upstream commit `1f876ba4bf6e582a6d50e37b6ebc715f2a573137`. Checks that pass: `cargo test --workspace` (all suites green), `scripts/check-file-length.sh` and `scripts/check-provenance.sh` (OK), and `cargo clippy` with zero warnings in every `sage-*` crate. Warnings remain only in `game-logic`, `game-client`, and `generals-zh`.
+
+Confirmed matches: the 61 INI block names equal the upstream `INI.cpp` parser table exactly. Audio policy functions (`shouldPlayLocally`, `doesViolateLimit`, `isPlayingLowerPriority`, and related) are present. GameData has 382 fields, the same count as upstream.
+
+Gaps found, now tracked as open sub-items under Phases 1–3 in `plan.md`: no EAC/NoxLZH decompression (needed by `DataChunk` for compressed maps); about 30 blocks have no typed handler by name search (`game-logic` types about 18 families); two GameData field-set differences; W3D typed decoders missing for about fifteen chunk families; `ANIMATED` windows, `HeaderTemplate`, IME, and window video not ported; a non-upstream `Data/Generals.csf` fallback in GameText; VFS precedence not yet checked against upstream device code.
+
+Unchecked 1.2, 1.3, 1.4, 2.2, and 3.1 (and added sub-items) because their gaps are open. The 1.4 line now points to the typed tables in `game-logic` (1.5.3) instead of claiming only five typed blocks.
