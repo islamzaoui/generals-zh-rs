@@ -1,6 +1,5 @@
 //! Multi-column list-box cell data and layout.
 
-use super::ListBoxState;
 use super::super::{Gadget, GadgetBehavior, GadgetError};
 use crate::window_style::ColorRgba;
 
