@@ -231,11 +231,7 @@ impl TransitionGroupState {
                     &mut self.visibility_changes,
                 );
                 if window.style == UiTransitionStyle::ControlBarArrow {
-                    let frame = if self.direction > 0 {
-                        local_frame
-                    } else {
-                        22_u32.saturating_sub(local_frame)
-                    };
+                    let frame = local_frame;
                     window.visual.control_bar_arrow =
                         window.control_bar_arrow.map(|geometry| control_bar_arrow::visual(geometry, frame));
                 }
@@ -306,7 +302,12 @@ pub(super) struct TransitionHandler {
 }
 
 impl TransitionHandler {
-    fn create_group(&self, name: &str, manager: &WindowManager) -> Option<TransitionGroupState> {
+    fn create_group(
+        &self,
+        name: &str,
+        manager: &WindowManager,
+        control_bar_arrow_image: Option<&ControlBarArrowImage>,
+    ) -> Option<TransitionGroupState> {
         self.definitions
             .get(&name.to_ascii_lowercase())
             .map(|definition| TransitionGroupState::new(definition, manager, control_bar_arrow_image))
@@ -342,7 +343,7 @@ impl TransitionHandler {
                 current.skip();
             }
             self.collect_visibility_changes();
-            self.current = self.create_group(name, manager);
+            self.current = self.create_group(name, manager, control_bar_arrow_image);
             self.pending = None;
             self.collect_visibility_changes();
             self.rebuild_visuals();
@@ -362,7 +363,12 @@ impl TransitionHandler {
         self.rebuild_visuals();
     }
 
-    fn reverse_group(&mut self, name: &str, manager: &WindowManager) {
+    fn reverse_group(
+        &mut self,
+        name: &str,
+        manager: &WindowManager,
+        control_bar_arrow_image: Option<&ControlBarArrowImage>,
+    ) {
         let key = name.to_ascii_lowercase();
         if !self.definitions.contains_key(&key) {
             return;
