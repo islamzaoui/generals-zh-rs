@@ -1,7 +1,7 @@
 //! GPU vertex/index buffers and per-mesh uniform bind groups.
 //!
 //! Ported from: Core/Libraries/Source/WWVegas/WW3D2/meshgeometry.cpp and
-//! `.../WW3D2/meshmatdesc.cpp` at the pinned upstream revision.
+//! `GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/meshmatdesc.cpp` at the pinned upstream revision.
 
 use glam::Mat4;
 use wgpu::util::DeviceExt;

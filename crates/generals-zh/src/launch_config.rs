@@ -1,7 +1,7 @@
 //! Launch configuration resolution: command line, `Options.ini`, and `GameData` defaults.
 //!
 //! Ported from: `GeneralsMD/Code/Main/WinMain.cpp` (`main`'s command-line handling) and
-//! `Core/GameEngine/Source/Common/GlobalData.cpp` (`GlobalData::init` reading
+//! `GeneralsMD/Code/GameEngine/Source/Common/GlobalData.cpp` (`GlobalData::init` reading
 //! `g_globalData`, then the command line overrides).
 //!
 //! The launcher resolves the three layers once, before the window exists, and hands the result to

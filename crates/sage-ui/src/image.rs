@@ -1,7 +1,7 @@
 //! MappedImage atlas regions and the engine image collection.
 //!
 //! Ported from Core/GameEngine/Source/GameClient/System/Image.cpp,
-//! Image.h, and Common/INI/INIMappedImage.cpp.
+//! Image.h, and Core/GameEngine/Source/Common/INI/INIMappedImage.cpp.
 
 use std::collections::BTreeMap;
 

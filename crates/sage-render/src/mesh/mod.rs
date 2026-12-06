@@ -2,7 +2,8 @@
 //!
 //! Vertex-material mapper decoding is ported from
 //! `external/generals-game-code/Core/Libraries/Source/WWVegas/WW3D2/vertmaterial.cpp`
-//! and mapper parameter semantics from `.../WW3D2/mapper.cpp` at the pinned upstream revision.
+//! and mapper parameter semantics from
+//! `Core/Libraries/Source/WWVegas/WW3D2/mapper.cpp` at the pinned upstream revision.
 
 mod gpu_mesh;
 mod gpu_mesh_w3d;

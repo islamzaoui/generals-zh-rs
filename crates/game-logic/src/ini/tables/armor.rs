@@ -2,7 +2,7 @@
 //!
 //! Ported from: `GeneralsMD/Code/GameEngine/Source/GameLogic/Object/Armor.cpp`
 //! (`ArmorStore::parseArmorDefinition`, `ArmorTemplate::parseArmorCoefficients`) and
-//! `Core/GameEngine/Include/GameLogic/Armor.h`.
+//! `GeneralsMD/Code/GameEngine/Include/GameLogic/Armor.h`.
 
 use crate::ini::block::{FieldSpec, IniBlockDef};
 use crate::ini::enums::{DAMAGE_TYPE_COUNT, DamageType, IniEnum};
