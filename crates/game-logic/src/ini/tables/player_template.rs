@@ -234,9 +234,26 @@ mod tests {
 
     #[test]
     fn parses_player_side_observer_and_client_asset_fields() {
-        let store = parse(
-            "PlayerTemplate FactionAmerica\nSide = America\nBaseSide = America\nPlayableSide = Yes\nDisplayName = GUI:America\nStartingBuilding = AmericaCommandCenter\nIsObserver = No\nSideIconImage = AmericaSideIcon\nGeneralImage = AmericaGeneral\nBeaconName = AmericaBeacon\nIntrinsicSciencePurchasePoints = 5\nIntrinsicSciences = SCIENCE_A SCIENCE_B\nEnd\nPlayerTemplate FactionObserver\nSide = Observer\nIsObserver = Yes\nEnd\n",
-        );
+        let source = r"
+PlayerTemplate FactionAmerica
+  Side = America
+  BaseSide = America
+  PlayableSide = Yes
+  DisplayName = GUI:America
+  StartingBuilding = AmericaCommandCenter
+  IsObserver = No
+  SideIconImage = AmericaSideIcon
+  GeneralImage = AmericaGeneral
+  BeaconName = AmericaBeacon
+  IntrinsicSciencePurchasePoints = 5
+  IntrinsicSciences = SCIENCE_A SCIENCE_B
+End
+PlayerTemplate FactionObserver
+  Side = Observer
+  IsObserver = Yes
+End
+";
+        let store = parse(source);
         let america = store.find_playable_side("america").unwrap();
         assert_eq!(america.name, "FactionAmerica");
         assert_eq!(america.definition.base_side, "America");
@@ -259,7 +276,13 @@ mod tests {
     #[test]
     fn unknown_fields_remain_in_raw_block_and_are_reported_without_loss() {
         let store = parse(
-            "PlayerTemplate FactionChina\nSide = China\nStartMoney = 5000\nProductionCostChange = INFANTRY 90%\nEnd\n",
+            r"
+PlayerTemplate FactionChina
+  Side = China
+  StartMoney = 5000
+  ProductionCostChange = INFANTRY 90%
+End
+",
         );
         let record = store.find_by_name("FactionChina").unwrap();
         assert_eq!(record.unknown_fields.len(), 2);
@@ -273,7 +296,19 @@ mod tests {
     #[test]
     fn duplicate_template_name_updates_the_first_store_entry() {
         let store = parse(
-            "PlayerTemplate FactionAmerica\nSide = America\nPlayableSide = Yes\nEnd\nPlayerTemplate FactionChina\nSide = China\nEnd\nPlayerTemplate factionamerica\nSide = AmericaUpdated\nPlayableSide = Yes\nEnd\n",
+            r"
+PlayerTemplate FactionAmerica
+  Side = America
+  PlayableSide = Yes
+End
+PlayerTemplate FactionChina
+  Side = China
+End
+PlayerTemplate factionamerica
+  Side = AmericaUpdated
+  PlayableSide = Yes
+End
+",
         );
         assert_eq!(store.templates().len(), 2);
         assert_eq!(store.templates()[0].name, "factionamerica");
