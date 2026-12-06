@@ -112,6 +112,7 @@ trait AudioRuntime {
     fn pause_all(&mut self);
     fn resume_all(&mut self);
     fn play_named(&mut self, name: &str) -> bool;
+    fn play_movie_pcm(&mut self, samples: &[i16], sample_rate: u32, channels: u16) -> bool;
     fn add_music_track(&mut self, track: &str);
     #[allow(dead_code)]
     fn music_track_count(&self) -> usize;
@@ -170,6 +171,11 @@ impl<M: AudioMixer> AudioRuntime for AudioManager<M> {
             self.play(AudioRequest::new(event).from_owner(0, Affiliation::Local)),
             Ok(Some(_))
         )
+    }
+
+    fn play_movie_pcm(&mut self, samples: &[i16], sample_rate: u32, channels: u16) -> bool {
+        // Gating (muted/paused/speech layer) and the speech volume live in the manager.
+        matches!(self.play_pcm(samples, sample_rate, channels), Ok(Some(_)))
     }
 
     fn add_music_track(&mut self, track: &str) {
@@ -382,6 +388,12 @@ impl LauncherAudio {
     /// Plays one named event registered from the mounted SoundEffects.ini table.
     pub fn play_named(&mut self, name: &str) -> bool {
         self.manager.play_named(name)
+    }
+
+    /// Plays one decoded movie-audio PCM chunk at the speech volume. Returns false when
+    /// muted/paused (focus loss), the speech layer is off, or the chunk is unusable.
+    pub fn play_movie_pcm(&mut self, samples: &[i16], sample_rate: u32, channels: u16) -> bool {
+        self.manager.play_movie_pcm(samples, sample_rate, channels)
     }
 
     /// Plays sound effects emitted by the WND transition scheduler.

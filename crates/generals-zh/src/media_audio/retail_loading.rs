@@ -347,6 +347,20 @@ mod tests {
     }
 
     #[test]
+    fn movie_pcm_reaches_the_recording_mixer_and_mute_blocks_it() {
+        let vfs = VirtualFileSystem::default();
+        let mut audio = LauncherAudio::start_with_preferences(false, &vfs, None);
+        assert!(!audio.is_device_backed(), "enabled=false uses the recording mixer");
+
+        assert!(audio.play_movie_pcm(&[0i16; 800], 8000, 1), "unmuted chunk plays");
+        audio.set_focused(false);
+        assert!(!audio.play_movie_pcm(&[0i16; 800], 8000, 1), "focus-loss mute drops chunks");
+        audio.set_focused(true);
+        assert!(audio.play_movie_pcm(&[0i16; 800], 8000, 1), "refocus resumes playback");
+        assert!(!audio.play_movie_pcm(&[], 8000, 1), "empty chunk is refused");
+    }
+
+    #[test]
     fn localized_files_win_when_they_exist() {
         let (_assets, vfs) = assets(&[
             ("Data/Audio/SoundEffects/beep.wav", b"generic"),

@@ -83,8 +83,17 @@ impl ClientApplication {
         let elapsed = now.saturating_duration_since(self.last_tick);
         self.last_tick = now;
         self.audio.tick(elapsed);
-        self.video
-            .tick(elapsed, self.renderer.as_ref(), &mut self.ui_images);
+        // Movie audio goes straight to the audio manager in the tick it is decoded; the
+        // sink borrows audio only for this call and the manager drops chunks while muted.
+        let audio = &mut self.audio;
+        self.video.tick_with_audio(
+            elapsed,
+            self.renderer.as_ref(),
+            &mut self.ui_images,
+            &mut |chunk| {
+                audio.play_movie_pcm(&chunk.samples, chunk.sample_rate, chunk.channels);
+            },
+        );
         self.ui.advance_transitions(elapsed.as_secs_f32() * 30.0);
         self.audio
             .play_transition_events(self.ui.take_transition_events());

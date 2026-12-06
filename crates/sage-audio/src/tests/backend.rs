@@ -202,6 +202,34 @@ fn finished_handles_leave_the_playing_set_on_update() {
 }
 
 #[test]
+fn pcm_chunks_record_on_the_mixer_and_respect_the_mute_gate() {
+    let mut manager = manager_with(vec![]);
+    let chunk = [0i16; 800];
+
+    let handle = manager
+        .play_pcm(&chunk, 8000, 1)
+        .unwrap()
+        .expect("unmuted PCM starts");
+    assert!(matches!(
+        &manager.mixer().calls[0],
+        MixerCall::PlayPcm { sample_rate: 8000, channels: 1, sample_count: 800, volume, handle: recorded }
+            if (*volume - 1.0).abs() < 1e-6 && *recorded == handle
+    ));
+
+    // Muted chunks are dropped before they reach the mixer.
+    manager.mute(MuteReasons::WINDOW_FOCUS);
+    let calls_before = manager.mixer().calls.len();
+    assert_eq!(manager.play_pcm(&chunk, 8000, 1).unwrap(), None);
+    assert_eq!(manager.mixer().calls.len(), calls_before);
+    manager.unmute(MuteReasons::WINDOW_FOCUS);
+
+    // Unusable formats are backend refusals, not silent drops.
+    assert!(manager.play_pcm(&[], 8000, 1).is_err(), "empty chunk");
+    assert!(manager.play_pcm(&chunk, 0, 1).is_err(), "zero sample rate");
+    assert!(manager.play_pcm(&[0i16; 3], 8000, 2).is_err(), "ragged frames");
+}
+
+#[test]
 fn level_specific_cleanup_removes_only_level_events_and_stops_them() {
     let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
     manager.register_clip(clip("ambience.wav"));

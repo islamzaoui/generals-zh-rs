@@ -48,6 +48,7 @@ impl VideoPresentation {
     ///
     /// Movie audio is dropped on this path; callers that mediate audio (the launcher's
     /// `kira` manager) use [`Self::tick_with_audio`] instead.
+    #[allow(dead_code)]
     pub(crate) fn tick(
         &mut self,
         elapsed: Duration,

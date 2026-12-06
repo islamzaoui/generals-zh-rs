@@ -86,6 +86,19 @@ pub trait AudioMixer {
     /// Returns [`AudioError`] when the bytes cannot be decoded or the backend refuses playback.
     fn play(&mut self, clip: &AudioClip, settings: MixSettings) -> Result<MixerHandle, AudioError>;
 
+    /// Starts already-decoded interleaved PCM (movie audio chunks) and returns the handle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AudioError`] when the format is unusable or the backend refuses playback.
+    fn play_pcm(
+        &mut self,
+        samples: &[i16],
+        sample_rate: u32,
+        channels: u16,
+        volume: f32,
+    ) -> Result<MixerHandle, AudioError>;
+
     /// Stops playback immediately.
     fn stop(&mut self, handle: MixerHandle);
 
@@ -138,7 +151,7 @@ pub(crate) fn static_data_from_pcm(
 /// is testable headless, and so [`KiraMixer`] decodes each clip once and caches the result.
 ///
 /// When `kira` refuses the bytes and they are an IMA-ADPCM WAV, the bounded hand decoder in
-/// [`crate::adpcm`] decompresses them to PCM first — the `AIL_decompress_ADPCM` step of the
+/// [`crate::adpcm`] decompresses them to PCM first â€” the `AIL_decompress_ADPCM` step of the
 /// upstream Miles sample cache, which `kira`'s symphonia PCM codec cannot perform.
 pub(crate) fn decode_static(bytes: &[u8]) -> Result<StaticSoundData, String> {
     match StaticSoundData::from_cursor(std::io::Cursor::new(bytes.to_vec())) {
@@ -155,6 +168,31 @@ pub(crate) fn decode_static(bytes: &[u8]) -> Result<StaticSoundData, String> {
             }
         }
     }
+}
+
+/// Re-exports of the deterministic recorder, kept on the mixer path for existing callers.
+pub use crate::recording::{MixerCall, RecordingMixer};
+
+/// Validates interleaved PCM for [`AudioMixer::play_pcm`]; error text becomes the
+/// backend refusal reason.
+pub(crate) fn validate_pcm(
+    samples: &[i16],
+    sample_rate: u32,
+    channels: u16,
+) -> Result<(), String> {
+    if sample_rate == 0 {
+        return Err("PCM sample rate is 0".to_owned());
+    }
+    if channels == 0 || channels > 2 {
+        return Err(format!("unsupported PCM channel count {channels}"));
+    }
+    if samples.is_empty() {
+        return Err("PCM has no samples".to_owned());
+    }
+    if samples.len() % usize::from(channels) != 0 {
+        return Err("PCM sample count is not a whole number of frames".to_owned());
+    }
+    Ok(())
 }
 
 /// Duration of one clip in milliseconds (`MilesAudioManager::getFileLength`-equivalent),
@@ -288,6 +326,29 @@ impl AudioMixer for KiraMixer {
         Ok(handle)
     }
 
+    fn play_pcm(
+        &mut self,
+        samples: &[i16],
+        sample_rate: u32,
+        channels: u16,
+        volume: f32,
+    ) -> Result<MixerHandle, AudioError> {
+        validate_pcm(samples, sample_rate, channels).map_err(|reason| AudioError::Playback {
+            path: "<pcm>".to_owned(),
+            reason,
+        })?;
+        self.prune_finished();
+        let data = static_data_from_pcm(samples, sample_rate, channels)
+            .volume(linear_to_db(volume.clamp(0.0, 1.0)));
+        let sound = self.manager.play(data).map_err(|error| AudioError::Playback {
+            path: "<pcm>".to_owned(),
+            reason: error.to_string(),
+        })?;
+        let handle = self.handle_for();
+        self.handles.insert(handle, KiraHandle::Static(sound));
+        Ok(handle)
+    }
+
     fn stop(&mut self, handle: MixerHandle) {
         if let Some(sound) = self.handles.remove(&handle) {
             match sound {
@@ -344,138 +405,5 @@ impl AudioMixer for KiraMixer {
             Some(KiraHandle::Streaming(sound)) => sound.state() == PlaybackState::Stopped,
             None => true,
         }
-    }
-}
-
-/// One call recorded by [`RecordingMixer`].
-#[derive(Debug, Clone, PartialEq)]
-pub enum MixerCall {
-    /// A clip started.
-    Play {
-        /// Virtual path.
-        path: String,
-        /// Mix settings used.
-        settings: MixSettings,
-        /// Handle assigned by the recorder.
-        handle: MixerHandle,
-    },
-    /// Playback stopped.
-    Stop(MixerHandle),
-    /// Playback paused.
-    Pause(MixerHandle),
-    /// Playback resumed.
-    Resume(MixerHandle),
-    /// Volume changed.
-    Volume {
-        /// Handle whose volume changed.
-        handle: MixerHandle,
-        /// New linear volume.
-        volume: f32,
-    },
-    /// Volume fading toward a target.
-    Fade {
-        /// Handle whose volume is fading.
-        handle: MixerHandle,
-        /// Target linear volume.
-        volume: f32,
-        /// Fade duration in milliseconds.
-        duration_ms: u32,
-    },
-}
-
-/// Deterministic mixer used by tests and headless runs; it records every call.
-#[derive(Debug, Default)]
-pub struct RecordingMixer {
-    /// Calls in the order they were made.
-    pub calls: Vec<MixerCall>,
-    /// Handles the recorder reported as finished.
-    pub finished: Vec<MixerHandle>,
-    next_handle: u64,
-}
-
-impl RecordingMixer {
-    /// Creates an empty recorder.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Marks a handle as finished, as a device would when a sound ends.
-    pub fn finish(&mut self, handle: MixerHandle) {
-        self.finished.push(handle);
-    }
-
-    /// Handles whose last recorded state is "playing".
-    #[must_use]
-    pub fn playing(&self) -> Vec<MixerHandle> {
-        let mut playing: Vec<MixerHandle> = Vec::new();
-        for call in &self.calls {
-            match call {
-                MixerCall::Play { handle, .. } => playing.push(*handle),
-                MixerCall::Stop(handle) => playing.retain(|item| item != handle),
-                _ => {}
-            }
-        }
-        playing.retain(|handle| !self.finished.contains(handle));
-        playing
-    }
-
-    /// Paths of the clips that started, in order.
-    #[must_use]
-    pub fn played_paths(&self) -> Vec<&str> {
-        self.calls
-            .iter()
-            .filter_map(|call| match call {
-                MixerCall::Play { path, .. } => Some(path.as_str()),
-                _ => None,
-            })
-            .collect()
-    }
-}
-
-impl AudioMixer for RecordingMixer {
-    fn play(&mut self, clip: &AudioClip, settings: MixSettings) -> Result<MixerHandle, AudioError> {
-        if clip.bytes.is_empty() {
-            return Err(AudioError::Decode {
-                path: clip.path.clone(),
-                reason: "empty clip".to_owned(),
-            });
-        }
-        self.next_handle += 1;
-        let handle = MixerHandle(self.next_handle);
-        self.calls.push(MixerCall::Play {
-            path: clip.path.clone(),
-            settings,
-            handle,
-        });
-        Ok(handle)
-    }
-
-    fn stop(&mut self, handle: MixerHandle) {
-        self.calls.push(MixerCall::Stop(handle));
-    }
-
-    fn pause(&mut self, handle: MixerHandle) {
-        self.calls.push(MixerCall::Pause(handle));
-    }
-
-    fn resume(&mut self, handle: MixerHandle) {
-        self.calls.push(MixerCall::Resume(handle));
-    }
-
-    fn set_volume(&mut self, handle: MixerHandle, volume: f32) {
-        self.calls.push(MixerCall::Volume { handle, volume });
-    }
-
-    fn fade_volume(&mut self, handle: MixerHandle, volume: f32, duration_ms: u32) {
-        self.calls.push(MixerCall::Fade {
-            handle,
-            volume,
-            duration_ms,
-        });
-    }
-
-    fn is_finished(&self, handle: MixerHandle) -> bool {
-        self.finished.contains(&handle)
     }
 }

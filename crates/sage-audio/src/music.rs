@@ -5,9 +5,11 @@
 //! (`MilesAudioManager::nextMusicTrack`, `prevMusicTrack`, `isMusicPlaying`,
 //! `hasMusicTrackCompleted`).
 
+use crate::AudioError;
 use crate::event::AudioType;
 use crate::manager::AudioManager;
-use crate::mixer::AudioMixer;
+use crate::mixer::{AudioMixer, MixerHandle};
+use crate::types::VolumeType;
 
 impl<M: AudioMixer> AudioManager<M> {
     /// Adds a music track to the rotation (`addTrackName`).
@@ -73,5 +75,26 @@ impl<M: AudioMixer> AudioManager<M> {
     #[must_use]
     pub fn has_music_track_completed(&self, track: &str, times: u32) -> bool {
         self.completed_plays(track) >= times
+    }
+
+    /// Plays one decoded PCM chunk (movie audio) at the speech volume layer. While muted,
+    /// fully paused, or the speech layer is switched off the chunk is dropped, matching the
+    /// gated event starts; returns the mixer handle when playback started.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AudioError`] when the PCM format is unusable or the backend refuses it.
+    pub fn play_pcm(
+        &mut self,
+        samples: &[i16],
+        sample_rate: u32,
+        channels: u16,
+    ) -> Result<Option<MixerHandle>, AudioError> {
+        if self.starts_blocked() || !self.layer_on(VolumeType::Speech) {
+            return Ok(None);
+        }
+        let volume =
+            self.volume(VolumeType::Speech) * self.script_volume_for(VolumeType::Speech);
+        self.mixer.play_pcm(samples, sample_rate, channels, volume).map(Some)
     }
 }

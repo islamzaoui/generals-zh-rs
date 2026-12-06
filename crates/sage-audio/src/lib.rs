@@ -36,6 +36,7 @@ pub mod mixer;
 pub mod music;
 pub mod playback;
 pub mod policy;
+pub mod recording;
 pub mod settings;
 pub mod types;
 
