@@ -30,7 +30,7 @@ use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
-use sage_video::VideoPlayer;
+use sage_video::{PixelFormat, VideoBuffer, VideoFrame, VideoPlayer};
 use ui_assets::UiImageAssets;
 use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
 use ui_fonts::UiFontAssets;
@@ -60,6 +60,7 @@ struct ClientApplication {
     failed: Arc<AtomicBool>,
     audio: LauncherAudio,
     video: VideoPlayer,
+    video_frame: Option<VideoFrame>,
     last_tick: Instant,
     focused: bool,
     ui: GameClientUi,
@@ -72,46 +73,70 @@ struct ClientApplication {
 }
 
 impl ClientApplication {
-    /// Advances audio and video with the frame clock and moves the listener with the camera.
+    /// Advances media and expires a completed movie after its final frame was presented.
     fn tick_media(&mut self) {
         let now = Instant::now();
         let elapsed = now.saturating_duration_since(self.last_tick);
         self.last_tick = now;
         self.audio.tick(elapsed);
+        if self.video.stream_count() > 0 && !self.video.is_playing() {
+            info!("Movie finished; returning to the retained shell UI");
+            self.video.close_all_streams();
+            self.video_frame = None;
+            self.ui_images
+                .remove_dynamic_texture(ui_render::VIDEO_FRAME_TEXTURE_KEY);
+        }
         self.video.update(elapsed);
         self.ui.advance_transitions(elapsed.as_secs_f32() * 30.0);
         self.audio.play_transition_events(self.ui.take_transition_events());
         self.decode_movie_frame();
-        if self.video.stream_count() > 0 && !self.video.is_playing() {
-            info!("Movie finished; closing the video stream");
-            self.video.close_all_streams();
-        }
     }
 
-    /// Decodes and advances the open movie, the way `VideoPlayer::update` feeds the device.
-    ///
-    /// Frame presentation (a full-screen quad upload) belongs to the shell's drawable path, which
-    /// arrives with the `.wnd` window manager in Phase 3.2; until then the launcher runs the real
-    /// decode path and stops a movie this build cannot decode instead of spinning on it.
+    /// Decodes the ready frame into the engine's X8R8G8B8 surface and retains it for presentation.
     fn decode_movie_frame(&mut self) {
-        let Some(stream) = self.video.first_stream() else {
-            return;
+        let (name, outcome) = {
+            let Some(stream) = self.video.first_stream() else {
+                return;
+            };
+            if !stream.is_frame_ready() {
+                return;
+            }
+            let name = stream.name().to_owned();
+            let outcome = stream.frame_decompress().and_then(|()| {
+                let width = stream.width();
+                let height = stream.height();
+                let mut buffer = VideoBuffer::new(PixelFormat::X8R8G8B8, width, height)?;
+                stream.frame_render(&mut buffer)?;
+                VideoFrame::new(width, height, buffer.bytes().to_vec())
+            });
+            if outcome.is_ok() {
+                stream.frame_next();
+            }
+            (name, outcome)
         };
-        if !stream.is_frame_ready() {
-            return;
-        }
-        let name = stream.name().to_owned();
-        let outcome = stream.frame_decompress();
-        let mut failed = false;
+
         match outcome {
-            Ok(()) => stream.frame_next(),
+            Ok(frame) => {
+                if let Some(renderer) = self.renderer.as_ref() {
+                    if let Err(failure) = self.ui_images.upload_dynamic_rgba8(
+                        renderer,
+                        ui_render::VIDEO_FRAME_TEXTURE_KEY,
+                        frame.width,
+                        frame.height,
+                        &frame.pixels,
+                    ) {
+                        warn!(%failure, movie = %name, "Could not upload the decoded movie frame");
+                    }
+                }
+                self.video_frame = Some(frame);
+            }
             Err(failure) => {
                 warn!(%failure, movie = %name, "Movie cannot be decoded; closing the stream");
-                failed = true;
+                self.video.close_all_streams();
+                self.video_frame = None;
+                self.ui_images
+                    .remove_dynamic_texture(ui_render::VIDEO_FRAME_TEXTURE_KEY);
             }
-        }
-        if failed {
-            self.video.close_all_streams();
         }
     }
 
@@ -271,6 +296,17 @@ impl PlatformEventHandler for ClientApplication {
                 if let Some(fonts) = self.ui_fonts.as_ref() {
                     fonts.upload_gpu(&renderer, &mut self.ui_images);
                 }
+                if let Some(frame) = self.video_frame.as_ref() {
+                    if let Err(failure) = self.ui_images.upload_dynamic_rgba8(
+                        &renderer,
+                        ui_render::VIDEO_FRAME_TEXTURE_KEY,
+                        frame.width,
+                        frame.height,
+                        &frame.pixels,
+                    ) {
+                        warn!(%failure, "Could not restore the movie texture after renderer initialization");
+                    }
+                }
                 self.model = self.load_first_renderable_mesh(&renderer);
                 if let Some(model) = &self.model {
                     model
@@ -351,7 +387,16 @@ impl PlatformEventHandler for ClientApplication {
         };
         let elapsed = self.started_at.elapsed().as_secs_f32();
         let size = window.inner_size();
-        if let Some(model) = self.model.as_ref() {
+        if let Some(frame) = self.video_frame.as_ref() {
+            ui_render::render_video_frame(
+                renderer,
+                size,
+                elapsed,
+                frame,
+                &self.ui_images,
+                &self.failed,
+            );
+        } else if let Some(model) = self.model.as_ref() {
             ui_render::render_model(
                 &self.ui,
                 renderer,
@@ -462,6 +507,7 @@ fn main() {
         failed: failed.clone(),
         audio,
         video,
+        video_frame: None,
         last_tick: Instant::now(),
         focused: true,
         ui: GameClientUi::new(),
