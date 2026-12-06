@@ -93,15 +93,11 @@ impl GameClientRenderer {
 
     /// Decodes and uploads every material pass and referenced TGA/DDS texture.
     ///
-    /// Texture paths are resolved through the same mounted virtual filesystem
-    /// used for retail game assets and mods, with `Art/Textures/` prefix and
-    /// basename-search parity with upstream `W3DFileSystem.cpp` `Set_Name`
-    /// (`GeneralsMD` `GameClient`) and the UI texture resolver. Repeated texture
-    /// names are only decoded and uploaded once.
-    ///
-    /// A referenced texture that cannot be resolved, decoded, or uploaded no
-    /// longer fails the whole mesh: it is left out of the cache and binds the
-    /// renderer's checker fallback texture at render time.
+    /// Texture paths resolve through the mounted VFS with `Art/Textures/`
+    /// prefix and basename-search parity with upstream `W3DFileSystem.cpp`
+    /// `Set_Name` and the UI texture resolver; repeated names upload once.
+    /// Unresolvable/undecodable textures bind the renderer checker fallback
+    /// instead of failing the whole mesh.
     ///
     /// # Errors
     /// Returns an error for malformed W3D geometry or invalid material passes.
@@ -400,35 +396,31 @@ impl GameClientRenderer {
     }
 }
 
-/// Candidate VFS paths for a W3D texture name, in resolution order.
-///
-/// Parity with `GeneralsMD` `W3DFileSystem.cpp` `Set_Name` (image files are
-/// looked up under `Art/Textures/`, `TGA_DIR_PATH`) and the existing UI
-/// `resolve_texture_path`: exact name first, extension completion when the
-/// name has none, then the `Art/Textures/`-prefixed basename.
+/// Candidate VFS paths for a W3D texture name, in resolution order. Parity with
+/// `GeneralsMD` `W3DFileSystem.cpp` `Set_Name` and the UI `resolve_texture_path`.
 fn w3d_texture_candidates(name: &str) -> Vec<String> {
     let requested = normalize_vfs_path(name);
     if requested.is_empty() {
         return Vec::new();
     }
     let basename = requested.rsplit('/').next().unwrap_or(&requested);
-    let has_extension = basename.contains('.');
     let mut candidates = vec![requested.clone()];
-    if !has_extension {
-        candidates.push(format!("{requested}.tga"));
-        candidates.push(format!("{requested}.dds"));
+    if !basename.contains('.') {
+        candidates.extend([format!("{requested}.tga"), format!("{requested}.dds")]);
     }
     candidates.push(format!("art/textures/{basename}"));
-    if !has_extension {
-        candidates.push(format!("art/textures/{basename}.tga"));
-        candidates.push(format!("art/textures/{basename}.dds"));
+    if !basename.contains('.') {
+        candidates.extend([
+            format!("art/textures/{basename}.tga"),
+            format!("art/textures/{basename}.dds"),
+        ]);
     }
     candidates.dedup();
     candidates
 }
 
-/// Resolves a W3D texture name against the mounted VFS: direct candidate
-/// paths first, then a case-insensitive basename search over mounted paths.
+/// Resolves a W3D texture name against the mounted VFS: direct candidates
+/// first, then a case-insensitive basename search over mounted paths.
 fn resolve_w3d_texture_path(vfs: &VirtualFileSystem, name: &str) -> Option<String> {
     let candidates = w3d_texture_candidates(name);
     if candidates.is_empty() {
@@ -438,27 +430,24 @@ fn resolve_w3d_texture_path(vfs: &VirtualFileSystem, name: &str) -> Option<Strin
         return Some(path.clone());
     }
     let filename = candidates[0].rsplit('/').next()?;
-    let has_extension = filename.contains('.');
-    let wanted: Vec<String> = if has_extension {
+    let wanted: Vec<String> = if filename.contains('.') {
         vec![filename.to_owned()]
     } else {
         vec![format!("{filename}.tga"), format!("{filename}.dds")]
     };
     vfs.virtual_paths()
         .find(|path| {
-            wanted.iter().any(|name| {
+            wanted.iter().any(|wanted| {
                 path.rsplit('/')
                     .next()
-                    .is_some_and(|entry| entry.eq_ignore_ascii_case(name))
+                    .is_some_and(|entry| entry.eq_ignore_ascii_case(wanted))
             })
         })
         .map(str::to_owned)
 }
 
-/// High-level menu screen states.
-///
-/// Online and Network are intentionally separate destinations: Online is the Steam-powered
-/// internet multiplayer experience; Network preserves the existing local/direct network flow.
+/// High-level menu screen states. Online (Steam) and Network (LAN/direct)
+/// are intentionally separate destinations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuScreen {
     /// Main menu.
@@ -503,19 +492,9 @@ mod tests {
         );
         assert_eq!(
             w3d_texture_candidates("rock"),
-            vec![
-                "rock",
-                "rock.tga",
-                "rock.dds",
-                "art/textures/rock",
-                "art/textures/rock.tga",
-                "art/textures/rock.dds"
-            ]
+            ["rock", "rock.tga", "rock.dds", "art/textures/rock", "art/textures/rock.tga", "art/textures/rock.dds"]
         );
         assert_eq!(w3d_texture_candidates(""), Vec::<String>::new());
-        assert_eq!(
-            w3d_texture_candidates("../escape.tga"),
-            Vec::<String>::new()
-        );
+        assert_eq!(w3d_texture_candidates("../escape.tga"), Vec::<String>::new());
     }
 }
