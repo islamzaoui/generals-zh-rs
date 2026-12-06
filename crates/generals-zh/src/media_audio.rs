@@ -1,4 +1,4 @@
-//! Launcher audio: `SoundEffects.ini` to the runtime event table, and the live manager.
+﻿//! Launcher audio: `SoundEffects.ini` to the runtime event table, and the live manager.
 //!
 //! Ported from: `Core/GameEngine/Source/Common/Audio/GameAudio.cpp` (`TheAudio` startup and
 //! `AudioManager::addAudioEventInfo`/`update`), `Core/GameEngine/Include/Common/AudioEventInfo.h`
@@ -16,17 +16,18 @@ use std::time::Duration;
 
 use game_client::UiTransitionEvent;
 use game_logic::launch::OptionPreferences;
-use sage_audio::ini::AudioEventInfo;
+use sage_audio::ini::{AudioEventInfo, AudioSettings, MiscAudio};
 use sage_audio::{
     Affiliation, AudioClip, AudioControls, AudioEvent, AudioListener, AudioManager, AudioMixer,
     AudioPriority, AudioRequest, AudioType, KiraMixer, MuteReasons, RecordingMixer, SoundTypes,
     VolumeType,
 };
-use sage_ini::parse_document;
 use sage_vfs::VirtualFileSystem;
 use tracing::{info, warn};
 
-use crate::media::first_existing;
+mod retail_loading;
+
+use retail_loading::load_retail_audio;
 
 /// Candidate locations of the sound-effect table, most specific first.
 pub const AUDIO_INI_CANDIDATES: [&str; 2] = [
@@ -37,9 +38,27 @@ pub const AUDIO_INI_CANDIDATES: [&str; 2] = [
 /// Candidate directories a bare sound filename is resolved against.
 pub const AUDIO_DIRECTORIES: [&str; 3] = ["", "Data/Audio/", "Data/INI/"];
 
-/// Converts a typed `AudioEvent` INI record into the manager's runtime event.
+/// INI directories loaded at startup, in upstream `AudioManager::init` order: settings first,
+/// then music, sound effects, speech, and voice (each `Default` before its override directory),
+/// with misc audio last so its event references resolve.
+pub const AUDIO_INI_DIRECTORIES: [&str; 10] = [
+    "Data/INI/AudioSettings",
+    "Data/INI/Default/Music",
+    "Data/INI/Music",
+    "Data/INI/Default/SoundEffects",
+    "Data/INI/SoundEffects",
+    "Data/INI/Default/Speech",
+    "Data/INI/Speech",
+    "Data/INI/Default/Voice",
+    "Data/INI/Voice",
+    "Data/INI/MiscAudio",
+];
+
+/// Converts a typed `AudioEvent` INI record into the manager's runtime event. `sound_type` is
+/// the block kind's type (`AudioEvent`/`MusicTrack`/`DialogEvent`), matching upstream's
+/// `m_soundType` assignment during parsing â€” never inferred from the filename.
 #[must_use]
-pub fn runtime_audio_event(name: &str, info: &AudioEventInfo) -> AudioEvent {
+pub fn runtime_audio_event(name: &str, info: &AudioEventInfo, sound_type: AudioType) -> AudioEvent {
     let mut event = AudioEvent::new(name);
     event.filename.clone_from(&info.filename);
     event.volume = info.volume;
@@ -64,13 +83,7 @@ pub fn runtime_audio_event(name: &str, info: &AudioEventInfo) -> AudioEvent {
     event.low_pass_frequency = info.low_pass_cutoff;
     event.min_distance = info.min_range;
     event.max_distance = info.max_range;
-    // `AudioType` is not an INI row upstream either: music tracks are the events whose file is a
-    // streamed track, which the shell selects by name when it starts the music manager.
-    event.sound_type = if info.filename.is_empty() {
-        AudioType::SoundEffect
-    } else {
-        AudioType::Music
-    };
+    event.sound_type = sound_type;
     event
 }
 
@@ -94,6 +107,8 @@ trait AudioRuntime {
     fn pause_all(&mut self);
     fn resume_all(&mut self);
     fn play_named(&mut self, name: &str) -> bool;
+    fn add_music_track(&mut self, track: &str);
+    fn music_track_count(&self) -> usize;
     fn first_playable(&self) -> Option<String>;
     fn event_count(&self) -> usize;
     fn clip_count(&self) -> usize;
@@ -147,6 +162,14 @@ impl<M: AudioMixer> AudioRuntime for AudioManager<M> {
         )
     }
 
+    fn add_music_track(&mut self, track: &str) {
+        AudioManager::add_music_track(self, track);
+    }
+
+    fn music_track_count(&self) -> usize {
+        AudioManager::music_tracks(self).len()
+    }
+
     fn first_playable(&self) -> Option<String> {
         let mut names: Vec<&str> = self
             .registered_names()
@@ -179,6 +202,8 @@ pub struct LauncherAudio {
     device_backed: bool,
     mounted: usize,
     registries: (usize, usize),
+    audio_settings: Option<AudioSettings>,
+    misc_audio: Option<MiscAudio>,
 }
 
 impl LauncherAudio {
@@ -225,33 +250,23 @@ impl LauncherAudio {
             (Box::new(AudioManager::new(RecordingMixer::new())), false)
         };
 
+        let retail = load_retail_audio(vfs, None);
         let mut events = 0;
         let mut mounted = 0;
         let mut paths: BTreeSet<String> = BTreeSet::new();
-        if let Some((path, text)) = first_existing(vfs, &AUDIO_INI_CANDIDATES) {
-            match sage_ini::parse_ini(&text, &path) {
-                Ok(document) => match parse_document::<AudioEventInfo>(&document) {
-                    Ok(records) => {
-                        for record in records {
-                            let name = record.name.clone().unwrap_or_default();
-                            let event = runtime_audio_event(&name, &record.value);
-                            for sound in sound_files(&event) {
-                                paths.insert(sound);
-                            }
-                            if !event.name.is_empty() {
-                                manager.register_event(event);
-                                events += 1;
-                            }
-                        }
-                    }
-                    Err(failure) => {
-                        warn!(%failure, %path, "Could not parse the sound-effect table");
-                    }
-                },
-                Err(failure) => warn!(%failure, %path, "Could not tokenize the sound-effect table"),
+        for event in retail.events {
+            for sound in sound_files(&event) {
+                paths.insert(sound);
             }
-        } else {
-            info!("No SoundEffects.ini was found in the mounted assets");
+            if !event.name.is_empty() {
+                let is_music = event.sound_type == AudioType::Music;
+                let name = event.name.clone();
+                manager.register_event(event);
+                events += 1;
+                if is_music && retail.music_tracks.contains(&name) {
+                    manager.add_music_track(&name);
+                }
+            }
         }
 
         for sound in paths {
@@ -277,7 +292,28 @@ impl LauncherAudio {
             device_backed,
             mounted,
             registries,
+            audio_settings: retail.settings,
+            misc_audio: retail.misc_audio,
         }
+    }
+
+    /// The `AudioSettings` record parsed at startup, if the assets carried one.
+    #[must_use]
+    pub fn audio_settings(&self) -> Option<&AudioSettings> {
+        self.audio_settings.as_ref()
+    }
+
+    /// The `MiscAudio` cue table parsed at startup, if the assets carried one.
+    #[allow(dead_code)]
+    #[must_use]
+    pub fn misc_audio(&self) -> Option<&MiscAudio> {
+        self.misc_audio.as_ref()
+    }
+
+    /// Number of music tracks in the manager's rotation.
+    #[must_use]
+    pub fn music_track_count(&self) -> usize {
+        self.manager.music_track_count()
     }
 
     /// Whether a real device is in use.
@@ -420,10 +456,14 @@ fn sound_3d_volume(preferences: &OptionPreferences) -> Option<f32> {
         .map(|volume| volume.clamp(0.0, 1.0))
 }
 
-/// Reads a sound file, trying the bare name and then the audio directories.
+/// Reads a sound file by its canonical path, falling back to the legacy bare-name locations.
 fn resolve_clip(vfs: &VirtualFileSystem, sound: &str) -> Option<Vec<u8>> {
+    if let Ok(Some(bytes)) = vfs.read(sound) {
+        return Some(bytes);
+    }
+    let base = sound.rsplit('/').next().unwrap_or(sound);
     for directory in AUDIO_DIRECTORIES {
-        let path = format!("{directory}{sound}");
+        let path = format!("{directory}{base}");
         if let Ok(Some(bytes)) = vfs.read(&path) {
             return Some(bytes);
         }
