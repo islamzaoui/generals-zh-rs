@@ -7,8 +7,9 @@
 //!
 //! `Data/INI/Video.ini` (or the `Default` copy) fills the registry, the first readable movie is
 //! probed and opened so the intro path is exercised, and the player is handed to the application
-//! loop, which advances it with the frame clock and pauses it on focus loss. A Bink movie reports
-//! the missing codec instead of silently doing nothing (see `sage-video`).
+//! loop, which advances it with the frame clock and pauses it on focus loss. Movies resolve
+//! through the player's upstream candidate paths (`Data/<language>/Movies/<stem>.bik` first),
+//! and Bink movies decode through `sage-video`'s pure-Rust decoder.
 //!
 //! Audio startup lives in [`crate::media_audio`]; [`start_media`] starts both from one call site so
 //! the process entry point runs the real subsystems.
@@ -100,7 +101,7 @@ impl VideoProbe {
             height: clip.height(),
             frames: clip.frame_count(),
             frames_per_second: clip.frames_per_second(),
-            decodable: matches!(clip, ClipKind::Sage(_)),
+            decodable: clip.decodable(),
         }
     }
 }
@@ -165,6 +166,7 @@ pub fn start_media(
     }
 
     let mut video = VideoPlayer::new();
+    video.set_language(crate::localization::DEFAULT_LANGUAGE);
     for entry in load_videos(vfs) {
         video.add_video(entry);
     }
@@ -278,6 +280,33 @@ mod tests {
         assert_eq!(player.num_videos(), 1);
         // The movie file is not mounted, so probing reports nothing readable.
         assert!(probe_first_video(&player, &vfs).is_none());
+    }
+
+    /// A minimal valid Bink header (16x16, 3 frames, 10 fps, no audio) in the on-disk layout.
+    fn bik_header_bytes() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"BIKi");
+        for field in [1024u32, 3, 512, 3, 16, 16, 10, 1, 0, 0] {
+            bytes.extend_from_slice(&field.to_le_bytes());
+        }
+        bytes
+    }
+
+    #[test]
+    fn localized_movie_probes_through_the_language_path() {
+        let (_assets, vfs) = assets(&[
+            ("Data/INI/Video.ini", VIDEOS.as_bytes()),
+            ("Data/English/Movies/intro.bik", &bik_header_bytes()),
+        ]);
+        let mut player = VideoPlayer::new();
+        player.set_language(crate::localization::DEFAULT_LANGUAGE);
+        for entry in load_videos(&vfs) {
+            player.add_video(entry);
+        }
+        let probe = probe_first_video(&player, &vfs).expect("localized movie probes");
+        assert_eq!(probe.name, "IntroMovie");
+        assert_eq!((probe.width, probe.height, probe.frames), (16, 16, 3));
+        assert!(probe.decodable, "Bink movies decode through sage-video now");
     }
 
     #[test]
