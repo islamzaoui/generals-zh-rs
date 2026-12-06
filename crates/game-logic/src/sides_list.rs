@@ -412,6 +412,21 @@ mod tests {
     }
 
     #[test]
+    fn invalid_default_team_key_does_not_leave_a_side_without_its_team() {
+        let mut sides = SidesList::new();
+        let mut invalid_keys = keys();
+        invalid_keys.team_name = NameKey::INVALID;
+        let result = sides.add_player_by_template(
+            "FactionAmerica",
+            &UnicodeString::from("America"),
+            invalid_keys,
+        );
+        assert_eq!(result, Err(SidesListError::Dict(DictError::InvalidKey)));
+        assert!(sides.sides().is_empty());
+        assert!(sides.teams().is_empty());
+    }
+
+    #[test]
     fn prepare_for_skirmish_snapshots_then_prunes_non_civilian_sides() {
         let mut sides = SidesList::new();
         sides.add_side(&side("FactionAmerica", "America")).unwrap();
