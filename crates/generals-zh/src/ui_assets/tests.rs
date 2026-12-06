@@ -13,7 +13,13 @@ fn temporary_asset_root() -> std::path::PathBuf {
         .duration_since(UNIX_EPOCH)
         .expect("system clock is after the Unix epoch")
         .as_nanos();
-    std::env::temp_dir().join(format!(
+    // Some sandboxed Windows test hosts deny writes to the OS temp directory,
+    // so keep scratch data inside the workspace target directory instead.
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/test-tmp")
+        .join("ui-assets");
+    fs::create_dir_all(&root).expect("workspace test scratch directory is writable");
+    root.join(format!(
         "generals-zh-control-bar-schemes-{}-{stamp}",
         std::process::id()
     ))
