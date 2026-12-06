@@ -217,3 +217,21 @@ Added a fixed 16-slot PlayerRoster with validated PlayerIndex values. PlayerIden
 Added SidesList, SideInfo and TeamInfo dictionary containers matching the separate upstream map subsystem. The implementation supports bounded side insertion, side removal (never removing the final side), team insertion/removal, key-driven name lookups, and addPlayerByTemplate construction of the player Dict plus its default singleton team. Side/team dictionaries are constructed before mutating the list, so invalid keys do not leave a side without its default team. prepare_for_mp_or_skirmish clones the team and side snapshots, clears active teams, and prunes non-civilian active sides while retaining at least one.
 
 The map-side and runtime Player layers remain separate. BuildListInfo and ScriptList ownership, standard skirmish scripts, map Sides DataChunk loading/Xfer, relationships, player money/color, squads, AI and complete Team runtime behavior remain outstanding. Core validateSides rules are implemented: neutral-side creation, default singleton-team repair, ally/enemy filtering, player/team name collision removal, and invalid team-owner reparenting.
+
+### Tooling: provenance lint and workspace build repair
+
+`scripts/check-provenance.ps1` and `scripts/check-provenance.sh` scan Rust comments for cited `.cpp`/`.h`/`.inl` paths and verify each one exists under `external/generals-game-code`, matching the AGENTS.md rule that provenance must cite real paths at the pin. Both are also run by `scripts/check.ps1` / `scripts/check.sh`. The lint found six stale citations, now corrected: `Armor.h` and `GlobalData.cpp` (GeneralsMD paths), `INIMappedImage.cpp` (full `Core/GameEngine/Source/Common/INI/` path), and the WW3D2 `meshmatdesc.cpp` (GeneralsMD copy; Core has no such file) / `mapper.cpp` citations that had been elided as `.../WW3D2/...`.
+
+Unrelated to Phase 3 content, `crates/sage-ui/Cargo.toml` had a duplicated `bitflags` dependency key that prevented the workspace manifest from loading, and the mounted ControlBarScheme test wrote scratch directories under the OS temp path, which some sandboxed Windows hosts deny; it now uses `<workspace>/target/test-tmp`.
+
+### Phase 3 engine pass: GWM dispatch, authored gadget skins, and the verification gate
+
+The in-flight Phase 3 work now builds and passes the workspace tests (428 passing). Changes landed as separate commits:
+
+- `sage-ui` dispatches typed `GWM_*` system and input messages through `WindowCallbackDispatcher::system_message` and `input_message`. Create, destroy, input focus, mouse entering and leaving, button down, up, and drag, wheel, and char are sent with the focus and hover side effects of `winSetFocus` and `winProcessMouseEvent`.
+- `game-client` draws authored `.wnd` artwork for checkbox, radio, slider, progress, and tab controls from the cached atlas geometry, falling back to the procedural primitives when no art resolves. The slider drawing lives in `controls/skins/slider.rs` to stay under the file-length limit.
+- The transition scheduler moved into `transitions/handler.rs`. Count-up accumulates `m_countState` on every intermediate frame in both directions, matching `CountUpTransition::update` at the pinned commit; the window-fade and button-flash frame alphas follow the upstream draw states.
+- `sage-ui`, `sage-ini`, and `sage-platform` pass `cargo clippy --all-targets -- -D warnings`. The `# Errors` and `# Panics` sections, field docs, and backticks were added where clippy requires them. Cast-precision allows are module-level in the pixel-math files, each with a justification comment.
+- `font.rs` was split (`DisplayString` in `font/display_string.rs`), and `window_manager/input.rs` was split (event types in `input/event.rs`, GWM mapping in `input/gwm.rs`); every file is under 500 lines.
+
+Still open and not checked in `plan.md`: `game-logic` has 51 clippy errors (Phase 4 scope), which blocks the clippy run for `game-client`, `generals-zh`, and the other downstream crates until it is fixed. The W3D model/animation cursor and the retail shell-map scene need the retail assets and the `sage-w3d` model path, and the Bink video codec is proprietary and cannot be ported.

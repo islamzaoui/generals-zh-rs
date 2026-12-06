@@ -79,7 +79,7 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] MAINMENUSCALEUP grow-marker image interpolation, disabled-art override, and source/marker endpoint visibility.
    - [x] MAINMENUMEDIUMSCALEUP source-name + Medium sibling interpolation; MAINMENUSMALLSCALEDOWN source-name + Small sibling interpolation and enabled-art copy, including forward/reverse endpoint visibility.
     - [x] ControlBarArrow frame model and topmost overlay renderer using the selected GenArrow image and live ButtonGeneral screen bounds.
-   - [ ] Automatic active-player-side/small-scheme updates, live in-game ControlBar WND/GameState creation, exact GWM callback side-effects, and modal/focus parity.
+   - [ ] Automatic active-player-side/small-scheme updates and live in-game ControlBar WND/GameState creation (these need game-state producers from Phase 4/5). Typed GWM system and input messages (create, destroy, input focus, mouse entering/leaving, button down/up/drag, wheel, char) are now dispatched with their focus and hover side effects; the remaining upstream side effects and full modal/focus parity stay open.
   - [x] Enabled/disabled/hilited fills and borders, mapped-image atlases, localized glyph text, and delayed static tooltips are emitted as retained sprite batches and composited after the 3D scene.
 - [ ] **3.3 Fonts, Cursors & Images**: CPU-side font metrics/layout, GlobalLanguage scaling, OpenType rasterization, GPU glyph-atlas upload/draw, Language.ini discovery, Mouse.ini 2D TGA cursor animation, and MappedImage atlas decoding/UV rendering are integrated into the launcher. W3D model/animation cursors and retail visual comparison remain.
   - [x] Font cache keys, four resolution scaling modes, grayscale glyph atlas packing, measurement, wrapping, and `DisplayString` edit state.
@@ -100,7 +100,7 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] State-driven checkbox/radio markers, slider tracks/thumbs, progress fills, list selection rows, combo dropdown rows, and tab strips.
   - [x] Delayed static TOOLTIPTEXT display with tooltip-font atlas and hover-reset tracking.
   - [x] Named DRAWCALLBACK draw-data snapshots can be registered, replaced, and rendered in retained WND z-order with transition opacity; named TOOLTIPCALLBACK text can be registered with localized-label fallback.
-  - [ ] Game-state-specific tooltip/draw callback producers, full upstream callback semantics, custom button/gadget skins.
+  - [ ] Game-state-specific tooltip/draw callback producers and full upstream callback semantics. Authored `.wnd` artwork now drives checkbox, radio, slider, progress, and tab visuals (procedural fallback when no art resolves); push-button art is limited to the checked overlay, and full retail skins remain.
   - [x] Native mouse routing through GameClientUi drives gadget hover, button transitions, right-click, slider dragging, and wheel scrolling for retained list boxes.
   - [x] Focus-bound typed key, character, and text-commit entry points complement the named WND keyboard callback path.
 - [x] Game-client retained UI runtime facade: owns WindowManager; forwards WND lifecycle, draw, mouse, and key routing; delivers typed gadget messages to a shell dispatcher and applies focus traversal requests.
@@ -166,10 +166,10 @@ Detailed spec: [`docs/determinism-and-sync.md`](docs/determinism-and-sync.md) | 
 
 ## Housekeeping & known issues (no source changes made by the docs pass)
 
-These were found while auditing the repo and are intentionally **not** fixed in the docs-only pass; do them in a source change:
+These were found while auditing the repo; the source fixes have landed:
 
-- [ ] `crates/sage-vfs/src/big-archive.rs` is a stale duplicate of the compiled module `big_archive.rs` (not referenced by `lib.rs`). Delete it.
-- [ ] `crates/generals-zh/src/main.rs` startup banner still says `weekly-2026-11-27`; update to `weekly-2026-11-20`.
-- [ ] `Cargo.toml` `workspace.package.repository` points at the upstream C++ repo; point it at this repo.
-- [ ] Module files under `crates/sage-w3d/src/asset-modules/` are named `types_*.rs` (snake_case is correct for Rust modules), but `sage-w3d` reaches them through `#[path = "asset-modules/..."]` attributes only to keep a hyphenated directory, which AGENTS.md §3 now discourages. Consider renaming the directory to `asset_modules` and dropping the attributes.
-- [ ] Doc-comment provenance (`// Ported from: ...`) coverage should be audited for the Phase 1–2 crates; verify each cited path exists at the new pin.
+- [x] `crates/sage-vfs/src/big-archive.rs` was a stale duplicate of the compiled module `big_archive.rs` (not referenced by `lib.rs`). Deleted.
+- [x] `crates/generals-zh/src/main.rs` startup banner now says `weekly-2026-11-20`.
+- [x] `Cargo.toml` `workspace.package.repository` now points at this repo (`islamzaoui/generals-zh-rs`).
+- [x] Module files that were reached through `#[path = "asset-modules/..."]` attributes now live under `crates/sage-w3d/src/assets/` with snake_case module files and no `#[path]` attributes.
+- [x] Doc-comment provenance (`// Ported from: ...`) is audited by `scripts/check-provenance.ps1` / `scripts/check-provenance.sh` (also run from `scripts/check.*`): every cited `.cpp`/`.h`/`.inl` path is checked against `external/generals-game-code`. The six stale citations it found (Armor.h, GlobalData.cpp, INIMappedImage.cpp, `meshmatdesc.cpp`, `mapper.cpp`) were corrected to real pinned paths.
