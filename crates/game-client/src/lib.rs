@@ -7,8 +7,8 @@
 
 mod ui;
 pub use ui::{
-    GameClientUi, GameClientUiDispatcher, UiSpriteBatch, UiTransitionEvent,
-    UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
+    GameClientUi, GameClientUiDispatcher, MainMenuGrowVisual, UiSpriteBatch,
+    UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
     UiTransitionWindowDefinition, font_texture_key,
 };
 
