@@ -3,7 +3,7 @@
 //! Ported from: `Core/GameEngine/Source/GameClient/GlobalLanguage.cpp`
 //! (`GlobalLanguage::parseGlobalLanguageDefinition`).
 
-crate::ini_block! {
+sage_ini::ini_block! {
     /// Global localization and font settings.
     pub struct GlobalLanguage : "Language" {
         /// Font used for non-Western character sets.

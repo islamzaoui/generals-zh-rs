@@ -25,17 +25,16 @@
 //! * Unknown fields are typed errors by default ([`ParseError::UnknownField`]); the lenient entry
 //!   points return them as diagnostics so a loader can report every unknown field of a file.
 
-pub mod block;
-#[cfg(test)]
-mod callback_tests;
+// The generic block layer (`FieldSpec`, `IniBlockDef`, `parse_block`, value conversions, nested
+// reader) lives in `sage-ini`, so UI and audio crates can declare their own tables too.
+pub use sage_ini::{block, nested, value};
+
 pub mod enums;
-pub mod nested;
 #[cfg(test)]
 mod nested_tests;
 pub mod tables;
 #[cfg(test)]
 mod tests;
-pub mod value;
 
 pub use block::{
     FieldSpec, IniBlockDef, NamedBlock, ParseError, UnknownField, parse_block, parse_block_lenient,

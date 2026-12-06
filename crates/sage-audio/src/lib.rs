@@ -28,6 +28,7 @@
 #![forbid(unsafe_code)]
 
 pub mod event;
+pub mod ini;
 pub mod manager;
 pub mod mixer;
 pub mod music;

@@ -23,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 pub mod container;
+pub mod ini;
 pub mod player;
 pub mod stream;
 

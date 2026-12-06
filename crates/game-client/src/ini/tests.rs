@@ -1,7 +1,34 @@
-//! Tests for the `Weather` and `CommandMap` block callbacks.
+//! Behavioural tests for the client-owned INI tables (`Mouse`, `Weather`, `CommandMap`).
 
-use crate::ini::block::{ParseError, parse_block, parse_document};
-use crate::ini::tables::{command_map::CommandMapEntry, weather::WeatherSetting};
+use sage_ini::block::{IniBlockDef, ParseError, parse_block, parse_document};
+
+use super::{CommandMapEntry, MouseCursor, WeatherSetting};
+
+fn parse<T: IniBlockDef>(source: &str) -> Result<T, ParseError> {
+    let document = sage_ini::parse_ini(source, "test.ini").expect("tokenizes");
+    assert_eq!(document.blocks.len(), 1, "expected one block");
+    parse_block::<T>(&document.blocks[0])
+}
+
+#[test]
+fn mouse_cursor_parses_hot_spots_and_defaults() {
+    let defaults = parse::<MouseCursor>("Mouse Default\nEnd\n").unwrap();
+    assert!(defaults.loop_animation);
+    assert_eq!(defaults.frames, 1);
+    assert_eq!(defaults.hot_spot, [16, 16]);
+    assert_eq!(defaults.fps, 20.0);
+    assert_eq!(defaults.directions, 1);
+    assert_eq!(defaults.w3d_scale, 1.0);
+
+    let cursor = parse::<MouseCursor>(
+        "Mouse Attack\nCursorText = ATTACK\nHotSpot = X:7 Y:9\nFrames = 12\nFPS = 30\nImage = cursors/attack.tga\nEnd\n",
+    )
+    .unwrap();
+    assert_eq!(cursor.cursor_text, "ATTACK");
+    assert_eq!(cursor.hot_spot, [7, 9]);
+    assert_eq!(cursor.frames, 12);
+    assert_eq!(cursor.fps, 30.0);
+}
 
 #[test]
 fn weather_reads_the_snow_settings() {

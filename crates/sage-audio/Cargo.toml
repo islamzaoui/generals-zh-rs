@@ -12,4 +12,5 @@ workspace = true
 sage-vfs.workspace = true
 kira.workspace = true
 thiserror.workspace = true
+sage-ini.workspace = true
 bitflags.workspace = true

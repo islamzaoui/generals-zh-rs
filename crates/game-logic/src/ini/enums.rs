@@ -8,32 +8,7 @@
 //! identifier without its type prefix, e.g. `DAMAGE_SMALL_ARMS` is written `SMALL_ARMS` and
 //! `DEATH_CRUSHED` is written `CRUSHED`.
 
-/// One symbolic value that an INI field can name.
-pub trait IniEnum: Copy + PartialEq + Default + 'static {
-    /// Symbol kind reported in [`crate::ini::FieldError::UnknownName`].
-    const KIND: &'static str;
-
-    /// Name/value pairs, in upstream declaration order.
-    const NAMES: &'static [(&'static str, Self)];
-
-    /// Resolves a name case-insensitively.
-    #[must_use]
-    fn from_name(name: &str) -> Option<Self> {
-        Self::NAMES
-            .iter()
-            .find(|(candidate, _)| candidate.eq_ignore_ascii_case(name))
-            .map(|(_, value)| *value)
-    }
-
-    /// Returns the canonical name of this value, or an empty string when it has none.
-    #[must_use]
-    fn name(self) -> &'static str {
-        Self::NAMES
-            .iter()
-            .find(|(_, value)| *value == self)
-            .map_or("", |(name, _)| *name)
-    }
-}
+pub use sage_ini::value::IniEnum;
 
 /// Damage class (`DamageType` in `Damage.h`).
 ///

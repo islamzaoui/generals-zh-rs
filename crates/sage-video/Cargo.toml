@@ -11,3 +11,4 @@ workspace = true
 [dependencies]
 sage-vfs.workspace = true
 thiserror.workspace = true
+sage-ini.workspace = true

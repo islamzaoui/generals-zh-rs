@@ -15,7 +15,8 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use game_client::UiTransitionEvent;
-use game_logic::ini::{block::parse_document, tables::audio_event::AudioEventInfo};
+use sage_audio::ini::AudioEventInfo;
+use sage_ini::parse_document;
 use sage_audio::{
     Affiliation, AudioClip, AudioControls, AudioEvent, AudioListener, AudioManager, AudioMixer,
     AudioPriority, AudioRequest, AudioType, KiraMixer, MuteReasons, RecordingMixer, SoundTypes,

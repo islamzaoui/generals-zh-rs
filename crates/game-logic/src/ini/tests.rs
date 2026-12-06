@@ -6,11 +6,9 @@ use crate::ini::value::FieldError;
 use crate::ini::{
     IniBlockDef,
     tables::{
-        armor::ArmorTemplate, audio_event::AudioEventInfo, language::GlobalLanguage,
-        locomotor::LocomotorTemplate, mapped_image::MappedImage, mouse::MouseCursor,
-        object::ThingTemplate, particle::ParticleSystemTemplate, science::ScienceInfo,
-        special_power::SpecialPowerTemplate, upgrade::UpgradeTemplate, video::Video,
-        weapon::WeaponTemplate,
+        armor::ArmorTemplate, locomotor::LocomotorTemplate, object::ThingTemplate,
+        particle::ParticleSystemTemplate, science::ScienceInfo,
+        special_power::SpecialPowerTemplate, upgrade::UpgradeTemplate, weapon::WeaponTemplate,
     },
 };
 
@@ -339,85 +337,6 @@ fn particle_system_parses_random_variable_pairs() {
             ..
         }
     ));
-}
-
-#[test]
-fn mapped_image_reads_atlas_coordinates_and_status() {
-    let image = parse::<MappedImage>(
-        "MappedImage Buttons/Ok\nTexture = buttons.tga\nTextureWidth = 256\nTextureHeight = 128\nCoords = Left:0 Top:0 Right:32 Bottom:32\nStatus = ENABLED DRAWABLE\nEnd\n",
-    )
-    .unwrap();
-    assert_eq!(image.texture, "buttons.tga");
-    assert_eq!(image.texture_width, 256);
-    assert_eq!(image.coords, [0, 0, 32, 32]);
-    assert_eq!(image.status.len(), 2);
-
-    let bad = parse::<MappedImage>("MappedImage I\nCoords = Left:0 Top:0\nEnd\n").unwrap_err();
-    assert!(matches!(
-        bad,
-        ParseError::Field {
-            value: FieldError::Coordinate { expected: 4, .. },
-            ..
-        }
-    ));
-}
-
-#[test]
-fn mouse_cursor_parses_hot_spots_and_defaults() {
-    let defaults = parse::<MouseCursor>("Mouse Default\nEnd\n").unwrap();
-    assert!(defaults.loop_animation);
-    assert_eq!(defaults.frames, 1);
-    assert_eq!(defaults.hot_spot, [16, 16]);
-    assert_eq!(defaults.fps, 20.0);
-    assert_eq!(defaults.directions, 1);
-    assert_eq!(defaults.w3d_scale, 1.0);
-
-    let cursor = parse::<MouseCursor>(
-        "Mouse Attack\nCursorText = ATTACK\nHotSpot = X:7 Y:9\nFrames = 12\nFPS = 30\nImage = cursors/attack.tga\nEnd\n",
-    )
-    .unwrap();
-    assert_eq!(cursor.cursor_text, "ATTACK");
-    assert_eq!(cursor.hot_spot, [7, 9]);
-    assert_eq!(cursor.frames, 12);
-    assert_eq!(cursor.fps, 30.0);
-}
-
-#[test]
-fn audio_event_converts_percentages_and_pairs() {
-    let event = parse::<AudioEventInfo>(
-        "AudioEvent TankMoveStart\nFilename = tank_move.wav\nVolume = 80%\nVolumeShift = 10%\nPitchShift = 1 1.2\nDelay = 0.1 0.2\nLimit = 3\nSounds = a.wav b.wav\nMinRange = 20\nMaxRange = 60\nEnd\n",
-    )
-    .unwrap();
-    assert_eq!(event.volume, 0.8);
-    assert!((event.volume_shift - 0.1).abs() < 1e-6);
-    assert_eq!(event.pitch_shift, [1.0, 1.2]);
-    assert_eq!(event.delay, [0.1, 0.2]);
-    assert_eq!(event.limit, 3);
-    assert_eq!(event.sounds, ["a.wav".to_owned(), "b.wav".to_owned()]);
-    assert_eq!(event.max_range, 60.0);
-
-    let defaults = parse::<AudioEventInfo>("AudioEvent X\nEnd\n").unwrap();
-    assert_eq!(defaults.volume, 1.0);
-    assert_eq!(defaults.low_pass_cutoff, 1.0);
-    assert_eq!(defaults.pitch_shift, [1.0, 1.0]);
-}
-
-#[test]
-fn language_and_video_tables_load_their_scalars() {
-    let language = parse::<GlobalLanguage>(
-        "Language\nUnicodeFontName = Arial Unicode MS\nResolutionFontAdjustment = 4\nUseHardWordWrap = Yes\nMilitaryCaptionSpeed = 30\nEnd\n",
-    )
-    .unwrap();
-    assert_eq!(language.unicode_font_name, "Arial Unicode MS");
-    assert_eq!(language.resolution_font_adjustment, 4.0);
-    assert!(language.use_hard_word_wrap);
-    assert_eq!(language.military_caption_speed, 30);
-
-    let video =
-        parse::<Video>("Video AmericasIntro\nFilename = AmericasIntro.vp6\nComment = intro\nEnd\n")
-            .unwrap();
-    assert_eq!(video.filename, "AmericasIntro.vp6");
-    assert_eq!(video.comment, "intro");
 }
 
 #[test]

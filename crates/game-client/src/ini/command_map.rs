@@ -9,7 +9,7 @@
 //! keeps the name as data — the message enum arrives with the `GameMessage` port — and applies the
 //! same rule the other tables use: an unknown *field* is a typed error.
 
-crate::ini_block! {
+sage_ini::ini_block! {
     /// One `CommandMap <message>` binding.
     pub struct CommandMapEntry : "CommandMap" {
         /// Key names (`KeyNames`).

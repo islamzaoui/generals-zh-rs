@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 
 mod ui;
+pub mod ini;
+
 pub use ui::{
     ControlBarArrowImage, ControlBarArrowVisual, GameClientUi, GameClientUiDispatcher,
     MainMenuGrowVisual, UiSpriteBatch, UiTransitionEvent, UiTransitionGroupDefinition,

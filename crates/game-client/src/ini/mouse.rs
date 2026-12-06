@@ -3,7 +3,7 @@
 //! Ported from: `Core/GameEngine/Source/GameClient/Input/Mouse.cpp`
 //! (`Mouse::parseMouseDefinition`, `CursorInfo` field table).
 
-crate::ini_block! {
+sage_ini::ini_block! {
     /// One mouse cursor definition.
     pub struct MouseCursor : "Mouse" {
         /// Text shown beside the cursor.

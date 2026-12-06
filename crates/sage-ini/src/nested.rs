@@ -18,8 +18,8 @@
 
 use std::collections::BTreeMap;
 
-use sage_ini::IniEntry;
-use sage_ini::tokenizer::{TokenizeError, tokenize};
+use crate::IniEntry;
+use crate::tokenizer::{TokenizeError, tokenize};
 
 /// One block of a nested INI document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,4 +153,37 @@ pub fn parse_nested(source: &str) -> Result<Vec<NestedBlock>, NestedError> {
     }
     let _ = last_line;
     Ok(roots)
+}
+
+/// Failure while reading a nested definition file: either its structure or one typed field.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum DefinitionError {
+    /// The nested block structure is malformed.
+    #[error(transparent)]
+    Structure(#[from] NestedError),
+    /// A definition table rejected a field of one block.
+    #[error(transparent)]
+    Field(#[from] crate::block::ParseError),
+}
+
+/// Applies a definition table to the own fields of one nested block, ignoring its header token.
+///
+/// Child blocks are not read here; each definition decides which sub-blocks it accepts and reads
+/// them with this function, because upstream nugget and sub-block callbacks do the same.
+///
+/// # Errors
+///
+/// Returns the same errors as [`crate::block::parse_block`], with `file` as the source name.
+pub fn parse_nested_fields<T: crate::block::IniBlockDef>(
+    block: &NestedBlock,
+    file: &str,
+) -> Result<T, crate::block::ParseError> {
+    let flat = crate::IniBlock {
+        kind: T::BLOCK.to_owned(),
+        name: block.name.clone(),
+        entries: block.entries.clone(),
+        source: file.to_owned(),
+        line: block.line,
+    };
+    crate::block::parse_block(&flat)
 }

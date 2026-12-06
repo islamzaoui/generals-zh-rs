@@ -7,6 +7,8 @@
 pub mod data_chunk;
 pub mod dict;
 pub mod ini;
+pub use sage_ini::{ini_block, ini_convert};
+
 pub mod launch;
 pub mod player;
 pub mod sides_list;
@@ -34,7 +36,7 @@ pub use xfer::{
 };
 
 /// Fixed simulation tick rate (30 Hz, matching `LOGICFRAMES_PER_SECOND`).
-pub const LOGIC_FRAMES_PER_SECOND: u32 = 30;
+pub use sage_ini::value::LOGIC_FRAMES_PER_SECOND;
 
 /// Simulation frame index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

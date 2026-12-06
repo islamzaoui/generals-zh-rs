@@ -8,9 +8,9 @@
 //! the concrete definition struct. Definitions declare their table with the [`ini_block!`] macro,
 //! which also generates the struct, its upstream `Default` values, and the table.
 
-use sage_ini::{IniBlock, IniDocument};
+use crate::{IniBlock, IniDocument};
 
-use crate::ini::value::FieldError;
+use crate::value::FieldError;
 
 /// One entry of a definition's field table.
 pub struct FieldSpec<T> {
@@ -230,17 +230,17 @@ macro_rules! ini_block {
                 Self { $($field: $default,)* }
             }
         }
-        impl $crate::ini::block::IniBlockDef for $name {
+        impl $crate::block::IniBlockDef for $name {
             const BLOCK: &'static str = $block;
-            const FIELDS: &'static [$crate::ini::block::FieldSpec<Self>] = &[
-                $($crate::ini::block::FieldSpec {
+            const FIELDS: &'static [$crate::block::FieldSpec<Self>] = &[
+                $($crate::block::FieldSpec {
                     name: $token,
                     set: |target, values| {
                         target.$field = $crate::ini_convert!($conv, values $(, $($arg),*)?)?;
                         Ok(())
                     },
                 },)*
-                $($crate::ini::block::FieldSpec { name: $ctoken, set: $csetter },)*
+                $($crate::block::FieldSpec { name: $ctoken, set: $csetter },)*
             ];
         }
     };
@@ -259,10 +259,10 @@ macro_rules! ini_block {
                 Self { $($field: $default,)* }
             }
         }
-        impl $crate::ini::block::IniBlockDef for $name {
+        impl $crate::block::IniBlockDef for $name {
             const BLOCK: &'static str = $block;
-            const FIELDS: &'static [$crate::ini::block::FieldSpec<Self>] = &[
-                $($crate::ini::block::FieldSpec {
+            const FIELDS: &'static [$crate::block::FieldSpec<Self>] = &[
+                $($crate::block::FieldSpec {
                     name: $token,
                     set: |target, values| {
                         target.$field = $crate::ini_convert!($conv, values $(, $($arg),*)?)?;
@@ -288,63 +288,96 @@ macro_rules! ini_block {
 #[macro_export]
 macro_rules! ini_convert {
     (boolean, $values:expr) => {
-        $crate::ini::value::parse_bool($values)
+        $crate::value::parse_bool($values)
     };
     (integer, $values:expr) => {
-        $crate::ini::value::parse_int($values)
+        $crate::value::parse_int($values)
     };
     (integer, $values:expr, $min:expr, $max:expr) => {
-        $crate::ini::value::parse_int_range($values, $min, $max)
+        $crate::value::parse_int_range($values, $min, $max)
     };
     (unsigned, $values:expr) => {
-        $crate::ini::value::parse_uint($values)
+        $crate::value::parse_uint($values)
     };
     (unsigned, $values:expr, $min:expr, $max:expr) => {
-        $crate::ini::value::parse_uint_range($values, $min, $max)
+        $crate::value::parse_uint_range($values, $min, $max)
     };
     (decimal, $values:expr) => {
-        $crate::ini::value::parse_real($values)
+        $crate::value::parse_real($values)
     };
     (decimal, $values:expr, $min:expr, $max:expr) => {
-        $crate::ini::value::parse_real_range($values, $min, $max)
+        $crate::value::parse_real_range($values, $min, $max)
     };
     (percent, $values:expr) => {
-        $crate::ini::value::parse_percent($values)
+        $crate::value::parse_percent($values)
     };
     (percent, $values:expr, $min:expr, $max:expr) => {
-        $crate::ini::value::parse_percent_range($values, $min, $max)
+        $crate::value::parse_percent_range($values, $min, $max)
     };
     (angle, $values:expr) => {
-        $crate::ini::value::parse_angle($values)
+        $crate::value::parse_angle($values)
     };
     (duration, $values:expr) => {
-        $crate::ini::value::parse_duration_frames($values)
+        $crate::value::parse_duration_frames($values)
     };
     (text, $values:expr) => {
-        $crate::ini::value::parse_text($values)
+        $crate::value::parse_text($values)
     };
     (optional_text, $values:expr) => {
-        $crate::ini::value::parse_optional_text($values)
+        $crate::value::parse_optional_text($values)
     };
     (names, $values:expr) => {
-        $crate::ini::value::parse_names($values)
+        $crate::value::parse_names($values)
+    };
+    (phrase_symbol, $values:expr) => {
+        $crate::value::parse_phrase_symbol($values)
     };
     (symbol, $values:expr) => {
-        $crate::ini::value::parse_symbol($values)
+        $crate::value::parse_symbol($values)
     };
     (icoord2, $values:expr) => {
-        $crate::ini::value::parse_icoord2($values)
+        $crate::value::parse_icoord2($values)
     };
     (coord3, $values:expr) => {
-        $crate::ini::value::parse_coord3($values)
+        $crate::value::parse_coord3($values)
     };
     (rgba, $values:expr) => {
-        $crate::ini::value::parse_rgba($values)
+        $crate::value::parse_rgba($values)
     };
     (pair, $values:expr) => {
-        $crate::ini::value::parse_real_pair($values)
+        $crate::value::parse_real_pair($values)
     };
     (durations, $values:expr) => {
-        $crate::ini::value::parse_duration_list($values)
+        $crate::value::parse_duration_list($values)
     };
+}
+
+/// Parses every block whose token is `kind` with the table `T`, in source order.
+///
+/// Several upstream block tokens share one field table (for example `MusicTrack` and `DialogEvent`
+/// both read the `AudioEvent` rows). The caller names the token that appears in the file, and the
+/// block is parsed as `T`.
+///
+/// # Errors
+///
+/// Returns the first [`ParseError`] encountered.
+pub fn parse_document_as<T: IniBlockDef>(
+    document: &crate::IniDocument,
+    kind: &str,
+) -> Result<Vec<NamedBlock<T>>, ParseError> {
+    document
+        .blocks
+        .iter()
+        .filter(|block| block.kind == kind)
+        .map(|block| {
+            let retokened = crate::IniBlock {
+                kind: T::BLOCK.to_owned(),
+                ..block.clone()
+            };
+            parse_block::<T>(&retokened).map(|value| NamedBlock {
+                name: block.name.clone(),
+                value,
+            })
+        })
+        .collect()
 }

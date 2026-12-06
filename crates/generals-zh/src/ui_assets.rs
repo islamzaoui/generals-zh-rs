@@ -3,15 +3,13 @@
 use std::collections::BTreeMap;
 
 use game_client::{GameClientRenderer, font_texture_key};
-use game_logic::ini::{
-    block::parse_document,
-    tables::mapped_image::MappedImage as MappedImageDefinition,
-};
 use sage_render::{GpuTexture, TextureError, TextureImage, decode_dds, decode_tga};
+use sage_ui::ini::mapped_image::MappedImageDefinition;
 use sage_ui::{
     FontKey, GlyphAtlas, ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
 };
 use sage_ini::{
+    parse_document,
     ControlBarSchemeDefinition, IniPreprocessor, control_bar_schemes_from_document,
     parse_preprocessed, select_control_bar_scheme,
 };

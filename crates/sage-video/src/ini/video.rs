@@ -4,7 +4,7 @@
 //! (`INI::parseVideoDefinition`) and `Core/GameEngine/Source/GameClient/VideoPlayer.cpp`
 //! (`TheVideoFieldParse`).
 
-crate::ini_block! {
+sage_ini::ini_block! {
     /// One playable video definition.
     pub struct Video : "Video" {
         /// Video file name, relative to the VFS.

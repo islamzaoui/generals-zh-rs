@@ -4,12 +4,12 @@
 //! (`INI::parseMappedImageDefinition`) and `Core/GameEngine/Source/GameClient/System/Image.cpp`
 //! (`Image::m_imageFieldParse`: `Texture`, `TextureWidth`, `TextureHeight`, `Coords`, `Status`).
 
-use crate::ini::block::{FieldSpec, IniBlockDef};
-use crate::ini::value::{FieldError, parse_int, parse_names, parse_text};
+use sage_ini::block::{FieldSpec, IniBlockDef};
+use sage_ini::value::{FieldError, parse_int, parse_names, parse_text};
 
 /// One atlas sub-image plus its UI status set.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct MappedImage {
+pub struct MappedImageDefinition {
     /// Texture that holds the image.
     pub texture: String,
     /// Width of the source texture in pixels.
@@ -22,7 +22,7 @@ pub struct MappedImage {
     pub status: Vec<String>,
 }
 
-impl IniBlockDef for MappedImage {
+impl IniBlockDef for MappedImageDefinition {
     const BLOCK: &'static str = "MappedImage";
 
     const FIELDS: &'static [FieldSpec<Self>] = &[
@@ -62,7 +62,7 @@ impl IniBlockDef for MappedImage {
 }
 
 /// Parses `Coords = Left:n Top:n Right:n Bottom:n` (or four positional integers).
-fn set_coords(target: &mut MappedImage, values: &[String]) -> Result<(), FieldError> {
+fn set_coords(target: &mut MappedImageDefinition, values: &[String]) -> Result<(), FieldError> {
     let numbers: Vec<&str> = values
         .iter()
         .map(|value| value.split_once(':').map_or(value.as_str(), |(_, n)| n))

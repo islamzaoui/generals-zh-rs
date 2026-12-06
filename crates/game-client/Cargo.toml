@@ -20,4 +20,5 @@ sage-audio.workspace = true
 sage-ui.workspace = true
 game-logic.workspace = true
 thiserror.workspace = true
+sage-ini.workspace = true
 tracing.workspace = true

@@ -15,6 +15,7 @@ pub mod gadget;
 pub mod cursor;
 pub mod font;
 pub mod gametext;
+pub mod ini;
 pub mod image;
 pub mod strfile;
 pub mod window_style;

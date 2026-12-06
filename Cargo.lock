@@ -657,6 +657,7 @@ dependencies = [
  "glam 0.29.3",
  "sage-audio",
  "sage-core",
+ "sage-ini",
  "sage-math",
  "sage-render",
  "sage-ui",
@@ -1891,6 +1892,7 @@ version = "0.1.0"
 dependencies = [
  "bitflags 2.13.2",
  "kira",
+ "sage-ini",
  "sage-vfs",
  "thiserror 2.0.21",
 ]
@@ -1956,6 +1958,7 @@ dependencies = [
  "bitflags 2.13.2",
  "encoding_rs",
  "sage-core",
+ "sage-ini",
  "sage-vfs",
  "thiserror 2.0.21",
 ]
@@ -1977,6 +1980,7 @@ dependencies = [
 name = "sage-video"
 version = "0.1.0"
 dependencies = [
+ "sage-ini",
  "sage-vfs",
  "thiserror 2.0.21",
 ]

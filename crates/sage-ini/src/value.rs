@@ -4,7 +4,38 @@
 //! `INI::scanInt`, `INI::scanReal`, `INI::scanPercentToReal`, `INI::parseAngleReal`,
 //! `INI::parseDurationUnsignedInt`, `INI::parseAsciiString`, `INI::parseIndexList`).
 
-use crate::ini::enums::IniEnum;
+/// Fixed simulation tick rate used to convert `Duration` fields to logic frames
+/// (`LOGICFRAMES_PER_SECOND`). `game-logic` re-exports this constant.
+pub const LOGIC_FRAMES_PER_SECOND: u32 = 30;
+
+/// One symbolic value that an INI field can name.
+///
+/// Implementors declare their upstream spelling table; [`parse_symbol`] resolves tokens through it.
+pub trait IniEnum: Copy + PartialEq + Default + 'static {
+    /// Symbol kind reported in [`FieldError::UnknownName`].
+    const KIND: &'static str;
+
+    /// Name/value pairs, in upstream declaration order.
+    const NAMES: &'static [(&'static str, Self)];
+
+    /// Resolves a name case-insensitively.
+    #[must_use]
+    fn from_name(name: &str) -> Option<Self> {
+        Self::NAMES
+            .iter()
+            .find(|(candidate, _)| candidate.eq_ignore_ascii_case(name))
+            .map(|(_, value)| *value)
+    }
+
+    /// Returns the canonical name of this value, or an empty string when it has none.
+    #[must_use]
+    fn name(self) -> &'static str {
+        Self::NAMES
+            .iter()
+            .find(|(_, value)| *value == self)
+            .map_or("", |(name, _)| *name)
+    }
+}
 
 /// Failure of one field value conversion.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -53,6 +84,10 @@ pub enum FieldError {
     /// A color field was malformed or out of the 0-255 range.
     #[error("invalid color: '{0}'")]
     Color(String),
+    /// A field is well-formed but breaks a rule of its block, such as an image listed before the
+    /// frame count it depends on.
+    #[error("{0}")]
+    Invalid(String),
 }
 
 impl FieldError {
@@ -204,7 +239,7 @@ pub fn degrees_to_radians(degrees: f32) -> f32 {
 /// Returns [`FieldError::Integer`] for a non-numeric token.
 pub fn parse_duration_frames(values: &[String]) -> Result<u32, FieldError> {
     let milliseconds = parse_uint(values)?;
-    Ok(milliseconds * crate::LOGIC_FRAMES_PER_SECOND / 1000)
+    Ok(milliseconds * LOGIC_FRAMES_PER_SECOND / 1000)
 }
 
 /// Parses exactly two reals, the shape upstream uses for paired X/Y companion rows.
@@ -287,6 +322,22 @@ pub fn parse_names(values: &[String]) -> Result<Vec<String>, FieldError> {
 pub fn parse_symbol<T: IniEnum>(values: &[String]) -> Result<T, FieldError> {
     let value = single(values)?;
     T::from_name(value).ok_or_else(|| FieldError::unknown_name::<T>(value))
+}
+
+/// Resolves a multi-word symbolic name, such as `2 Speakers`, through an [`IniEnum`].
+///
+/// The tokens are rejoined with single spaces, as upstream `INI::getNextToken` callers that expect
+/// a phrase do.
+///
+/// # Errors
+///
+/// Returns [`FieldError::UnknownName`] when the phrase is not registered for the enum.
+pub fn parse_phrase_symbol<T: IniEnum>(values: &[String]) -> Result<T, FieldError> {
+    if values.is_empty() {
+        return Err(FieldError::Arity(0));
+    }
+    let phrase = values.join(" ");
+    T::from_name(&phrase).ok_or_else(|| FieldError::unknown_name::<T>(&phrase))
 }
 
 /// Parses an `ICoord2D` field written as `X:n Y:n` or as two positional integers.

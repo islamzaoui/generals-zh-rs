@@ -5,12 +5,19 @@
 
 #![warn(missing_docs)]
 
+pub mod block;
 pub mod control_bar_scheme;
+pub mod nested;
 pub mod parser;
 pub mod preprocessor;
 pub mod schema;
 pub mod tokenizer;
+pub mod value;
 
+pub use block::{
+    FieldSpec, IniBlockDef, NamedBlock, ParseError, UnknownField, parse_block, parse_block_lenient,
+    parse_document, parse_document_as,
+};
 pub use control_bar_scheme::{ControlBarSchemeDefinition, ControlBarSchemeError, control_bar_schemes_from_document, parse_control_bar_schemes, select_control_bar_scheme};
 pub use parser::{IniBlock, IniDocument, parse_ini, parse_preprocessed};
 pub use preprocessor::{IniPreprocessor, PreprocessedIni, SourceLocation, preprocess_vfs};

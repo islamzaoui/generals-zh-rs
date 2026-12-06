@@ -7,7 +7,7 @@
 //! Upstream keeps one override chain of `WeatherSetting`; this port keeps one setting per block so
 //! an override file simply yields a second value the loader can layer.
 
-crate::ini_block! {
+sage_ini::ini_block! {
     /// Snow/weather rendering settings.
     pub struct WeatherSetting : "Weather" {
         /// Snow particle texture.

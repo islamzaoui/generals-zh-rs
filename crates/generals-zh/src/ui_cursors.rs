@@ -3,11 +3,8 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use game_logic::ini::{
-    block::parse_document,
-    tables::mouse::MouseCursor as MouseCursorDefinition,
-};
-use sage_ini::{IniPreprocessor, parse_preprocessed};
+use game_client::ini::MouseCursor as MouseCursorDefinition;
+use sage_ini::{IniPreprocessor, parse_document, parse_preprocessed};
 use sage_render::decode_tga;
 use sage_ui::{CursorAnimation, CursorDefinition};
 use sage_vfs::{VirtualFileSystem, normalize_vfs_path};

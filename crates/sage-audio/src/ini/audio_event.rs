@@ -5,7 +5,7 @@
 //! `Delay`, `Limit`, `LoopCount`, `Priority`, `Type`, `Control`, `Sounds*`, `MinRange`,
 //! `MaxRange`, `LowPassCutoff`).
 
-crate::ini_block! {
+sage_ini::ini_block! {
     /// One sound definition.
     pub struct AudioEventInfo : "AudioEvent" {
         /// Single sound file, when the event is not a sound list.

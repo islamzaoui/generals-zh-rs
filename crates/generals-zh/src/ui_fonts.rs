@@ -7,11 +7,8 @@ use std::{
 };
 
 use game_client::GameClientUi;
-use game_logic::ini::{
-    block::parse_document,
-    tables::language::GlobalLanguage,
-};
-use sage_ini::{IniPreprocessor, parse_preprocessed};
+use sage_ini::{IniPreprocessor, parse_document, parse_preprocessed};
+use sage_ui::ini::language::GlobalLanguage;
 use sage_platform::PlatformFontRasterizer;
 use sage_ui::{
     FontConfiguration, FontKey, FontLibrary, FontSpec, ResolutionFontSizeMethod,
