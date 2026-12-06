@@ -1,5 +1,7 @@
 //! Behavioural tests for the container probing, stream adapters, and player.
 
+mod paths;
+
 use std::time::Duration;
 
 use crate::{
@@ -328,7 +330,7 @@ fn every_pixel_format_receives_the_frame() {
 /// FILL blocks with luma rows 200/60, 60/200, then flat 128 with neutral chroma, plus one
 /// silent DCT audio track (22050 Hz mono). `FFmpeg`'s decoder reproduces those exact plane
 /// values; the assertions below pin the RGBA conversion the decoder crate produces.
-const SYNTHETIC_BIK: &[u8] = include_bytes!("../tests/fixtures/synthetic.bik");
+const SYNTHETIC_BIK: &[u8] = include_bytes!("../../tests/fixtures/synthetic.bik");
 
 #[test]
 fn bink_fixture_decodes_frames_and_audio_end_to_end() {

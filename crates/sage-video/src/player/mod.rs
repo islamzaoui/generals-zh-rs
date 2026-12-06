@@ -31,6 +31,8 @@ pub struct VideoPlayer {
     volume: f32,
     focused: bool,
     initialized: bool,
+    language: String,
+    mod_dir: Option<String>,
 }
 
 impl Default for VideoPlayer {
@@ -50,6 +52,8 @@ impl VideoPlayer {
             volume: 1.0,
             focused: true,
             initialized: true,
+            language: "english".to_owned(),
+            mod_dir: None,
         }
     }
 
@@ -136,6 +140,73 @@ impl VideoPlayer {
         self.focused
     }
 
+    /// Sets the language directory used by [`Self::movie_candidates`]
+    /// (upstream's `GetRegistryLanguage`).
+    pub fn set_language(&mut self, language: impl Into<String>) {
+        let language = language.into();
+        let language = language.trim_matches(['\\', '/']);
+        if !language.is_empty() {
+            language.clone_into(&mut self.language);
+        }
+    }
+
+    /// The language directory used for localized movie paths.
+    #[must_use]
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
+    /// Sets the mod directory prefix tried before the language path
+    /// (upstream's `TheGlobalData->m_modDir`), or clears it with `None`.
+    pub fn set_mod_dir(&mut self, mod_dir: Option<String>) {
+        self.mod_dir = mod_dir.map(|dir| {
+            dir.trim_end_matches(['\\', '/']).to_owned()
+        });
+    }
+
+    /// The mod directory prefix, if one is set.
+    #[must_use]
+    pub fn mod_dir(&self) -> Option<&str> {
+        self.mod_dir.as_deref()
+    }
+
+    /// Candidate paths for a registered movie filename, in upstream `open` order:
+    /// `<mod>/Data/Movies/<stem>.bik`, `Data/<language>/Movies/<stem>.bik`, then
+    /// `Data/Movies/<stem>.bik`, where the stem is the filename without a `.bik` or
+    /// `.sagevid` extension (the `Video.ini` stems carry no extension upstream).
+    ///
+    /// Ported from: `Core/GameEngineDevice/Source/VideoDevice/Bink/BinkVideoPlayer.cpp`
+    /// (`BinkVideoPlayer::open`, the `VIDEO_LANG_PATH_FORMAT`/`VIDEO_PATH`/`VIDEO_EXT`
+    /// constants).
+    #[must_use]
+    pub fn movie_candidates(&self, filename: &str) -> Vec<String> {
+        let stem = movie_stem(filename);
+        let mut candidates = Vec::with_capacity(3);
+        if let Some(mod_dir) = &self.mod_dir {
+            candidates.push(format!("{mod_dir}/Data/Movies/{stem}.bik"));
+        }
+        candidates.push(format!("Data/{}/Movies/{stem}.bik", self.language));
+        candidates.push(format!("Data/Movies/{stem}.bik"));
+        candidates
+    }
+
+    /// Reads a registered movie through [`Self::movie_candidates`], falling back to the
+    /// filename exactly as registered (the port's own clips keep their paths).
+    fn read_movie(
+        &self,
+        source: &dyn VideoSource,
+        entry: &VideoEntry,
+    ) -> Result<Vec<u8>, VideoError> {
+        for candidate in self.movie_candidates(&entry.filename) {
+            if let Some(bytes) = source.read(&candidate) {
+                return Ok(bytes);
+            }
+        }
+        source
+            .read(&entry.filename)
+            .ok_or_else(|| VideoError::MissingFile(entry.filename.clone()))
+    }
+
     /// Number of open streams.
     #[must_use]
     pub fn stream_count(&self) -> usize {
@@ -187,9 +258,7 @@ impl VideoPlayer {
             .video(internal_name)
             .cloned()
             .ok_or_else(|| VideoError::UnknownVideo(internal_name.to_owned()))?;
-        let bytes = source
-            .read(&entry.filename)
-            .ok_or_else(|| VideoError::MissingFile(entry.filename.clone()))?;
+        let bytes = self.read_movie(source, &entry)?;
         let mut stream: Box<dyn VideoStream> = match probe(&bytes)? {
             ClipKind::Sage(clip) => {
                 Box::new(SageVideoStream::new(entry.internal_name.clone(), clip))
@@ -219,9 +288,18 @@ impl VideoPlayer {
         let entry = self
             .video(internal_name)
             .ok_or_else(|| VideoError::UnknownVideo(internal_name.to_owned()))?;
-        let bytes = source
-            .read(&entry.filename)
-            .ok_or_else(|| VideoError::MissingFile(entry.filename.clone()))?;
+        let bytes = self.read_movie(source, entry)?;
         probe(&bytes)
     }
+}
+
+/// The filename without a trailing `.bik`/`.sagevid` extension, for path resolution.
+fn movie_stem(filename: &str) -> &str {
+    let lower = filename.to_ascii_lowercase();
+    for extension in [".sagevid", ".bik"] {
+        if lower.ends_with(extension) {
+            return &filename[..filename.len() - extension.len()];
+        }
+    }
+    filename
 }
