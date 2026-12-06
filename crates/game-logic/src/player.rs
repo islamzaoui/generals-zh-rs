@@ -22,8 +22,11 @@ impl PlayerIndex {
     /// Creates a player index when it is within the fixed runtime slot range.
     #[must_use]
     pub fn new(index: usize) -> Option<Self> {
-        (index < MAX_PLAYER_COUNT)
-            .then(|| Self(u8::try_from(index).expect("player slot count fits in u8")))
+        if index < MAX_PLAYER_COUNT {
+            u8::try_from(index).ok().map(Self)
+        } else {
+            None
+        }
     }
 
     /// Returns the zero-based slot number.
