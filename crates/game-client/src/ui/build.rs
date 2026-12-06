@@ -68,8 +68,11 @@ impl GameClientUi {
             if transition.hide_window_content {
                 continue;
             }
+            let marker_override = self.transition_draw_overrides.get(&id);
             let draw_data = if !self.windows.is_enabled(id) {
                 &window.definition().disabled_draw
+            } else if let Some(draw) = marker_override {
+                std::slice::from_ref(draw)
             } else if self
                 .windows
                 .gadget(id)
