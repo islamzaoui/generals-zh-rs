@@ -157,11 +157,6 @@ impl SidesList {
     }
 
     /// Copies a team dictionary into the active team list.
-    ///
-    /// # Errors
-    ///
-    /// Returns a dictionary error only if the caller constructs an invalid dictionary before
-    /// passing it; cloning an existing Dict is infallible.
     pub fn add_team(&mut self, dict: &Dict) -> usize {
         let index = self.teams.len();
         self.teams.push(TeamInfo::new(dict.clone()));
@@ -262,13 +257,15 @@ impl SidesList {
         )?;
         side.set_ascii_string(keys.player_allies, AsciiString::from(""))?;
         side.set_ascii_string(keys.player_enemies, AsciiString::from(""))?;
-        let side_index = self.add_side(&side)?;
-
         let team_name = format!("team{player_name}");
         let mut team = Dict::new();
         team.set_ascii_string(keys.team_name, AsciiString::from(team_name.as_str()))?;
         team.set_ascii_string(keys.team_owner, AsciiString::from(player_name.as_str()))?;
         team.set_bool(keys.team_is_singleton, true)?;
+
+        // Build both dictionaries before mutating the list, so invalid team keys cannot leave a
+        // side record without its required default team.
+        let side_index = self.add_side(&side)?;
         let team_index = self.add_team(&team);
 
         Ok((side_index, team_index))
@@ -437,8 +434,7 @@ mod tests {
     fn sides_are_capped_at_the_upstream_player_count() {
         let mut sides = SidesList::new();
         let dict = side("Faction", "Player");
-        for i in 0..MAX_PLAYER_COUNT {
-            let _ = i;
+        for _ in 0..MAX_PLAYER_COUNT {
             sides.add_side(&dict).unwrap();
         }
         assert_eq!(sides.add_side(&dict), Err(SidesListError::TooManySides));
