@@ -404,6 +404,105 @@ fn named_volume_overrides_apply_clear_and_disable() {
 }
 
 #[test]
+fn default_selection_cycles_round_robin_starting_at_the_first_sound() {
+    let mut cycle = event("Cycle", "a.wav");
+    cycle.sounds = vec!["a.wav".to_owned(), "b.wav".to_owned(), "c.wav".to_owned()];
+    let mut manager = manager_with(vec![cycle]);
+    manager.register_clip(clip("b.wav"));
+    manager.register_clip(clip("c.wav"));
+    let event = Arc::clone(manager.event("Cycle").unwrap());
+
+    for owner in 1..=4 {
+        manager
+            .play(AudioRequest::new(Arc::clone(&event)).from_owner(owner, Affiliation::Local))
+            .unwrap()
+            .unwrap();
+    }
+    assert_eq!(manager.mixer().played_paths(), ["a.wav", "b.wav", "c.wav", "a.wav"]);
+}
+
+#[test]
+fn random_selection_never_repeats_the_previous_sound() {
+    let mut dice = event("Dice", "a.wav");
+    dice.sounds = vec!["a.wav".to_owned(), "b.wav".to_owned(), "c.wav".to_owned(), "d.wav".to_owned()];
+    dice.controls = AudioControls::RANDOM;
+    let mut manager = manager_with(vec![dice]);
+    for name in ["b.wav", "c.wav", "d.wav"] {
+        manager.register_clip(clip(name));
+    }
+    let event = Arc::clone(manager.event("Dice").unwrap());
+
+    for owner in 1..=16 {
+        manager
+            .play(AudioRequest::new(Arc::clone(&event)).from_owner(owner, Affiliation::Local))
+            .unwrap()
+            .unwrap();
+    }
+    let paths = manager.mixer().played_paths();
+    assert_eq!(paths.len(), 16);
+    assert!(
+        paths.windows(2).all(|pair| pair[0] != pair[1]),
+        "no immediate repeat in {paths:?}"
+    );
+}
+
+#[test]
+fn a_single_request_chains_attack_sound_then_decay() {
+    let mut unit = event("UnitAck", "ack.wav");
+    unit.attack_sounds = vec!["attack.wav".to_owned()];
+    unit.decay_sounds = vec!["decay.wav".to_owned()];
+    let mut manager = manager_with(vec![unit]);
+    manager.register_clip(clip("attack.wav"));
+    manager.register_clip(clip("decay.wav"));
+    let event = Arc::clone(manager.event("UnitAck").unwrap());
+
+    manager.play(AudioRequest::new(event)).unwrap().unwrap();
+    assert_eq!(manager.mixer().played_paths(), ["attack.wav"], "attack portion first");
+
+    manager.mixer_mut().finish(crate::MixerHandle(1));
+    manager.update(Duration::from_millis(16));
+    assert_eq!(manager.mixer().played_paths(), ["attack.wav", "ack.wav"], "then the sound");
+
+    manager.mixer_mut().finish(crate::MixerHandle(2));
+    manager.update(Duration::from_millis(16));
+    assert_eq!(
+        manager.mixer().played_paths(),
+        ["attack.wav", "ack.wav", "decay.wav"],
+        "then the decay"
+    );
+
+    manager.mixer_mut().finish(crate::MixerHandle(3));
+    manager.update(Duration::from_millis(16));
+    assert_eq!(manager.playing_count(), 0, "chain exhausted");
+}
+
+#[test]
+fn all_control_plays_every_sound_before_the_decay() {
+    let mut parade = event("Parade", "a.wav");
+    parade.sounds = vec!["a.wav".to_owned(), "b.wav".to_owned(), "c.wav".to_owned()];
+    parade.controls = AudioControls::ALL;
+    parade.decay_sounds = vec!["decay.wav".to_owned()];
+    let mut manager = manager_with(vec![parade]);
+    manager.register_clip(clip("b.wav"));
+    manager.register_clip(clip("c.wav"));
+    manager.register_clip(clip("decay.wav"));
+    let event = Arc::clone(manager.event("Parade").unwrap());
+
+    manager.play(AudioRequest::new(event)).unwrap().unwrap();
+    let mut expected: Vec<&str> = vec!["a.wav"];
+    assert_eq!(manager.mixer().played_paths(), expected);
+    for (step, next) in ["b.wav", "c.wav", "decay.wav"].into_iter().enumerate() {
+        manager.mixer_mut().finish(crate::MixerHandle(step as u64 + 1));
+        manager.update(Duration::from_millis(16));
+        expected.push(next);
+        assert_eq!(manager.mixer().played_paths(), expected);
+    }
+    manager.mixer_mut().finish(crate::MixerHandle(4));
+    manager.update(Duration::from_millis(16));
+    assert_eq!(manager.playing_count(), 0);
+}
+
+#[test]
 fn mixer_settings_carry_the_event_category() {
     let mut music = event("MenuMusic", "menu.mp3");
     music.sound_type = AudioType::Music;

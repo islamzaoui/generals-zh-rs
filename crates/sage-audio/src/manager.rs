@@ -22,7 +22,7 @@ use std::time::Duration;
 use crate::AudioError;
 use crate::event::{AudioControls, AudioEvent, AudioRandom, AudioType, SoundTypes};
 use crate::mixer::{AudioClip, AudioMixer};
-use crate::playback::{PendingRequest, PlayingAudio};
+use crate::playback::{PendingRequest, PlayingAudio, SelectionState};
 use crate::types::{AudioAffect, AudioListener, AudioRequest, MuteReasons, VolumeType};
 
 /// Which subsystem an event belongs to, for `AudioAffect` filtering.
@@ -57,6 +57,8 @@ pub struct AudioManager<M: AudioMixer> {
     pub(crate) clips: BTreeMap<String, AudioClip>,
     pub(crate) playing: BTreeMap<AudioHandle, PlayingAudio>,
     pub(crate) pending: Vec<PendingRequest>,
+    /// Round-robin / random-no-repeat cursors per event and sound list (`m_playingAudioIndex`).
+    pub(crate) selection: BTreeMap<String, SelectionState>,
     pub(crate) next_handle: u32,
     pub(crate) random: AudioRandom,
     pub(crate) listener: AudioListener,
@@ -91,6 +93,7 @@ impl<M: AudioMixer> AudioManager<M> {
             clips: BTreeMap::new(),
             playing: BTreeMap::new(),
             pending: Vec::new(),
+            selection: BTreeMap::new(),
             next_handle: 1,
             random: AudioRandom::default(),
             listener: AudioListener::default(),
