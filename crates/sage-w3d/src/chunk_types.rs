@@ -207,6 +207,12 @@ pub enum W3dChunkType {
     ObsoleteHmodelAuxData = 0x305,
     /// Obsolete hierarchy-model shadow node.
     ObsoleteHmodelShadowNode = 0x306,
+    /// LOD-model root chunk.
+    LodModel = 0x400,
+    /// LOD-model header.
+    LodModelHeader = 0x401,
+    /// LOD-model level-of-detail entry.
+    Lod = 0x402,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose

@@ -412,6 +412,37 @@ fn hmodel_decodes_connections_in_order_with_pre30_pivot_fixup() {
 }
 
 #[test]
+fn lod_model_decodes_header_and_distance_entries() {
+    let mut header = vec![0; 24];
+    header[0..4].copy_from_slice(&0x0004_0002_u32.to_le_bytes());
+    header[4..9].copy_from_slice(b"TankL");
+    header[20..22].copy_from_slice(&2_u16.to_le_bytes());
+    let lod = |name: &str, min: f32, max: f32| {
+        let mut data = vec![0; 40];
+        data[..name.len()].copy_from_slice(name.as_bytes());
+        data[32..36].copy_from_slice(&min.to_le_bytes());
+        data[36..40].copy_from_slice(&max.to_le_bytes());
+        leaf(0x402, data)
+    };
+    let root = container(
+        0x400,
+        vec![
+            leaf(0x401, header),
+            lod("TankL.High", 0.0, 80.0),
+            lod("TankL.Low", 80.0, 200.0),
+        ],
+    );
+    let W3dAsset::LodModel(model) = decode_asset(&root).unwrap() else {
+        panic!("lod model expected")
+    };
+    assert_eq!(model.name, "TankL");
+    assert_eq!(model.num_lods, 2);
+    assert_eq!(model.lods[0].name, "TankL.High");
+    assert_eq!(model.lods[0].min_distance, 0.0);
+    assert_eq!(model.lods[1].max_distance, 200.0);
+}
+
+#[test]
 fn box_and_emitter_headers_decode() {
     let mut b = vec![0; 76];
     b[8..12].copy_from_slice(b"Box1");

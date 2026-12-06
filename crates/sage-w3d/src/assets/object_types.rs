@@ -93,6 +93,37 @@ pub struct W3dHModel {
     pub chunks: Vec<W3dChunk>,
 }
 
+/// One LOD-model entry (`W3dLODStruct`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dLod {
+    /// Render-object name for this level.
+    pub name: String,
+    /// Artist switching distance to the next-higher resolution
+    /// (upstream `ResUpDist`).
+    pub min_distance: f32,
+    /// Artist switching distance to the next-lower resolution
+    /// (upstream `ResDownDist`).
+    pub max_distance: f32,
+}
+
+/// LOD model: interchangeable render objects ordered by expected rendering
+/// cost (`distlod.cpp` `DistLODDefClass`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dLodModel {
+    /// File format version.
+    pub version: u32,
+    /// Model name.
+    pub name: String,
+    /// Declared number of LOD entries.
+    pub num_lods: u16,
+    /// LOD entries in file order.
+    pub lods: Vec<W3dLod>,
+    /// Optional snap points attached to the model.
+    pub points: Vec<[f32; 3]>,
+    /// Original LOD-model child chunks.
+    pub chunks: Vec<W3dChunk>,
+}
+
 /// Dazzle (glare/flare) object: two strings in the file
 /// (`GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dazzle.cpp`
 /// `DazzlePrototypeClass::Load_W3D`).

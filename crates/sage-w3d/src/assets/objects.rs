@@ -1,6 +1,6 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp`, `boxrobj.cpp`,
-//! `agg_def.cpp`, `collect.cpp`, `snappts.cpp`, `GeneralsMD` `dazzle.cpp` and
-//! `w3d_file.h`.
+//! `agg_def.cpp`, `collect.cpp`, `snappts.cpp`, `distlod.cpp`, `GeneralsMD`
+//! `dazzle.cpp` and `w3d_file.h`.
 //! W3D HLOD, collision box, and aggregate decoder.
 
 use crate::{W3dChunk, W3dError};
@@ -8,7 +8,7 @@ use crate::{W3dChunk, W3dError};
 use super::{
     W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dCollection,
     W3dCollectionPlacedObject, W3dDazzle, W3dHModel, W3dHModelConnection, W3dHlod, W3dHlodLevel,
-    W3dHlodSubObject, W3dNullObject, W3dTextureParams, W3dTextureReplacer,
+    W3dHlodSubObject, W3dLod, W3dLodModel, W3dNullObject, W3dTextureParams, W3dTextureReplacer,
     common::{
         child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
         u32_at, vec3,
@@ -291,6 +291,41 @@ pub(super) fn decode_hmodel(root: &W3dChunk) -> Result<W3dHModel, W3dError> {
         hierarchy_name: name(&header[20..36]),
         num_connections: u16_at(header, 36),
         connections,
+        points,
+        chunks: root.children.clone(),
+    })
+}
+
+/// Decodes an LOD model (`distlod.cpp` `DistLODDefClass::Load_W3D`).
+pub(super) fn decode_lod_model(root: &W3dChunk) -> Result<W3dLodModel, W3dError> {
+    let header = child(root, 0x401)?;
+    ensure(header, 22, 0x400, 0x401)?;
+    let mut lods = Vec::new();
+    let mut points = Vec::new();
+    for chunk in &root.children {
+        match chunk.header.chunk_type {
+            0x402 => {
+                ensure(&chunk.data, 40, 0x400, 0x402)?;
+                lods.push(W3dLod {
+                    name: name(&chunk.data[..32]),
+                    min_distance: f32_at(&chunk.data, 32),
+                    max_distance: f32_at(&chunk.data, 36),
+                });
+            }
+            0x440 => {
+                points = decode_vec3_array(&chunk.data, 0x400, 0x440)?
+                    .into_iter()
+                    .map(|vertex| vertex.value)
+                    .collect();
+            }
+            _ => {}
+        }
+    }
+    Ok(W3dLodModel {
+        version: u32_at(header, 0),
+        name: name(&header[4..20]),
+        num_lods: u16_at(header, 20),
+        lods,
         points,
         chunks: root.children.clone(),
     })

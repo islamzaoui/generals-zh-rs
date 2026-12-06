@@ -24,10 +24,10 @@ pub use assets::{
     W3dEmitterExtraInfo, W3dEmitterFrameAnimation, W3dEmitterInfo, W3dEmitterInfoV2,
     W3dEmitterLineProperties, W3dEmitterProperties, W3dEmitterRotation, W3dEmitterScalarKey,
     W3dEmitterUserData, W3dFxShader, W3dHModel, W3dHModelConnection, W3dHierarchy, W3dHlod,
-    W3dHlodLevel, W3dHlodSubObject, W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dNullObject,
-    W3dPivot, W3dShader, W3dSkinInfluence, W3dTexture, W3dTextureParams, W3dTextureReplacer,
-    W3dTextureStage, W3dTriangle, W3dVertex, W3dVertexMaterial, W3dVertexMaterialInfo,
-    W3dVolumeRandomizer, decode_assets,
+    W3dHlodLevel, W3dHlodSubObject, W3dLod, W3dLodModel, W3dMaterialInfo, W3dMaterialPass, W3dMesh,
+    W3dNullObject, W3dPivot, W3dShader, W3dSkinInfluence, W3dTexture, W3dTextureParams,
+    W3dTextureReplacer, W3dTextureStage, W3dTriangle, W3dVertex, W3dVertexMaterial,
+    W3dVertexMaterialInfo, W3dVolumeRandomizer, decode_assets,
 };
 pub use chunk_types::W3dChunkType;
 pub use error::W3dError;
