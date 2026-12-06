@@ -4,7 +4,7 @@
 //! `ControlBarScheme::init` in the pinned upstream GameClient implementation. Image-part and
 //! animation sub-blocks remain in their parsed fields until their rendering consumers are ported.
 
-use crate::{IniError, IniValue, ParsedField, ParsedIniBlock, SchemaRegistry};
+use crate::{IniError, IniDocument, IniValue, ParsedField, ParsedIniBlock, SchemaRegistry};
 
 /// Control-bar artwork and dimensions selected for a player side.
 #[derive(Debug, Clone, PartialEq)]
@@ -137,6 +137,25 @@ impl ControlBarSchemeDefinition {
     }
 }
 
+/// Projects ControlBarScheme blocks from an already preprocessed INI document.
+///
+/// This entry point lets VFS-backed callers resolve include directives with their own loader
+/// before sharing the typed scheme parser.
+///
+/// # Errors
+///
+/// Returns an INI schema error if any known field has an invalid value.
+pub fn control_bar_schemes_from_document(
+    document: &IniDocument,
+) -> Result<Vec<ControlBarSchemeDefinition>, ControlBarSchemeError> {
+    let parsed = SchemaRegistry::default().parse_document(document)?;
+    parsed
+        .iter()
+        .filter(|block| block.kind == "ControlBarScheme")
+        .map(ControlBarSchemeDefinition::from_parsed_block)
+        .collect()
+}
+
 /// Parses ControlBarScheme definitions while retaining their unported fields.
 ///
 /// # Errors
@@ -147,12 +166,7 @@ pub fn parse_control_bar_schemes(
     path: &str,
 ) -> Result<Vec<ControlBarSchemeDefinition>, ControlBarSchemeError> {
     let document = crate::parse_ini(source, path)?;
-    let parsed = SchemaRegistry::default().parse_document(&document)?;
-    parsed
-        .iter()
-        .filter(|block| block.kind == "ControlBarScheme")
-        .map(ControlBarSchemeDefinition::from_parsed_block)
-        .collect()
+    control_bar_schemes_from_document(&document)
 }
 
 /// Selects the scheme using the upstream side and horizontal-resolution preference.

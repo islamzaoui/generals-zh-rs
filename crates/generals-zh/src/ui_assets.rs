@@ -11,9 +11,15 @@ use sage_render::{GpuTexture, TextureError, TextureImage, decode_dds, decode_tga
 use sage_ui::{
     FontKey, GlyphAtlas, ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
 };
-use sage_ini::{IniPreprocessor, parse_preprocessed};
+use sage_ini::{
+    ControlBarSchemeDefinition, IniPreprocessor, control_bar_schemes_from_document,
+    parse_preprocessed, select_control_bar_scheme,
+};
 use sage_vfs::{VirtualFileSystem, normalize_vfs_path};
 use tracing::{debug, warn};
+
+#[cfg(test)]
+mod tests;
 
 /// Image collection and decoded/uploaded texture resources for the UI runtime.
 #[derive(Default)]
@@ -21,6 +27,7 @@ pub struct UiImageAssets {
     images: MappedImageCollection,
     decoded_textures: BTreeMap<String, TextureImage>,
     gpu_textures: BTreeMap<String, GpuTexture>,
+    control_bar_schemes: Vec<ControlBarSchemeDefinition>,
 }
 
 impl UiImageAssets {
@@ -47,6 +54,26 @@ impl UiImageAssets {
                 warn!(path = file, %failure, "Could not load mapped-image definitions");
             }
         }
+
+        let mut scheme_files = vfs
+            .virtual_paths()
+            .filter(|path| {
+                path.ends_with(".ini")
+                    && path
+                        .split('/')
+                        .any(|component| component.eq_ignore_ascii_case("controlbarscheme"))
+            })
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        // Upstream loads Default/ControlBarScheme before ControlBarScheme, preserving the
+        // default definitions as the first match when a later file repeats a scheme.
+        scheme_files.sort_by_key(|path| !is_default_control_bar_scheme_path(path));
+        for file in scheme_files {
+            if let Err(failure) = assets.load_control_bar_scheme_file(vfs, &file) {
+                warn!(path = file, %failure, "Could not load control-bar schemes");
+            }
+        }
+
         info_image_assets(assets.images.len(), assets.decoded_textures.len());
         assets
     }
@@ -55,6 +82,34 @@ impl UiImageAssets {
     #[must_use]
     pub const fn images(&self) -> &MappedImageCollection {
         &self.images
+    }
+
+    /// Returns the selected ControlBarScheme for a player side and compact-layout mode.
+    #[must_use]
+    pub fn control_bar_scheme(
+        &self,
+        player_side: &str,
+        use_small: bool,
+    ) -> Option<&ControlBarSchemeDefinition> {
+        select_control_bar_scheme(&self.control_bar_schemes, player_side, use_small)
+    }
+
+    /// Resolves the selected scheme's GenArrow field to a mounted mapped-image definition.
+    #[must_use]
+    pub fn control_bar_arrow(
+        &self,
+        player_side: &str,
+        use_small: bool,
+    ) -> Option<&MappedImage> {
+        self.control_bar_scheme(player_side, use_small)
+            .and_then(|scheme| scheme.gen_arrow.as_deref())
+            .and_then(|name| self.images.get(name))
+    }
+
+    /// Returns all loaded ControlBarScheme definitions in upstream load order.
+    #[must_use]
+    pub fn control_bar_schemes(&self) -> &[ControlBarSchemeDefinition] {
+        &self.control_bar_schemes
     }
 
     /// Uploads decoded atlas textures for the current renderer/device.
@@ -180,6 +235,31 @@ impl UiImageAssets {
         Ok(())
     }
 
+
+    fn load_control_bar_scheme_file(
+        &mut self,
+        vfs: &VirtualFileSystem,
+        path: &str,
+    ) -> Result<(), String> {
+        let bytes = vfs
+            .read(path)
+            .map_err(|failure| failure.to_string())?
+            .ok_or_else(|| "control-bar scheme file disappeared from the VFS".to_owned())?;
+        let source = String::from_utf8_lossy(&bytes);
+        let expanded = IniPreprocessor::default()
+            .preprocess_with_loader(path, &source, |include| {
+                vfs.read(include)
+                    .map(|bytes| bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+                    .map_err(|failure| failure.to_string())
+            })
+            .map_err(|failure| failure.to_string())?;
+        let document = parse_preprocessed(&expanded).map_err(|failure| failure.to_string())?;
+        let definitions =
+            control_bar_schemes_from_document(&document).map_err(|failure| failure.to_string())?;
+        self.control_bar_schemes.extend(definitions);
+        Ok(())
+    }
+
     fn register_definition(
         &mut self,
         vfs: &VirtualFileSystem,
@@ -228,6 +308,18 @@ impl UiImageAssets {
             .map_err(|failure| format!("{source}: {failure}"))?;
         Ok(())
     }
+}
+
+
+fn is_default_control_bar_scheme_path(path: &str) -> bool {
+    path.split('/')
+        .collect::<Vec<_>>()
+        .windows(3)
+        .any(|components| {
+            components[0].eq_ignore_ascii_case("ini")
+                && components[1].eq_ignore_ascii_case("default")
+                && components[2].eq_ignore_ascii_case("controlbarscheme")
+        })
 }
 
 fn resolve_texture_path(vfs: &VirtualFileSystem, texture: &str) -> Option<String> {

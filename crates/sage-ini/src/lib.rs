@@ -11,7 +11,7 @@ pub mod preprocessor;
 pub mod schema;
 pub mod tokenizer;
 
-pub use control_bar_scheme::{ControlBarSchemeDefinition, ControlBarSchemeError, parse_control_bar_schemes, select_control_bar_scheme};
+pub use control_bar_scheme::{ControlBarSchemeDefinition, ControlBarSchemeError, control_bar_schemes_from_document, parse_control_bar_schemes, select_control_bar_scheme};
 pub use parser::{IniBlock, IniDocument, parse_ini, parse_preprocessed};
 pub use preprocessor::{IniPreprocessor, PreprocessedIni, SourceLocation, preprocess_vfs};
 pub use schema::{
