@@ -20,7 +20,13 @@ impl GameClientUi {
         images: &MappedImageCollection,
     ) -> Result<Vec<UiSpriteBatch>, RenderError> {
         let mut batches = Vec::new();
-        for id in self.windows.draw_order() {
+        let mut draw_order = self.windows.draw_order();
+        for window in self.transition_overlay_windows() {
+            if !draw_order.contains(&window) {
+                draw_order.push(window);
+            }
+        }
+        for id in draw_order {
             let hidden = self.windows.is_hidden(id);
             let Some(window) = self.windows.window(id) else {
                 continue;
