@@ -52,6 +52,43 @@ impl WgpuRenderer {
         clear: [f64; 4],
         scene: &RenderScene<'_>,
     ) -> Result<(), RenderError> {
+        let (surface, config) = match (&self.surface, &self.config) {
+            (Some(surface), Some(config)) => (surface, config),
+            _ => {
+                return Err(RenderError::Surface(
+                    "renderer has no presentation surface (headless); use render_scene_to_texture"
+                        .into(),
+                ))
+            }
+        };
+        let frame = match surface.get_current_texture() {
+            Ok(frame) => frame,
+            Err(wgpu::SurfaceError::Timeout) => return Ok(()),
+            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                surface.configure(&self.device, config);
+                return Ok(());
+            }
+            Err(error) => return Err(RenderError::Surface(error.to_string())),
+        };
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let format = config.format;
+        self.encode_scene(clear, scene, &view, format)?;
+        frame.present();
+        Ok(())
+    }
+
+    /// Encodes all scene passes into the supplied color view and submits
+    /// without presenting. Shared by the surface and offscreen paths.
+    #[allow(clippy::too_many_lines)]
+    pub(crate) fn encode_scene(
+        &mut self,
+        clear: [f64; 4],
+        scene: &RenderScene<'_>,
+        view: &wgpu::TextureView,
+        format: wgpu::TextureFormat,
+    ) -> Result<(), RenderError> {
         scene.lighting.validate()?;
         if !scene.time_seconds.is_finite() || scene.time_seconds < 0.0 {
             return Err(RenderError::InvalidBatch(
@@ -79,7 +116,7 @@ impl WgpuRenderer {
                         &self.device,
                         &self.pipeline_layout,
                         &self.shader_module,
-                        self.config.format,
+                        format,
                         shader,
                         *kind,
                     )?;
@@ -93,7 +130,7 @@ impl WgpuRenderer {
                         &self.device,
                         &self.pipeline_layout,
                         &self.shader_module,
-                        self.config.format,
+                        format,
                         shader,
                         *kind,
                     )?;
@@ -140,18 +177,6 @@ impl WgpuRenderer {
             })
             .collect();
 
-        let frame = match self.surface.get_current_texture() {
-            Ok(frame) => frame,
-            Err(wgpu::SurfaceError::Timeout) => return Ok(()),
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
-                self.surface.configure(&self.device, &self.config);
-                return Ok(());
-            }
-            Err(error) => return Err(RenderError::Surface(error.to_string())),
-        };
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -173,7 +198,7 @@ impl WgpuRenderer {
                 wgpu::LoadOp::Load
             };
             let color_attachments = [Some(wgpu::RenderPassColorAttachment {
-                view: &view,
+                view,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: clear_color,
@@ -246,7 +271,6 @@ impl WgpuRenderer {
             }
         }
         self.queue.submit(Some(encoder.finish()));
-        frame.present();
         Ok(())
     }
 

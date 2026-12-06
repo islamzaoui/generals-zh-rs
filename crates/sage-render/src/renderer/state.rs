@@ -1,4 +1,7 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
@@ -14,6 +17,7 @@ use crate::{
 
 mod frame;
 mod materials;
+mod offscreen;
 mod textures;
 
 fn default_w3d_shader() -> W3dShader {
@@ -39,12 +43,13 @@ fn default_w3d_shader() -> W3dShader {
 
 /// Owns a device, swapchain, depth target, and scene pipelines.
 pub struct WgpuRenderer {
-    window: Arc<Window>,
-    surface: wgpu::Surface<'static>,
+    window: Option<Arc<Window>>,
+    surface: Option<wgpu::Surface<'static>>,
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    config: wgpu::SurfaceConfiguration,
+    config: Option<wgpu::SurfaceConfiguration>,
+    uncaptured_error: Arc<Mutex<Option<String>>>,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
     _sprite_camera_buffer: wgpu::Buffer,
@@ -84,10 +89,41 @@ impl WgpuRenderer {
         window: Arc<Window>,
         options: RendererConfig,
     ) -> Result<Self, RenderError> {
+        let size = window.inner_size();
+        Self::create(Some(window), options, (size.width.max(1), size.height.max(1))).await
+    }
+
+    /// Creates an adapter-only renderer with no window or surface, for
+    /// offscreen rendering and readback (headless tools and GPU tests).
+    ///
+    /// The depth target is sized `width` x `height`; render targets passed
+    /// to [`Self::render_scene_to_texture`] must match that size.
+    ///
+    /// # Errors
+    /// Returns an error if no compatible adapter or device exists.
+    pub async fn new_headless(
+        options: RendererConfig,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, RenderError> {
+        Self::create(None, options, (width.max(1), height.max(1))).await
+    }
+
+    #[allow(clippy::too_many_lines)]
+    async fn create(
+        window: Option<Arc<Window>>,
+        options: RendererConfig,
+        fallback_size: (u32, u32),
+    ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::default();
-        let surface = instance
-            .create_surface(window.clone())
-            .map_err(|error| RenderError::Surface(error.to_string()))?;
+        let surface = match &window {
+            Some(window) => Some(
+                instance
+                    .create_surface(window.clone())
+                    .map_err(|error| RenderError::Surface(error.to_string()))?,
+            ),
+            None => None,
+        };
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: if options.high_performance {
@@ -95,8 +131,8 @@ impl WgpuRenderer {
                 } else {
                     wgpu::PowerPreference::LowPower
                 },
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
+                compatible_surface: surface.as_ref(),
+                force_fallback_adapter: options.force_fallback_adapter,
             })
             .await
             .ok_or(RenderError::NoAdapter)?;
@@ -106,7 +142,10 @@ impl WgpuRenderer {
                 &wgpu::DeviceDescriptor {
                     label: Some("sage-render-device"),
                     required_features: features,
-                    required_limits: wgpu::Limits::default(),
+                    // Adapter limits, not Limits::default(): the scene shader
+                    // binds 5 groups (camera/transform/bones/textures/material),
+                    // while the default limit is only 4 bind groups.
+                    required_limits: adapter.limits(),
                     memory_hints: wgpu::MemoryHints::Performance,
                 },
                 None,
@@ -114,23 +153,51 @@ impl WgpuRenderer {
             .await
             .map_err(|error| RenderError::Device(error.to_string()))?;
 
-        let size = window.inner_size();
-        let mut config = surface
-            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
-            .ok_or(RenderError::NoSurfaceFormat)?;
-        let caps = surface.get_capabilities(&adapter);
-        if options.prefer_mailbox && caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
-            config.present_mode = wgpu::PresentMode::Mailbox;
-        } else if caps.present_modes.contains(&wgpu::PresentMode::Fifo) {
-            config.present_mode = wgpu::PresentMode::Fifo;
+        // Surface uncaptured GPU errors as RenderError::Uncaptured instead of
+        // letting wgpu's default handler swallow them.
+        let uncaptured_error = Arc::new(Mutex::new(None));
+        {
+            let sink = Arc::clone(&uncaptured_error);
+            device.on_uncaptured_error(Box::new(move |error| {
+                if let Ok(mut slot) = sink.lock() {
+                    // Keep the first error: later validation failures (e.g.
+                    // submitting an invalidated command buffer) are cascades.
+                    if slot.is_none() {
+                        *slot = Some(format!("{error:?}"));
+                    }
+                }
+            }));
         }
-        surface.configure(&device, &config);
+
+        let config = match (&surface, &window) {
+            (Some(surface), Some(window)) => {
+                let size = window.inner_size();
+                let mut config = surface
+                    .get_default_config(&adapter, size.width.max(1), size.height.max(1))
+                    .ok_or(RenderError::NoSurfaceFormat)?;
+                let caps = surface.get_capabilities(&adapter);
+                if options.prefer_mailbox
+                    && caps.present_modes.contains(&wgpu::PresentMode::Mailbox)
+                {
+                    config.present_mode = wgpu::PresentMode::Mailbox;
+                } else if caps.present_modes.contains(&wgpu::PresentMode::Fifo) {
+                    config.present_mode = wgpu::PresentMode::Fifo;
+                }
+                surface.configure(&device, &config);
+                Some(config)
+            }
+            _ => None,
+        };
+        let (target_width, target_height) = config
+            .as_ref()
+            .map_or(fallback_size, |config| (config.width, config.height));
 
         let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sage-render-camera-layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                // The fragment shader reads view_position/world_to_view too.
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -326,7 +393,9 @@ impl WgpuRenderer {
                 entry_point: Some("fs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: config.format,
+                    format: config
+                        .as_ref()
+                        .map_or(wgpu::TextureFormat::Rgba8UnormSrgb, |config| config.format),
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -334,7 +403,8 @@ impl WgpuRenderer {
             multiview: None,
             cache: None,
         });
-        let (depth_texture, depth_view) = create_depth_target(&device, config.width, config.height);
+        let (depth_texture, depth_view) =
+            create_depth_target(&device, target_width, target_height);
         let white = TextureImage::rgba8(1, 1, vec![255; 4])
             .map_err(|error| RenderError::Texture(error.to_string()))?;
         let white_texture = GpuTexture::upload(&device, &queue, &texture_layout, &white)
@@ -360,6 +430,7 @@ impl WgpuRenderer {
             device,
             queue,
             config,
+            uncaptured_error,
             camera_buffer,
             camera_bind_group,
             _sprite_camera_buffer: sprite_camera_buffer,
@@ -380,22 +451,43 @@ impl WgpuRenderer {
     }
 
     /// Resizes the swapchain and depth target after a physical window resize.
+    /// No-op for headless renderers without a surface.
     pub fn resize(&mut self, size: PhysicalSize<u32>) {
         if size.width == 0 || size.height == 0 {
             return;
         }
-        self.config.width = size.width;
-        self.config.height = size.height;
-        self.surface.configure(&self.device, &self.config);
+        if let (Some(surface), Some(config)) = (&self.surface, &mut self.config) {
+            config.width = size.width;
+            config.height = size.height;
+            surface.configure(&self.device, config);
+        }
         let (texture, view) = create_depth_target(&self.device, size.width, size.height);
         self.depth_texture = texture;
         self.depth_view = view;
     }
 
-    /// Returns the window whose surface is presented.
+    /// Returns the window whose surface is presented, if this renderer was
+    /// created with one (headless renderers return `None`).
     #[must_use]
-    pub fn window(&self) -> &Arc<Window> {
-        &self.window
+    pub fn window(&self) -> Option<&Arc<Window>> {
+        self.window.as_ref()
+    }
+
+    /// Returns (and clears) the first uncaptured GPU error reported since
+    /// the last call, if any.
+    pub fn take_uncaptured_error(&self) -> Option<String> {
+        self.uncaptured_error
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take())
+    }
+
+    /// Returns an error if an uncaptured GPU error has been reported.
+    pub(crate) fn check_gpu_errors(&self) -> Result<(), RenderError> {
+        match self.take_uncaptured_error() {
+            Some(error) => Err(RenderError::Uncaptured(error)),
+            None => Ok(()),
+        }
     }
 
     /// Returns the active GPU adapter description.

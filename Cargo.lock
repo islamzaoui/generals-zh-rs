@@ -1944,6 +1944,7 @@ dependencies = [
  "bytemuck",
  "glam 0.29.3",
  "naga",
+ "pollster",
  "sage-math",
  "sage-w3d",
  "thiserror 2.0.21",

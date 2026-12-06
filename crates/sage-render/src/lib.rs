@@ -33,6 +33,9 @@ pub enum RenderError {
     /// GPU device creation failed.
     #[error("failed to create wgpu device: {0}")]
     Device(String),
+    /// An uncaptured wgpu validation/runtime error was reported by the device.
+    #[error("uncaptured GPU error: {0}")]
+    Uncaptured(String),
     /// Window surface creation, acquisition, or presentation failed.
     #[error("wgpu surface error: {0}")]
     Surface(String),

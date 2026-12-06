@@ -19,7 +19,7 @@ use crate::mesh::gpu_mesh::GpuMesh;
 use crate::mesh::mapper::mapper_config;
 use crate::mesh::material::{GpuMaterialBatch, material_color_usage, material_vertex_colors};
 use crate::mesh::vertex::{
-    MAX_SKIN_BONES, MAX_W3D_TEXTURE_STAGES, RenderVertex, validate_w3d_texture_stage_count,
+    MAX_SKIN_BONES, RenderVertex, validate_w3d_texture_stage_count,
 };
 
 impl GpuMesh {
