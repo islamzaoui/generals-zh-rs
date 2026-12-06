@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use sage_ui::{WindowBounds, WindowId, WindowManager};
 
+use super::GameClientUi;
+
 mod api;
 mod effects;
 mod style;
