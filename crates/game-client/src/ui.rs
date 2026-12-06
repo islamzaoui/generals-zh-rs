@@ -20,7 +20,7 @@ pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
     GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
     MouseEvent, WindowCallbackDispatcher,
-    WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint,
+    WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint, WindowStatus,
 };
 
 #[cfg(test)]
