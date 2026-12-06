@@ -201,3 +201,11 @@ The native ControlBarArrow transition now resolves the selected scheme's GenArro
 UiImageAssets now converts a selected side/small ControlBarScheme GenArrow directly to ControlBarArrowImage, and GameClientUi exposes an explicit setter for the active game-state integration to update it when player side or compact mode changes. Tests cover initial frame, live layout geometry, mapped-image dimensions, draw ordering, travel/fade endpoints, and the missing-image case.
 
 The live in-game ControlBar WND is not created by the current launcher bootstrap, and there is not yet a GameState/Player producer to update the selected side automatically. That producer and the end-to-end transition trigger remain Phase 4/5 work; this batch completes the renderer/transition half, not the full retail ControlBar feature.
+
+### Phase 4.4: PlayerTemplate definition and store foundation
+
+Added a typed PlayerTemplate definition based on the pinned GeneralsMD PlayerTemplate.cpp field table and PlayerTemplate.h accessors. The typed subset covers Side/BaseSide/PlayableSide/DisplayName, starting building and ten starting units, intrinsic sciences, science command sets, observer and old-faction flags, science-purchase metadata, and the player/score/load-screen image and label references. Constructor defaults for observer, playable side, old faction, intrinsic science purchase points, and shortcut-button count match the upstream constructor.
+
+PlayerTemplateStore parses blocks in source order, updates a duplicate name in place, exposes case-insensitive name and playable-side lookups, and returns observer/base-side matches. Each record retains the complete raw IniBlock and separately reports fields not yet typed. Thus retail fields such as StartMoney, PreferredColor, ProductionCostChange/ProductionTimeChange/ProductionVeterancyLevel remain available to subsequent ports rather than being dropped.
+
+This is a data-definition foundation, not a runtime Player implementation. Player initialization, SidesList/GameState, map-driven faction assignment, and automatic ControlBar side selection remain outstanding.

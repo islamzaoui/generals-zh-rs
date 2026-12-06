@@ -7,6 +7,15 @@ Reference (look in both trees, they split the code):
 
 Non-retail rule: wherever the source uses `#if RETAIL_COMPATIBLE_*` (`CRC`, `XFER_SAVE`, `PATHFINDING`, `PATHFINDING_ALLOCATION`, `AIGROUP`, `CIRCLE_FILL_ALGORITHM`, `DATA`, `GAME`), port the non-retail (`#else`) behavior. Retail save/replay/network compatibility is not a goal.
 
+
+## Player Templates and Faction Identity
+
+The pinned PlayerTemplate field table is in `GeneralsMD/Code/GameEngine/Source/Common/RTS/PlayerTemplate.cpp`, with the public data/accessors in `GeneralsMD/Code/GameEngine/Include/Common/PlayerTemplate.h`. The Rust `ini::tables::player_template` module now parses the typed identity fields used by the game/client boundary: Side, BaseSide, PlayableSide, DisplayName, StartingBuilding/StartingUnit0–9, IntrinsicSciences, observer/old-faction flags, science-purchase metadata, and the faction image/label names. The upstream constructor defaults for observer, playable-side, old-faction, science purchase points, and shortcut-button count are preserved.
+
+`PlayerTemplateStore` keeps source-order entries and updates a duplicate named template in place, matching the upstream store. Each record retains its original `IniBlock` and unknown-field diagnostics, so callback fields such as StartMoney and ProductionCostChange are not silently discarded while their dedicated parsers are still pending. The parser exposes case-insensitive name and playable-side lookups.
+
+This is the definition/store layer only. The runtime Player, SidesList/GameState, map-driven player-template assignment, and the automatic active-player-side handoff to the ControlBar remain separate Phase 4.2/4.3/5.3 work.
+
 ## 1. Fixed-Timestep Simulation
 
 - Logic runs at **30 frames per second**: `LOGICFRAMES_PER_SECOND = WWSyncPerSecond` (`Core/GameEngine/Include/Common/GameCommon.h`), with `WWSyncPerSecond = 30` (`Core/Libraries/Source/WWVegas/WWLib/WWCommon.h`).
