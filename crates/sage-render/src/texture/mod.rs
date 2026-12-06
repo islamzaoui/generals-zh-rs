@@ -1,5 +1,6 @@
 //! TGA and DDS image decoding plus GPU texture upload.
 
+mod bc;
 mod dds;
 mod format;
 mod gpu;

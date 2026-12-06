@@ -90,14 +90,37 @@ impl GpuTexture {
         image: &TextureImage,
         sampler_options: TextureSamplerOptions,
     ) -> Result<Self, TextureError> {
-        let base = image.mips.first().ok_or(TextureError::InvalidHeader)?;
-        if image.format.is_compressed()
+        // Without TEXTURE_COMPRESSION_BC, decompress every mip on the CPU
+        // (texture/bc.rs) and upload RGBA8 instead of failing the mesh.
+        let decompressed;
+        let image = if image.format.is_compressed()
             && !device
                 .features()
                 .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
         {
-            return Err(TextureError::CompressionUnavailable);
-        }
+            let mut mips = Vec::with_capacity(image.mips.len());
+            for mip in &image.mips {
+                mips.push(super::format::TextureMip {
+                    width: mip.width,
+                    height: mip.height,
+                    data: super::bc::decompress_bc_mip(
+                        image.format,
+                        mip.width,
+                        mip.height,
+                        &mip.data,
+                        false,
+                    )?,
+                });
+            }
+            decompressed = TextureImage {
+                format: super::format::TextureFormat::Rgba8,
+                mips,
+            };
+            &decompressed
+        } else {
+            image
+        };
+        let base = image.mips.first().ok_or(TextureError::InvalidHeader)?;
         let mut width = base.width;
         let mut height = base.height;
         for mip in &image.mips {

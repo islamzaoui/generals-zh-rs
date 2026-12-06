@@ -47,4 +47,11 @@ impl WgpuRenderer {
     pub fn white_texture(&self) -> &GpuTexture {
         &self.white_texture
     }
+
+    /// Returns the renderer-owned magenta/black checker fallback texture,
+    /// used for referenced textures that cannot be resolved or decoded.
+    #[must_use]
+    pub fn checker_texture(&self) -> &GpuTexture {
+        &self.checker_texture
+    }
 }

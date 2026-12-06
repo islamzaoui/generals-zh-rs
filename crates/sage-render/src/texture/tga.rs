@@ -6,15 +6,30 @@
 use super::format::{TextureError, TextureImage, pixel_bytes};
 
 /// Pixel encoding shared by every pixel of an encoded TGA image.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct TgaPixelFormat {
     grayscale: bool,
     depth: u8,
     alpha_bits: u8,
     bytes_per_pixel: usize,
+    color_mapped: bool,
+    palette: Vec<[u8; 4]>,
+    palette_start: usize,
 }
 
-fn decode_tga_pixel(pixel: &[u8], format: TgaPixelFormat) -> [u8; 4] {
+fn decode_tga_pixel(pixel: &[u8], format: &TgaPixelFormat) -> [u8; 4] {
+    if format.color_mapped {
+        // Pixel bytes are a palette index (TARGA.cpp TGA_CMAPPED dispatch).
+        let mut index = 0usize;
+        for (position, byte) in pixel.iter().enumerate() {
+            index |= usize::from(*byte) << (position * 8);
+        }
+        return format
+            .palette
+            .get(index.wrapping_sub(format.palette_start))
+            .copied()
+            .unwrap_or([0, 0, 0, 255]);
+    }
     match (format.grayscale, format.depth) {
         (true, 8) => [pixel[0], pixel[0], pixel[0], 255],
         (true, 16) => [pixel[0], pixel[0], pixel[0], pixel[1]],
@@ -59,25 +74,39 @@ pub fn decode_tga(bytes: &[u8]) -> Result<TextureImage, TextureError> {
     let height = u32::from(u16::from_le_bytes([bytes[14], bytes[15]]));
     let depth = bytes[16];
     let descriptor = bytes[17];
-    if color_map_type != 0 {
-        return Err(TextureError::UnsupportedEncoding("TGA color maps".into()));
+    if color_map_type > 1 {
+        return Err(TextureError::UnsupportedEncoding(
+            "TGA color map type".into(),
+        ));
     }
-    let (grayscale, rle) = match image_type {
-        2 => (false, false),
-        3 => (true, false),
-        10 => (false, true),
-        11 => (true, true),
+    let cmap_start = usize::from(u16::from_le_bytes([bytes[3], bytes[4]]));
+    let cmap_length = usize::from(u16::from_le_bytes([bytes[5], bytes[6]]));
+    let cmap_depth = bytes[7];
+    let (grayscale, rle, color_mapped) = match image_type {
+        1 => (false, false, true),
+        2 => (false, false, false),
+        3 => (true, false, false),
+        9 => (false, true, true),
+        10 => (false, true, false),
+        11 => (true, true, false),
         _ => {
             return Err(TextureError::UnsupportedEncoding(format!(
                 "TGA image type {image_type}"
             )));
         }
     };
-    let bytes_per_pixel = match (grayscale, depth) {
-        (true, 8) => 1,
-        (_, 16) => 2,
-        (false, 24) => 3,
-        (false, 32) => 4,
+    if color_mapped && color_map_type != 1 {
+        return Err(TextureError::UnsupportedEncoding(
+            "TGA color-mapped image without palette".into(),
+        ));
+    }
+    let bytes_per_pixel = match (color_mapped, grayscale, depth) {
+        (true, _, 8) => 1,
+        (true, _, 16) => 2,
+        (_, true, 8) => 1,
+        (_, _, 16) => 2,
+        (false, false, 24) => 3,
+        (false, false, 32) => 4,
         _ => {
             return Err(TextureError::UnsupportedEncoding(format!(
                 "TGA {depth}-bit pixel encoding"
@@ -95,13 +124,57 @@ pub fn decode_tga(bytes: &[u8]) -> Result<TextureImage, TextureError> {
             actual: bytes.len(),
         });
     }
+    // Palette (TARGA.cpp LoadBuffers): entries precede pixel data whenever
+    // ColorMapType==1, including for true-color images carrying a palette.
+    let mut palette = Vec::new();
+    let mut data_cursor = cursor;
+    if color_map_type == 1 {
+        let entry_bytes = match cmap_depth {
+            16 => 2,
+            24 => 3,
+            32 => 4,
+            _ => {
+                return Err(TextureError::UnsupportedEncoding(format!(
+                    "TGA palette depth {cmap_depth}"
+                )))
+            }
+        };
+        let palette_bytes = cmap_length
+            .checked_mul(entry_bytes)
+            .ok_or(TextureError::InvalidHeader)?;
+        let palette_end = cursor
+            .checked_add(palette_bytes)
+            .ok_or(TextureError::InvalidHeader)?;
+        if palette_end > bytes.len() {
+            return Err(TextureError::InvalidDataLength {
+                expected: palette_end,
+                actual: bytes.len(),
+            });
+        }
+        let entry_format = TgaPixelFormat {
+            grayscale: false,
+            depth: cmap_depth,
+            alpha_bits: if cmap_depth == 16 { 1 } else { 0 },
+            bytes_per_pixel: entry_bytes,
+            color_mapped: false,
+            palette: Vec::new(),
+            palette_start: 0,
+        };
+        for entry in bytes[cursor..palette_end].chunks_exact(entry_bytes) {
+            palette.push(decode_tga_pixel(entry, &entry_format));
+        }
+        data_cursor = palette_end;
+    }
     let format = TgaPixelFormat {
         grayscale,
         depth,
         alpha_bits: descriptor & 0x0f,
         bytes_per_pixel,
+        color_mapped,
+        palette,
+        palette_start: cmap_start,
     };
-    let decoded = decode_tga_pixels(bytes, cursor, rle, pixel_count, format)?;
+    let decoded = decode_tga_pixels(bytes, data_cursor, rle, pixel_count, format)?;
 
     let mut rgba = vec![0; output_size];
     let width_usize = width as usize;
@@ -160,7 +233,7 @@ fn decode_tga_pixels(
                     actual: bytes.len(),
                 })?;
             cursor = end;
-            let rgba = decode_tga_pixel(pixel, format);
+            let rgba = decode_tga_pixel(pixel, &format);
             decoded.extend(std::iter::repeat_n(rgba, packet_count));
         } else {
             let byte_count = packet_count
@@ -177,7 +250,7 @@ fn decode_tga_pixels(
                 })?;
             cursor = end;
             for pixel in packet.chunks_exact(format.bytes_per_pixel) {
-                decoded.push(decode_tga_pixel(pixel, format));
+                decoded.push(decode_tga_pixel(pixel, &format));
             }
         }
         if !rle {
@@ -213,6 +286,39 @@ mod tests {
         tga.extend_from_slice(&[0x81, 64]);
         let image = decode_tga(&tga).unwrap();
         assert_eq!(image.mips[0].data, [64, 64, 64, 255, 64, 64, 64, 255]);
+    }
+
+    #[test]
+    fn tga_color_mapped_types_decode_through_palette() {
+        // Type 1, 2x1, 8-bit indices, palette start 0 length 2, 24-bit BGR entries.
+        let mut tga = vec![0; 18];
+        tga[1] = 1;
+        tga[2] = 1;
+        tga[5..7].copy_from_slice(&2_u16.to_le_bytes());
+        tga[7] = 24;
+        tga[12..14].copy_from_slice(&2_u16.to_le_bytes());
+        tga[14..16].copy_from_slice(&1_u16.to_le_bytes());
+        tga[16] = 8;
+        tga[17] = 0x20;
+        tga.extend_from_slice(&[255, 0, 0, 0, 0, 255]); // palette: blue, red (BGR)
+        tga.extend_from_slice(&[1, 0]); // indices red, blue
+        let image = decode_tga(&tga).unwrap();
+        assert_eq!(image.mips[0].data, [255, 0, 0, 255, 0, 0, 255, 255]);
+
+        // Type 9 RLE color-mapped: run packet repeats index 1 twice.
+        let mut tga = vec![0; 18];
+        tga[1] = 1;
+        tga[2] = 9;
+        tga[5..7].copy_from_slice(&2_u16.to_le_bytes());
+        tga[7] = 24;
+        tga[12..14].copy_from_slice(&2_u16.to_le_bytes());
+        tga[14..16].copy_from_slice(&1_u16.to_le_bytes());
+        tga[16] = 8;
+        tga[17] = 0x20;
+        tga.extend_from_slice(&[255, 0, 0, 0, 0, 255]);
+        tga.extend_from_slice(&[0x81, 1]);
+        let image = decode_tga(&tga).unwrap();
+        assert_eq!(image.mips[0].data, [255, 0, 0, 255, 255, 0, 0, 255]);
     }
 
     #[test]

@@ -61,6 +61,7 @@ pub struct WgpuRenderer {
     mesh_pipeline: wgpu::RenderPipeline,
     material_pipelines: HashMap<(W3dShader, RenderPassKind), wgpu::RenderPipeline>,
     white_texture: GpuTexture,
+    checker_texture: GpuTexture,
 }
 impl WgpuRenderer {
     /// Creates a GPU adapter, device, surface, depth target, and scene pipeline.
@@ -338,6 +339,19 @@ impl WgpuRenderer {
             .map_err(|error| RenderError::Texture(error.to_string()))?;
         let white_texture = GpuTexture::upload(&device, &queue, &texture_layout, &white)
             .map_err(|error| RenderError::Texture(error.to_string()))?;
+        // 2x2 magenta/black checker used when a referenced texture cannot be
+        // resolved or decoded, so one bad texture does not fail a whole mesh.
+        let checker = TextureImage::rgba8(
+            2,
+            2,
+            vec![
+                255, 0, 255, 255, 0, 0, 0, 255, //
+                0, 0, 0, 255, 255, 0, 255, 255,
+            ],
+        )
+        .map_err(|error| RenderError::Texture(error.to_string()))?;
+        let checker_texture = GpuTexture::upload(&device, &queue, &texture_layout, &checker)
+            .map_err(|error| RenderError::Texture(error.to_string()))?;
 
         Ok(Self {
             window,
@@ -361,6 +375,7 @@ impl WgpuRenderer {
             mesh_pipeline,
             material_pipelines: HashMap::new(),
             white_texture,
+            checker_texture,
         })
     }
 
