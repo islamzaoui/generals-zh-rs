@@ -3,10 +3,12 @@
 
 pub mod audio_event;
 pub mod audio_settings;
+pub mod audio_track;
 pub mod misc_audio;
 #[cfg(test)]
 mod tests;
 
 pub use audio_event::AudioEventInfo;
+pub use audio_track::{parse_dialog_events, parse_music_tracks};
 pub use audio_settings::{AudioSettings, SpeakerType};
 pub use misc_audio::MiscAudio;
