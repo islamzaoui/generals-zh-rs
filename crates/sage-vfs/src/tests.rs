@@ -207,3 +207,193 @@ fn asset_mount_order_applies_mod_maps_zero_hour_and_generals_precedence() {
     drop(vfs);
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Creates the four asset roots under a fresh temporary directory.
+fn asset_roots(label: &str) -> (PathBuf, AssetLocations) {
+    let root = temp_dir(label);
+    let locations = AssetLocations {
+        generals_dir: root.join("generals"),
+        zero_hour_dir: root.join("zero-hour"),
+        mods_dir: root.join("mods"),
+        user_maps_dir: Some(root.join("user-maps")),
+    };
+    fs::create_dir_all(&locations.generals_dir).unwrap();
+    fs::create_dir_all(&locations.zero_hour_dir).unwrap();
+    fs::create_dir_all(&locations.mods_dir).unwrap();
+    fs::create_dir_all(locations.user_maps_dir.as_ref().unwrap()).unwrap();
+    (root, locations)
+}
+
+fn mount(locations: &AssetLocations) -> VirtualFileSystem {
+    let mut vfs = VirtualFileSystem::default();
+    vfs.mount_asset_locations(locations).unwrap();
+    vfs
+}
+
+#[test]
+fn mod_loose_file_overrides_mod_archive_with_same_path() {
+    let (root, locations) = asset_roots("rule-mod-loose");
+    fs::create_dir_all(locations.mods_dir.join("Data")).unwrap();
+    fs::write(locations.mods_dir.join("Data/rule.txt"), b"loose").unwrap();
+    write_big_archive(&locations.mods_dir.join("m.big"), "Data/rule.txt", b"archive");
+
+    let vfs = mount(&locations);
+    assert_eq!(vfs.read("data/rule.txt").unwrap(), Some(b"loose".to_vec()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn user_maps_loose_file_overrides_zero_hour_archive() {
+    let (root, locations) = asset_roots("rule-maps");
+    let maps = locations.user_maps_dir.clone().unwrap();
+    fs::write(maps.join("shared.map"), b"user").unwrap();
+    write_big_archive(
+        &locations.zero_hour_dir.join("Maps.big"),
+        "shared.map",
+        b"archive",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(vfs.read("shared.map").unwrap(), Some(b"user".to_vec()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn zero_hour_archive_overrides_generals_archive_with_same_path() {
+    let (root, locations) = asset_roots("rule-zh-over-base");
+    write_big_archive(
+        &locations.zero_hour_dir.join("INIZH.big"),
+        "Data/rule.ini",
+        b"zero hour",
+    );
+    write_big_archive(
+        &locations.generals_dir.join("INI.big"),
+        "Data/rule.ini",
+        b"generals",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(
+        vfs.read("data/rule.ini").unwrap(),
+        Some(b"zero hour".to_vec())
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn generals_archive_supplies_files_missing_from_zero_hour() {
+    let (root, locations) = asset_roots("rule-base-fallback");
+    write_big_archive(
+        &locations.generals_dir.join("Only.big"),
+        "Data/base-only.ini",
+        b"base",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(
+        vfs.read("data/base-only.ini").unwrap(),
+        Some(b"base".to_vec())
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn first_archive_by_name_wins_within_a_directory() {
+    let (root, locations) = asset_roots("rule-sorted-first");
+    write_big_archive(&locations.zero_hour_dir.join("b.big"), "Data/tie.ini", b"b");
+    write_big_archive(&locations.zero_hour_dir.join("a.big"), "Data/tie.ini", b"a");
+
+    let vfs = mount(&locations);
+    assert_eq!(vfs.read("data/tie.ini").unwrap(), Some(b"a".to_vec()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn larger_base_texture_replaces_zero_hour_texture() {
+    let (root, locations) = asset_roots("rule-texture-larger");
+    write_big_archive(
+        &locations.zero_hour_dir.join("TexturesZH.big"),
+        "Art/Textures/rock.tga",
+        b"small",
+    );
+    write_big_archive(
+        &locations.generals_dir.join("Textures.big"),
+        "Art/Textures/rock.tga",
+        b"larger base texture",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(
+        vfs.read("art/textures/rock.tga").unwrap(),
+        Some(b"larger base texture".to_vec())
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn smaller_or_equal_base_texture_keeps_zero_hour_texture() {
+    let (root, locations) = asset_roots("rule-texture-smaller");
+    write_big_archive(
+        &locations.zero_hour_dir.join("TexturesZH.big"),
+        "Art/Textures/rock.tga",
+        b"zero hour texture",
+    );
+    write_big_archive(
+        &locations.generals_dir.join("Textures.big"),
+        "Art/Textures/rock.tga",
+        b"base",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(
+        vfs.read("art/textures/rock.tga").unwrap(),
+        Some(b"zero hour texture".to_vec())
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn texture_size_rule_only_applies_to_art_textures() {
+    let (root, locations) = asset_roots("rule-texture-scope");
+    write_big_archive(
+        &locations.zero_hour_dir.join("TexturesZH.big"),
+        "Data/rule.ini",
+        b"zh",
+    );
+    write_big_archive(
+        &locations.generals_dir.join("Textures.big"),
+        "Data/rule.ini",
+        b"larger base file",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(vfs.read("data/rule.ini").unwrap(), Some(b"zh".to_vec()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn mod_texture_is_not_replaced_by_base_texture_rule() {
+    let (root, locations) = asset_roots("rule-texture-mod");
+    write_big_archive(
+        &locations.mods_dir.join("mod.big"),
+        "Art/Textures/rock.tga",
+        b"mod",
+    );
+    write_big_archive(
+        &locations.zero_hour_dir.join("TexturesZH.big"),
+        "Art/Textures/rock.tga",
+        b"zh",
+    );
+    write_big_archive(
+        &locations.generals_dir.join("Textures.big"),
+        "Art/Textures/rock.tga",
+        b"larger base texture",
+    );
+
+    let vfs = mount(&locations);
+    assert_eq!(
+        vfs.read("art/textures/rock.tga").unwrap(),
+        Some(b"mod".to_vec())
+    );
+    fs::remove_dir_all(root).unwrap();
+}

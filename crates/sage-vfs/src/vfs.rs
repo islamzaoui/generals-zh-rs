@@ -149,7 +149,68 @@ impl VirtualFileSystem {
         for archive in sorted_big_archives(&locations.generals_dir)? {
             self.mount_big(archive)?;
         }
+        self.prefer_larger_base_textures();
         Ok(())
+    }
+
+    /// Applies the upstream texture size rule (`W3DFileSystem::reprioritizeTexturesBySize`,
+    /// enabled by `PRIORITIZE_TEXTURES_BY_SIZE`).
+    ///
+    /// When an `Art/Textures/` image is provided by both `TexturesZH.big` and
+    /// `Textures.big`, the `Textures.big` copy wins if it is strictly larger.
+    /// Mod and other higher-priority sources are never replaced, because only
+    /// a winner that comes from `TexturesZH.big` is considered.
+    fn prefer_larger_base_textures(&mut self) {
+        let mut replacements = Vec::new();
+        for (key, source) in &self.index {
+            if !is_image_texture(key) {
+                continue;
+            }
+            let FileSource::Big { mount_index, entry } = source else {
+                continue;
+            };
+            let Some(winner) = self.archive_at(*mount_index) else {
+                continue;
+            };
+            if !is_archive_named(winner, ZERO_HOUR_TEXTURES) {
+                continue;
+            }
+            let Some(winner_len) = winner.read(entry).map(<[u8]>::len) else {
+                continue;
+            };
+            let superior = self
+                .mounts
+                .iter()
+                .enumerate()
+                .find_map(|(index, mount)| match mount {
+                    Mount::Big(archive)
+                        if is_archive_named(archive, GENERALS_TEXTURES) && archive.contains(key) =>
+                    {
+                        archive.read(key).map(|bytes| (index, bytes.len()))
+                    }
+                    Mount::Big(_) => None,
+                });
+            if let Some((index, len)) = superior {
+                if len > winner_len {
+                    replacements.push((
+                        key.clone(),
+                        FileSource::Big {
+                            mount_index: index,
+                            entry: key.clone(),
+                        },
+                    ));
+                }
+            }
+        }
+        for (key, source) in replacements {
+            self.index.insert(key, source);
+        }
+    }
+
+    fn archive_at(&self, mount_index: usize) -> Option<&BigArchive> {
+        match self.mounts.get(mount_index)? {
+            Mount::Big(archive) => Some(archive),
+        }
     }
 
     /// Returns mounted paths in highest-to-lowest priority order.
@@ -212,4 +273,24 @@ impl VirtualFileSystem {
     pub fn is_empty(&self) -> bool {
         self.index.is_empty()
     }
+}
+
+/// Base-game and Zero Hour archive names used by the texture size rule.
+const GENERALS_TEXTURES: &str = "Textures.big";
+const ZERO_HOUR_TEXTURES: &str = "TexturesZH.big";
+
+/// `Art/Textures/` image paths (normalized), the directory `TGA_DIR_PATH` names.
+fn is_image_texture(key: &str) -> bool {
+    // Keys are normalized to lowercase, so the extension check is case-stable.
+    key.starts_with("art/textures/")
+        && Path::new(key)
+            .extension()
+            .is_some_and(|extension| extension == "tga" || extension == "dds")
+}
+
+fn is_archive_named(archive: &BigArchive, name: &str) -> bool {
+    archive
+        .path()
+        .file_name()
+        .is_some_and(|file| file.to_string_lossy().eq_ignore_ascii_case(name))
 }
