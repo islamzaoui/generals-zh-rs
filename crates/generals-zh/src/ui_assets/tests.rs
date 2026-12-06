@@ -86,6 +86,12 @@ fn mounted_control_bar_schemes_are_loaded_and_gen_arrow_resolves_to_a_mapped_ima
             .map(|image| image.name.as_str()),
         Some("AmericaArrow")
     );
+    let arrow_config = assets
+        .control_bar_arrow_config("America", false)
+        .expect("the selected scheme image becomes a ControlBarArrow config");
+    assert_eq!(arrow_config.name, "AmericaArrow");
+    assert_eq!(arrow_config.width, 16);
+    assert_eq!(arrow_config.height, 16);
 
     fs::remove_dir_all(root).unwrap();
 }
