@@ -181,6 +181,13 @@ impl UiTransitionStyle {
     }
 }
 
+/// A side effect produced by an upstream WND transition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiTransitionEvent {
+    /// Play a named audio event from the mounted sound-effect table.
+    PlaySound(&'static str),
+}
+
 /// Visual transform applied to one retained window while a transition is active.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UiTransitionVisual {
