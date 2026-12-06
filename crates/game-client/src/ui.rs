@@ -212,9 +212,11 @@ impl GameClientUi {
             sprites::push_transition_flash(
                 &mut batches,
                 bounds,
+                images,
                 transition.opacity,
                 transition.flash_fill_alpha,
                 transition.flash_border_alpha,
+                transition.flash_gradient_alpha,
             )?;
             if transition.full_fade_alpha > 0.0 {
                 sprites::push_transition_full_fade(
