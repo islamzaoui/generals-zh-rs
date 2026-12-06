@@ -7,6 +7,7 @@
 pub mod data_chunk;
 pub mod dict;
 pub mod ini;
+pub mod player;
 pub mod launch;
 pub mod xfer;
 
@@ -18,6 +19,7 @@ pub use dict::{DICT_MAX_LEN, Dict, DictDataType, DictError, DictValue};
 pub use ini::tables::player_template::{
     PlayerTemplateDefinition, PlayerTemplateError, PlayerTemplateRecord, PlayerTemplateStore,
 };
+pub use player::{MAX_PLAYER_COUNT, PlayerIdentity, PlayerIndex, PlayerRoster, PlayerRosterError, PlayerType};
 pub use launch::{
     CommandLine, CommandLineError, GameData, GlobalData, LaunchOverrides, OptionPreferences,
     PreferenceFile, PreferencesError, Resolution, UserPreferences,
