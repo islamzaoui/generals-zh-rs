@@ -38,7 +38,11 @@ use ui_cursors::UiCursorAssets;
 use ui_fonts::UiFontAssets;
 use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
 use video_presentation::VideoPresentation;
-use winit::{dpi::PhysicalSize, event_loop::ActiveEventLoop, window::Window};
+use winit::{
+    dpi::PhysicalSize,
+    event_loop::ActiveEventLoop,
+    window::{Fullscreen, Window},
+};
 
 pub(crate) enum LoadedAnimation {
     Classic(W3dAnimation),
@@ -302,6 +306,11 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn resized(&mut self, _window: &Window, size: PhysicalSize<u32>) {
+        // The platform layer already suppresses 0x0 forwards; guard here
+        // too so a minimized size can never reach the renderer.
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size);
         }
@@ -461,6 +470,12 @@ fn main() {
         title: window_title,
         width: f64::from(resolution.width),
         height: f64::from(resolution.height),
+        // GlobalData windowed (`-win` wins over `-fullscreen` upstream).
+        fullscreen: if global_data.windowed() {
+            None
+        } else {
+            Some(Fullscreen::Borderless(None))
+        },
         frame_interval: global_data
             .frame_rate_limit()
             .map(|limit| Duration::from_secs_f64(1.0 / f64::from(limit))),

@@ -6,15 +6,27 @@ use std::{
     time::{Duration, Instant},
 };
 
+use tracing::warn;
 use winit::{
     application::ApplicationHandler,
-    dpi::LogicalSize,
+    dpi::{LogicalSize, PhysicalSize},
     event::{DeviceEvent, StartCause, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
-    window::{CursorGrabMode, Window, WindowAttributes, WindowId},
+    window::{CursorGrabMode, Fullscreen, Window, WindowAttributes, WindowId},
 };
 
 use crate::PlatformError;
+
+/// Returns true for a zero (minimized) physical size.
+///
+/// A minimized window reports `0x0`; forwarding that size to a renderer or
+/// forwarding redraws for it is never useful, so the platform layer
+/// suppresses both while minimized (upstream spins in `serviceWindowsOS`
+/// while the window is iconic instead).
+#[must_use]
+pub(crate) fn is_zero_size(size: PhysicalSize<u32>) -> bool {
+    size.width == 0 || size.height == 0
+}
 
 /// Initial desktop window configuration.
 #[derive(Debug, Clone)]
@@ -31,6 +43,9 @@ pub struct WindowConfig {
     pub cursor_visible: bool,
     /// Optional cursor capture mode for relative mouse input.
     pub cursor_grab: Option<CursorGrabMode>,
+    /// Fullscreen mode; `None` is windowed. The launcher maps
+    /// `GlobalData::windowed` (`-win`/`-fullscreen`) onto this field.
+    pub fullscreen: Option<Fullscreen>,
     /// Target update/redraw interval; `None` waits only for OS events.
     pub frame_interval: Option<Duration>,
 }
@@ -44,6 +59,7 @@ impl Default for WindowConfig {
             resizable: true,
             cursor_visible: true,
             cursor_grab: None,
+            fullscreen: None,
             frame_interval: Some(Duration::from_millis(16)),
         }
     }
@@ -126,6 +142,15 @@ pub trait PlatformEventHandler {
     /// Called when the application is suspended.
     fn suspended(&mut self) {}
 
+    /// Called when the user asks to close the window (`WM_CLOSE`).
+    ///
+    /// Return `true` to exit the event loop (the default, mirroring
+    /// upstream where close terminates the app) or `false` to veto the
+    /// close and keep running.
+    fn close_requested(&mut self) -> bool {
+        true
+    }
+
     /// Called once when the event loop is about to exit, before the handler is dropped.
     ///
     /// Upstream releases the audio and video devices from `GameEngine::shutdown`; this is the
@@ -144,8 +169,9 @@ impl WindowRuntime {
     ///
     /// # Errors
     ///
-    /// Returns an error if event-loop creation, window creation, cursor capture,
-    /// or event-loop execution fails.
+    /// Returns an error if event-loop creation, window creation, or
+    /// event-loop execution fails. Cursor-capture failures are logged and
+    /// retried on the next focus regain instead of failing startup.
     pub fn run<H: PlatformEventHandler>(
         config: WindowConfig,
         handler: H,
@@ -167,6 +193,7 @@ impl WindowRuntime {
             window: None,
             failure: None,
             next_redraw,
+            minimized: false,
         };
         event_loop.run_app(&mut app)?;
         if let Some(error) = app.failure {
@@ -182,13 +209,16 @@ struct WindowApplication<H> {
     window: Option<Arc<Window>>,
     failure: Option<PlatformError>,
     next_redraw: Option<Instant>,
+    minimized: bool,
 }
 
 impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
     fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
         if matches!(cause, StartCause::ResumeTimeReached { .. }) {
-            if let Some(window) = self.window.as_ref() {
-                window.request_redraw();
+            if !self.minimized {
+                if let Some(window) = self.window.as_ref() {
+                    window.request_redraw();
+                }
             }
             if let (Some(interval), Some(next_redraw)) =
                 (self.config.frame_interval, self.next_redraw.as_mut())
@@ -209,7 +239,8 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         let attributes: WindowAttributes = Window::default_attributes()
             .with_title(self.config.title.clone())
             .with_inner_size(LogicalSize::new(self.config.width, self.config.height))
-            .with_resizable(self.config.resizable);
+            .with_resizable(self.config.resizable)
+            .with_fullscreen(self.config.fullscreen.clone());
 
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
@@ -223,9 +254,9 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         window.set_cursor_visible(self.config.cursor_visible);
         if let Some(mode) = self.config.cursor_grab {
             if let Err(error) = window.set_cursor_grab(mode) {
-                self.failure = Some(PlatformError::CursorCapture(error.to_string()));
-                event_loop.exit();
-                return;
+                // Non-fatal: some platforms cannot grab before the window
+                // is focused. Log and retry on the next focus regain.
+                warn!(%error, ?mode, "Could not capture the cursor; continuing without capture");
             }
         }
 
@@ -248,7 +279,15 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
         }
 
         match &event {
-            WindowEvent::Resized(size) => self.handler.resized(window, *size),
+            WindowEvent::Resized(size) => {
+                // A 0x0 size means the window is minimized: remember that
+                // and suppress the specialized resize/redraw forwarding
+                // until a real size returns.
+                self.minimized = is_zero_size(*size);
+                if !self.minimized {
+                    self.handler.resized(window, *size);
+                }
+            }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.handler.scale_factor_changed(window, *scale_factor);
             }
@@ -258,8 +297,7 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
                     window.set_cursor_visible(self.config.cursor_visible);
                     if let Some(mode) = self.config.cursor_grab {
                         if let Err(error) = window.set_cursor_grab(mode) {
-                            self.failure = Some(PlatformError::CursorCapture(error.to_string()));
-                            event_loop.exit();
+                            warn!(%error, ?mode, "Could not capture the cursor on focus; will retry on the next focus");
                         }
                     }
                 } else {
@@ -269,12 +307,14 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
                     window.set_cursor_visible(true);
                 }
             }
-            WindowEvent::RedrawRequested => self.handler.redraw_requested(window),
+            WindowEvent::RedrawRequested if !self.minimized => {
+                self.handler.redraw_requested(window);
+            }
             _ => {}
         }
         self.handler
             .window_event_with_loop(event_loop, window, &event);
-        if matches!(event, WindowEvent::CloseRequested) {
+        if matches!(event, WindowEvent::CloseRequested) && self.handler.close_requested() {
             event_loop.exit();
         }
     }
@@ -322,8 +362,31 @@ mod tests {
         assert_eq!(config.height, 720.0);
         assert!(config.cursor_visible);
         assert!(config.cursor_grab.is_none());
+        assert!(config.fullscreen.is_none());
         assert_eq!(config.frame_interval, Some(Duration::from_millis(16)));
         assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn zero_size_is_detected_for_minimized_windows() {
+        assert!(is_zero_size(PhysicalSize::new(0, 0)));
+        assert!(is_zero_size(PhysicalSize::new(0, 720)));
+        assert!(is_zero_size(PhysicalSize::new(1280, 0)));
+        assert!(!is_zero_size(PhysicalSize::new(1280, 720)));
+    }
+
+    #[test]
+    fn close_requested_defaults_to_exit_and_can_be_vetoed() {
+        struct DefaultHandler;
+        impl PlatformEventHandler for DefaultHandler {}
+        struct VetoHandler;
+        impl PlatformEventHandler for VetoHandler {
+            fn close_requested(&mut self) -> bool {
+                false
+            }
+        }
+        assert!(DefaultHandler.close_requested());
+        assert!(!VetoHandler.close_requested());
     }
 
     #[test]
