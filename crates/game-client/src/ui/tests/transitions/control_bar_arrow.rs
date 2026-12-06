@@ -41,6 +41,12 @@ fn control_bar_arrow_uses_the_live_general_button_bounds_and_fades_after_frame_s
         )],
     });
     ui.set_transition_group("ControlBarArrow", true);
+    let initial = ui
+        .transition_visual(button_id)
+        .and_then(|visual| visual.control_bar_arrow)
+        .expect("the native transition draws frame zero immediately");
+    assert_eq!(initial.bounds.y, -28);
+    assert_eq!(initial.alpha, 1.0);
     ui.advance_transitions(1.0);
 
     let first = ui
@@ -99,7 +105,14 @@ fn control_bar_arrow_uses_the_live_general_button_bounds_and_fades_after_frame_s
         .expect("the final six frames fade the arrow");
     assert!((fading.alpha - 5.0 / 6.0).abs() < 0.001);
 
-    ui.advance_transitions(5.0);
+    ui.advance_transitions(4.0);
+    let final_fade = ui
+        .transition_visual(button_id)
+        .and_then(|visual| visual.control_bar_arrow)
+        .expect("frame twenty-one is the final visible fade frame");
+    assert!((final_fade.alpha - 1.0 / 6.0).abs() < 0.001);
+
+    ui.advance_transitions(1.0);
     assert!(
         ui.transition_visual(button_id)
             .and_then(|visual| visual.control_bar_arrow)
