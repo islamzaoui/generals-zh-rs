@@ -26,6 +26,23 @@ impl GameClientUi {
 
     /// Starts a named group or queues it behind the active group.
     pub fn set_transition_group(&mut self, name: &str, immediate: bool) {
+        if let Some(definition) = self.transitions.definitions.get(&name.to_ascii_lowercase()) {
+            for transition in &definition.windows {
+                if transition.style != UiTransitionStyle::MainMenuScaleUp {
+                    continue;
+                }
+                let source = self.windows.find_window(&transition.window_name);
+                let marker = self.windows.find_window("MainMenu.wnd:WinGrowMarker");
+                if let (Some(source), Some(marker)) = (source, marker)
+                    && let Some(draw) = self
+                        .windows
+                        .window(source)
+                        .and_then(|window| window.definition().disabled_draw.first())
+                {
+                    self.transition_draw_overrides.insert(marker, draw.clone());
+                }
+            }
+        }
         self.transitions.set_group(name, immediate, &self.windows);
         self.apply_transition_visibility_changes();
     }
