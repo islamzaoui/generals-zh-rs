@@ -13,7 +13,7 @@ mod controls;
 mod sprites;
 mod text;
 mod transitions;
-pub use transitions::{UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
+pub use transitions::{UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
 use transitions::TransitionHandler;
 pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
