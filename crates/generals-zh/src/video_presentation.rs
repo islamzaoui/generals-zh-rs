@@ -29,18 +29,18 @@ impl VideoPresentation {
 
     /// Borrows the player for lifecycle and diagnostic operations.
     #[must_use]
-    pub(crate) const fn player(&self) -> &VideoPlayer {
+    pub(crate) fn player(&self) -> &VideoPlayer {
         &self.player
     }
 
     /// Mutably borrows the player for focus and shutdown operations.
-    pub(crate) const fn player_mut(&mut self) -> &mut VideoPlayer {
+    pub(crate) fn player_mut(&mut self) -> &mut VideoPlayer {
         &mut self.player
     }
 
     /// Returns the frame currently presented in the full-screen movie pass.
     #[must_use]
-    pub(crate) const fn frame(&self) -> Option<&VideoFrame> {
+    pub(crate) fn frame(&self) -> Option<&VideoFrame> {
         self.frame.as_ref()
     }
 
