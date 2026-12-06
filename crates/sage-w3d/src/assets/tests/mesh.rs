@@ -322,6 +322,126 @@ fn rejects_material_ids_when_the_referenced_table_is_missing() {
     ));
 }
 
+fn prelit_wrapper(kind: u32, texture_name: &str) -> W3dChunk {
+    let mut material_info = Vec::new();
+    for count in [1_u32, 1, 1, 1] {
+        material_info.extend_from_slice(&count.to_le_bytes());
+    }
+    let shader = vec![3, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0];
+    let vertex_material = container(
+        0x02b,
+        vec![leaf(0x02c, b"Paint".to_vec()), leaf(0x02d, vec![0; 32])],
+    );
+    let textures = container(
+        0x030,
+        vec![container(
+            0x031,
+            vec![leaf(0x032, texture_name.as_bytes().to_vec())],
+        )],
+    );
+    let mut vertex_ids = Vec::new();
+    for id in [0_u32, 0, 0] {
+        vertex_ids.extend_from_slice(&id.to_le_bytes());
+    }
+    let pass = container(
+        0x038,
+        vec![
+            leaf(0x039, vertex_ids),
+            leaf(0x03a, 0_u32.to_le_bytes().to_vec()),
+        ],
+    );
+    container(
+        kind,
+        vec![
+            leaf(0x028, material_info),
+            leaf(0x029, shader),
+            container(0x02a, vec![vertex_material]),
+            textures,
+            pass,
+        ],
+    )
+}
+
+fn prelit_mesh(attributes: u32, wrappers: Vec<W3dChunk>) -> W3dChunk {
+    let mut header = vec![0; 116];
+    header[4..8].copy_from_slice(&attributes.to_le_bytes());
+    header[40..44].copy_from_slice(&1_u32.to_le_bytes());
+    header[44..48].copy_from_slice(&3_u32.to_le_bytes());
+    let mut triangle = vec![0; 32];
+    triangle[4..8].copy_from_slice(&1_u32.to_le_bytes());
+    triangle[8..12].copy_from_slice(&2_u32.to_le_bytes());
+    let mut children = vec![
+        leaf(0x1f, header),
+        leaf(0x002, vec![0; 36]),
+        leaf(0x020, triangle),
+    ];
+    children.extend(wrappers);
+    container(0, children)
+}
+
+#[test]
+fn mesh_unwraps_multi_pass_prelit_materials() {
+    // Header flag PRELIT_LIGHTMAP_MULTI_PASS only; tables live inside 0x25.
+    let root = prelit_mesh(0x0400_0000, vec![prelit_wrapper(0x025, "mp.tga")]);
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected");
+    };
+    assert_eq!(mesh.prelit_chunk_type, Some(0x025));
+    assert_eq!(mesh.material_info.unwrap().pass_count, 1);
+    assert_eq!(mesh.textures[0].name, "mp.tga");
+    assert_eq!(mesh.vertex_materials[0].name, "Paint");
+    assert_eq!(mesh.shaders.len(), 1);
+    assert_eq!(mesh.material_passes.len(), 1);
+    assert_eq!(mesh.material_passes[0].vertex_material_ids, [0, 0, 0]);
+}
+
+#[test]
+fn mesh_prelit_fallback_skips_absent_multi_texture_to_multi_pass() {
+    // All prelit bits set, but no 0x26 wrapper: fall through to 0x25,
+    // ignoring the 0x23 unlit decoy (upstream fallthrough chain).
+    let all_bits = 0x0f00_0000_u32;
+    let root = prelit_mesh(
+        all_bits,
+        vec![
+            prelit_wrapper(0x023, "unlit.tga"),
+            prelit_wrapper(0x025, "mp.tga"),
+        ],
+    );
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected");
+    };
+    assert_eq!(mesh.prelit_chunk_type, Some(0x025));
+    assert_eq!(mesh.textures[0].name, "mp.tga");
+}
+
+#[test]
+fn mesh_prelit_prefers_multi_texture_when_flagged_and_present() {
+    let root = prelit_mesh(
+        0x0f00_0000,
+        vec![
+            prelit_wrapper(0x025, "mp.tga"),
+            prelit_wrapper(0x026, "mt.tga"),
+        ],
+    );
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected");
+    };
+    assert_eq!(mesh.prelit_chunk_type, Some(0x026));
+    assert_eq!(mesh.textures[0].name, "mt.tga");
+}
+
+#[test]
+fn mesh_without_prelit_bits_ignores_wrappers() {
+    let root = prelit_mesh(0, vec![prelit_wrapper(0x025, "mp.tga")]);
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected");
+    };
+    // PrelitChunkID stays 0xffffffff upstream: wrapped tables are not read.
+    assert_eq!(mesh.prelit_chunk_type, None);
+    assert_eq!(mesh.material_info, None);
+    assert_eq!(mesh.textures.len(), 0);
+}
+
 #[test]
 fn mesh_decodes_first_pass_uvs_and_diffuse_vertex_colors() {
     let mut header = vec![0; 116];

@@ -20,6 +20,66 @@ use super::{
 
 use crate::W3dError;
 
+// Mesh-header prelit flags, `w3d_file.h` lines 1204-1208.
+const PRELIT_MASK: u32 = 0x0f00_0000;
+const PRELIT_UNLIT: u32 = 0x0100_0000;
+const PRELIT_VERTEX: u32 = 0x0200_0000;
+const PRELIT_LIGHTMAP_MULTI_PASS: u32 = 0x0400_0000;
+const PRELIT_LIGHTMAP_MULTI_TEXTURE: u32 = 0x0800_0000;
+
+/// Selects the prelit material wrapper for a mesh, mirroring upstream
+/// `meshmdlio.cpp` lines 332-379 and `read_prelit_material` (line 1583):
+/// only the wrapper matching the selected prelit chunk ID is read, chosen
+/// by walking the fallthrough chain `MULTI_TEXTURE` -> `MULTI_PASS` -> `VERTEX`
+/// -> UNLIT. Upstream gates each step on the corresponding header flag and
+/// on its global prelit mode (default `PRELIT_MODE_LIGHTMAP_MULTI_PASS`,
+/// `ww3d.cpp` line 207); this crate has no global mode, so it keeps the
+/// highest-quality flagged wrapper actually present in the file instead of
+/// discarding multi-texture data. With no prelit bits set upstream leaves
+/// `PrelitChunkID` at `0xffffffff` (line 1944) and reads only direct
+/// material chunks, which is also the fallback here.
+fn select_prelit_wrapper(root: &W3dChunk, attributes: u32) -> Option<&W3dChunk> {
+    if attributes & PRELIT_MASK == 0 {
+        return None;
+    }
+    for (flag, chunk_type) in [
+        (PRELIT_LIGHTMAP_MULTI_TEXTURE, 0x026),
+        (PRELIT_LIGHTMAP_MULTI_PASS, 0x025),
+        (PRELIT_VERTEX, 0x024),
+        (PRELIT_UNLIT, 0x023),
+    ] {
+        if attributes & flag != 0 {
+            if let Some(wrapper) = root
+                .children
+                .iter()
+                .find(|child| child.header.chunk_type == chunk_type)
+            {
+                return Some(wrapper);
+            }
+        }
+    }
+    None
+}
+
+/// Returns the chunk whose children hold material table `kind`: the selected
+/// prelit wrapper when it contains that table (upstream reads the nested
+/// tables inside the wrapper as if they were direct mesh children),
+/// otherwise the mesh root itself.
+fn material_source<'a>(
+    root: &'a W3dChunk,
+    prelit: Option<&'a W3dChunk>,
+    kind: u32,
+) -> &'a W3dChunk {
+    prelit
+        .filter(|wrapper| {
+            wrapper
+                .children
+                .iter()
+                .any(|child| child.header.chunk_type == kind)
+        })
+        .unwrap_or(root)
+}
+
 #[allow(clippy::too_many_lines, clippy::cast_possible_truncation)]
 pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
     let data = child(root, 0x1f)?;
@@ -119,13 +179,22 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         .find(|c| c.header.chunk_type == 0x090)
         .map(|tree| super::collision::decode_aab_tree(tree, triangle_count))
         .transpose()?;
-    let material_info = materials::decode_material_info(root)?;
-    let shaders = materials::decode_shaders(root)?;
-    let fx_shaders = materials::decode_fx_shaders(root)?;
-    let vertex_materials = materials::decode_vertex_materials(root)?;
+    let attributes = u32_at(data, 4);
+    let prelit_wrapper = select_prelit_wrapper(root, attributes);
+    let material_info =
+        materials::decode_material_info(material_source(root, prelit_wrapper, 0x028))?;
+    let shaders = materials::decode_shaders(material_source(root, prelit_wrapper, 0x029))?;
+    let fx_shaders = materials::decode_fx_shaders(material_source(root, prelit_wrapper, 0x050))?;
+    let vertex_materials =
+        materials::decode_vertex_materials(material_source(root, prelit_wrapper, 0x02a))?;
 
     let mut textures = Vec::new();
-    if let Some(table) = root.children.iter().find(|c| c.header.chunk_type == 0x030) {
+    let texture_source = material_source(root, prelit_wrapper, 0x030);
+    if let Some(table) = texture_source
+        .children
+        .iter()
+        .find(|c| c.header.chunk_type == 0x030)
+    {
         for texture in table
             .children
             .iter()
@@ -162,13 +231,11 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         }
     }
 
+    // Upstream reads direct pass chunks and the selected prelit wrapper's
+    // pass chunks in file order (meshmdlio.cpp read_chunks/read_prelit_material).
     let mut material_passes = Vec::new();
-    for pass in root
-        .children
-        .iter()
-        .filter(|c| c.header.chunk_type == 0x038)
-    {
-        material_passes.push(materials::decode_material_pass(
+    let push_pass = |pass: &W3dChunk, passes: &mut Vec<super::W3dMaterialPass>| {
+        passes.push(materials::decode_material_pass(
             pass,
             vertex_count,
             triangle_count,
@@ -177,6 +244,20 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
             textures.len(),
             fx_shaders.len(),
         )?);
+        Ok::<(), W3dError>(())
+    };
+    for child in &root.children {
+        if prelit_wrapper.is_some_and(|wrapper| std::ptr::eq(child, wrapper)) {
+            for pass in child
+                .children
+                .iter()
+                .filter(|c| c.header.chunk_type == 0x038)
+            {
+                push_pass(pass, &mut material_passes)?;
+            }
+        } else if child.header.chunk_type == 0x038 {
+            push_pass(child, &mut material_passes)?;
+        }
     }
     if let Some(info) = material_info {
         if material_passes.len() != info.pass_count as usize
@@ -201,7 +282,8 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
 
     Ok(W3dMesh {
         version: u32_at(data, 0),
-        attributes: u32_at(data, 4),
+        attributes,
+        prelit_chunk_type: prelit_wrapper.map(|wrapper| wrapper.header.chunk_type),
         name: name(&data[8..24]),
         container_name: name(&data[24..40]),
         triangle_count: triangle_count as u32,

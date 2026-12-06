@@ -10,6 +10,9 @@ pub struct W3dMesh {
     pub version: u32,
     /// Attribute flags.
     pub attributes: u32,
+    /// Selected prelit material wrapper chunk type (`0x23`-`0x26`), when the
+    /// mesh-header prelit bits selected a wrapper present in the file.
+    pub prelit_chunk_type: Option<u32>,
     /// Mesh name.
     pub name: String,
     /// Owning container name.
