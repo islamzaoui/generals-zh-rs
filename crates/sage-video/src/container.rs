@@ -6,10 +6,10 @@
 //!
 //! Two containers are recognised:
 //!
-//! * **Bink** (`.bik`): the retail intro and briefing movies. Only the header is parsed — frame
-//!   dimensions, frame count, and frame rate — because the Bink codec itself needs the licensed
-//!   `binkw32` decoder. A stream opened on one reports [`crate::VideoError::UnsupportedCodec`] when
-//!   a frame is requested, so the shell skips the movie instead of failing to boot.
+//! * **Bink** (`.bik`): the retail intro and briefing movies. The full header is parsed — frame
+//!   dimensions, frame count, frame rate, video flags, and the audio track tables — and frames
+//!   decode through the pure-Rust `infinitier_bik_decoder` crate (see the crate-level spike
+//!   notes); the licensed `binkw32` decoder is never used.
 //! * **`SAGEVID`** (`.sagevid`): the port's own uncompressed RGBA clip container, used as the Bink
 //!   replacement for anything the port ships itself and for the decoder tests. Every frame is a
 //!   length-prefixed RGBA bitmap, which keeps the adapter's playback path fully exercised without a
@@ -20,12 +20,50 @@ use crate::VideoError;
 /// Magic bytes of the port's own clip container.
 pub const SAGE_VIDEO_MAGIC: [u8; 8] = *b"SAGEVID\0";
 
-/// Header of a Bink movie.
+/// One audio track from a Bink header's track tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BinkAudioTrack {
+    /// Sample rate in Hz.
+    pub sample_rate: u16,
+    /// Raw track flags: `0x1000` selects the DCT audio codec (clear = RDFT), `0x2000` stereo.
+    pub flags: u16,
+}
+
+impl BinkAudioTrack {
+    /// Flag bit selecting the DCT audio codec over the RDFT one.
+    pub const FLAG_USE_DCT: u16 = 0x1000;
+    /// Flag bit marking a stereo track.
+    pub const FLAG_STEREO: u16 = 0x2000;
+
+    /// Whether the track uses DCT-based Bink audio.
+    #[must_use]
+    pub fn uses_dct(&self) -> bool {
+        self.flags & Self::FLAG_USE_DCT != 0
+    }
+
+    /// Channel count from the stereo flag.
+    #[must_use]
+    pub fn channels(&self) -> u16 {
+        if self.flags & Self::FLAG_STEREO != 0 {
+            2
+        } else {
+            1
+        }
+    }
+}
+
+/// Header of a Bink movie.
+///
+/// Layout (little-endian), matching the FFmpeg demuxer in upstream's
+/// `Core/GameEngineDevice/Source/VideoDevice/FFmpeg/FFmpegVideoPlayer.cpp` backend:
+/// signature, file size (stored minus 8), frame count, largest frame, a duplicate
+/// frame-count word, width, height, fps numerator/denominator, video flags, and the
+/// audio track count, followed by the per-track tables and the frame index.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BinkHeader {
-    /// Bink version letter from the file magic (`b` through `k`).
+    /// Bink version letter from the file magic (`b`, `f`, `g`, `h`, `i`, or `k`).
     pub version: u8,
-    /// Total file size the encoder recorded.
+    /// Total file size in bytes (the stored field plus 8).
     pub file_size: u32,
     /// Number of frames.
     pub frame_count: u32,
@@ -35,24 +73,37 @@ pub struct BinkHeader {
     pub frame_rate_numerator: u32,
     /// Frame rate denominator.
     pub frame_rate_denominator: u32,
-    /// Encoder flags.
+    /// Encoder flags (`0x0010_0000` alpha plane, `0x0002_0000` grayscale).
     pub flags: u32,
     /// Frame width.
     pub width: u32,
     /// Frame height.
     pub height: u32,
+    /// Audio tracks in file order; empty for a video-only movie.
+    pub audio_tracks: Vec<BinkAudioTrack>,
 }
 
 impl BinkHeader {
     /// Bytes the parser needs before it can describe the movie.
-    pub const MINIMUM_SIZE: usize = 36;
+    pub const MINIMUM_SIZE: usize = 44;
+    /// Most frames accepted, mirroring the FFmpeg demuxer's anti-DoS limit.
+    pub const MAX_FRAMES: u32 = 1_000_000;
+    /// Most audio tracks accepted (the demuxer's limit).
+    pub const MAX_AUDIO_TRACKS: u32 = 256;
+    /// Largest accepted frame dimension.
+    pub const MAX_DIMENSION: u32 = 32_768;
+    /// Video flag bit: an alpha plane is present.
+    pub const FLAG_ALPHA: u32 = 0x0010_0000;
+    /// Video flag bit: grayscale only.
+    pub const FLAG_GRAY: u32 = 0x0002_0000;
 
-    /// Parses a Bink 1 header.
+    /// Parses a Bink 1 header, including the audio track tables.
     ///
     /// # Errors
     ///
-    /// Returns [`VideoError::Decode`] for a short file, a wrong magic, or a header that describes
-    /// no frames.
+    /// Returns [`VideoError::Decode`] for a short file, a wrong or unsupported signature, or a
+    /// header whose fields describe an impossible movie (no frames, a frame larger than the
+    /// file, zero dimensions or frame rate, or too many audio tracks).
     pub fn parse(bytes: &[u8]) -> Result<Self, VideoError> {
         if bytes.len() < Self::MINIMUM_SIZE {
             return Err(VideoError::Decode(format!(
@@ -65,9 +116,9 @@ impl BinkHeader {
             return Err(VideoError::Decode("missing 'BIK' magic".to_owned()));
         }
         let version = bytes[3];
-        if !version.is_ascii_lowercase() {
+        if !matches!(version, b'b' | b'f' | b'g' | b'h' | b'i' | b'k') {
             return Err(VideoError::Decode(format!(
-                "unknown Bink version byte 0x{version:02X}"
+                "unsupported Bink version byte 0x{version:02X}"
             )));
         }
         let read = |offset: usize| -> u32 {
@@ -78,23 +129,95 @@ impl BinkHeader {
                 bytes[offset + 3],
             ])
         };
-        let header = Self {
-            version,
-            file_size: read(4),
-            frame_count: read(8),
-            largest_frame: read(12),
-            frame_rate_numerator: read(16),
-            frame_rate_denominator: read(20),
-            flags: read(24),
-            width: read(28),
-            height: read(32),
-        };
-        if header.frame_count == 0 || header.width == 0 || header.height == 0 {
+        let file_size = read(4)
+            .checked_add(8)
+            .ok_or_else(|| VideoError::Decode("Bink file size overflows".to_owned()))?;
+        let frame_count = read(8);
+        let largest_frame = read(12);
+        let width = read(20);
+        let height = read(24);
+        let frame_rate_numerator = read(28);
+        let frame_rate_denominator = read(32);
+        let flags = read(36);
+        let num_tracks = read(40);
+        if frame_count == 0 || frame_count > Self::MAX_FRAMES {
+            return Err(VideoError::Decode(format!(
+                "Bink header describes {frame_count} frames (limit {})",
+                Self::MAX_FRAMES
+            )));
+        }
+        if largest_frame > file_size {
             return Err(VideoError::Decode(
-                "Bink header describes an empty movie".to_owned(),
+                "Bink largest frame exceeds the file size".to_owned(),
             ));
         }
-        Ok(header)
+        if width == 0 || width > Self::MAX_DIMENSION || height == 0 || height > Self::MAX_DIMENSION
+        {
+            return Err(VideoError::Decode(format!(
+                "Bink dimensions {width}x{height} are unusable"
+            )));
+        }
+        if frame_rate_numerator == 0 || frame_rate_denominator == 0 {
+            return Err(VideoError::Decode(
+                "Bink frame rate has a zero part".to_owned(),
+            ));
+        }
+        if num_tracks > Self::MAX_AUDIO_TRACKS {
+            return Err(VideoError::Decode(format!(
+                "Bink header describes {num_tracks} audio tracks (limit {})",
+                Self::MAX_AUDIO_TRACKS
+            )));
+        }
+        // Revision 'k' carries one extra word after the track count (the FFmpeg demuxer's
+        // "unknown new field"); the per-track tables follow it.
+        let mut offset = Self::MINIMUM_SIZE;
+        if version == b'k' {
+            offset += 4;
+        }
+        let tracks = usize::try_from(num_tracks).unwrap_or(0);
+        let tables_end = offset
+            .checked_add(tracks * 12)
+            .ok_or_else(|| VideoError::Decode("Bink audio tables overflow".to_owned()))?;
+        if bytes.len() < tables_end {
+            return Err(VideoError::Decode(
+                "Bink audio track tables are truncated".to_owned(),
+            ));
+        }
+        offset += tracks * 4; // per-track maximum-decoded-size words
+        let mut audio_tracks = Vec::with_capacity(tracks);
+        for _ in 0..tracks {
+            let sample_rate = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+            let track_flags = u16::from_le_bytes([bytes[offset + 2], bytes[offset + 3]]);
+            offset += 4;
+            audio_tracks.push(BinkAudioTrack {
+                sample_rate,
+                flags: track_flags,
+            });
+        }
+        Ok(Self {
+            version,
+            file_size,
+            frame_count,
+            largest_frame,
+            frame_rate_numerator,
+            frame_rate_denominator,
+            flags,
+            width,
+            height,
+            audio_tracks,
+        })
+    }
+
+    /// Whether the video carries an alpha plane.
+    #[must_use]
+    pub fn has_alpha(&self) -> bool {
+        self.flags & Self::FLAG_ALPHA != 0
+    }
+
+    /// Whether the video is grayscale only.
+    #[must_use]
+    pub fn is_gray(&self) -> bool {
+        self.flags & Self::FLAG_GRAY != 0
     }
 
     /// Frames per second, or `0.0` for an unusable rate pair.
@@ -227,7 +350,7 @@ impl SageClip {
 /// What a byte buffer turned out to be.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClipKind {
-    /// A Bink movie; metadata only.
+    /// A Bink movie with a parsed header.
     Bink(BinkHeader),
     /// A port clip with decodable frames.
     Sage(SageClip),
@@ -267,6 +390,17 @@ impl ClipKind {
         match self {
             Self::Bink(header) => header.frames_per_second(),
             Self::Sage(clip) => clip.header.frames_per_second(),
+        }
+    }
+
+    /// Whether this build can decode the clip's frames.
+    #[must_use]
+    pub fn decodable(&self) -> bool {
+        match self {
+            Self::Bink(header) => {
+                matches!(header.version, b'b' | b'f' | b'g' | b'h' | b'i' | b'k')
+            }
+            Self::Sage(_) => true,
         }
     }
 }

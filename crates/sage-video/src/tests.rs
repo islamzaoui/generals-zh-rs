@@ -28,19 +28,34 @@ fn sage_clip(width: u32, height: u32, fps: u32, colors: &[[u8; 4]]) -> Vec<u8> {
     bytes
 }
 
-/// Builds a synthetic Bink header.
+/// Builds a synthetic Bink header in the real on-disk layout: signature, stored file size,
+/// frame count, largest frame, a duplicate frame-count word, width, height, fps pair, video
+/// flags, and a zero audio-track count. `numerator` is the fps numerator (denominator 1).
 fn bink_header(width: u32, height: u32, frames: u32, numerator: u32) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"BIK");
-    bytes.push(b'k');
+    bytes.push(b'i');
     bytes.extend_from_slice(&1024u32.to_le_bytes());
     bytes.extend_from_slice(&frames.to_le_bytes());
     bytes.extend_from_slice(&512u32.to_le_bytes());
+    bytes.extend_from_slice(&frames.to_le_bytes());
+    bytes.extend_from_slice(&width.to_le_bytes());
+    bytes.extend_from_slice(&height.to_le_bytes());
     bytes.extend_from_slice(&numerator.to_le_bytes());
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&width.to_le_bytes());
-    bytes.extend_from_slice(&height.to_le_bytes());
+    bytes.extend_from_slice(&0u32.to_le_bytes());
+    bytes
+}
+
+/// Builds a synthetic Bink header with one stereo DCT audio track at 22050 Hz.
+fn bink_header_with_track() -> Vec<u8> {
+    let mut bytes = bink_header(16, 16, 3, 10);
+    bytes[40..44].copy_from_slice(&1u32.to_le_bytes());
+    bytes.extend_from_slice(&1920u32.to_le_bytes()); // maximum decoded size
+    bytes.extend_from_slice(&22050u16.to_le_bytes());
+    bytes.extend_from_slice(&0x7000u16.to_le_bytes()); // DCT | stereo | 16-bit
+    bytes.extend_from_slice(&0u32.to_le_bytes()); // track id
     bytes
 }
 
@@ -75,11 +90,47 @@ fn clip_source() -> MapSource {
 #[test]
 fn bink_header_parses_metadata() {
     let header = BinkHeader::parse(&bink_header(640, 480, 900, 30)).unwrap();
-    assert_eq!(header.version, b'k');
+    assert_eq!(header.version, b'i');
+    assert_eq!(header.file_size, 1032, "the stored size plus the 8-byte correction");
     assert_eq!(header.width, 640);
     assert_eq!(header.height, 480);
     assert_eq!(header.frame_count, 900);
+    assert!(header.audio_tracks.is_empty());
     assert!((header.frames_per_second() - 30.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn bink_header_parses_audio_tracks_and_validates_fields() {
+    let header = BinkHeader::parse(&bink_header_with_track()).unwrap();
+    assert_eq!(header.audio_tracks.len(), 1);
+    let track = header.audio_tracks[0];
+    assert_eq!(track.sample_rate, 22050);
+    assert!(track.uses_dct());
+    assert_eq!(track.channels(), 2);
+
+    // A zeroed fps numerator is not a playable rate.
+    let mut bad_fps = bink_header(16, 16, 3, 10);
+    bad_fps[28..32].copy_from_slice(&0u32.to_le_bytes());
+    assert!(matches!(
+        BinkHeader::parse(&bad_fps),
+        Err(VideoError::Decode(_))
+    ));
+
+    // A largest frame bigger than the whole file is rejected.
+    let mut bad_largest = bink_header(16, 16, 3, 10);
+    bad_largest[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(matches!(
+        BinkHeader::parse(&bad_largest),
+        Err(VideoError::Decode(_))
+    ));
+
+    // Truncated track tables are rejected instead of reading past the buffer.
+    let mut truncated = bink_header_with_track();
+    truncated.truncate(46);
+    assert!(matches!(
+        BinkHeader::parse(&truncated),
+        Err(VideoError::Decode(_))
+    ));
 }
 
 #[test]

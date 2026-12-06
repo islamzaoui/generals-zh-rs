@@ -56,7 +56,9 @@ pub mod stream;
 #[cfg(test)]
 mod tests;
 
-pub use container::{BinkHeader, ClipKind, SAGE_VIDEO_MAGIC, SageClip, SageClipHeader, probe};
+pub use container::{
+    BinkAudioTrack, BinkHeader, ClipKind, SAGE_VIDEO_MAGIC, SageClip, SageClipHeader, probe,
+};
 pub use player::{BinkVideoStream, SageVideoStream, VideoEntry, VideoPlayer, VideoSource};
 pub use stream::{PixelFormat, VideoBuffer, VideoFrame, VideoStream};
 
