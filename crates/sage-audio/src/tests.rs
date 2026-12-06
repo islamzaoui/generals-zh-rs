@@ -246,4 +246,5 @@ fn beyond_max_distance_the_sound_is_silent() {
     assert_eq!(volume, 0.0);
 }
 
+mod backend;
 mod more;

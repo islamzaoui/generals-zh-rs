@@ -1,0 +1,123 @@
+// Backend decode and pool/fade tests that need no audio device: the decode helpers are
+// exercised directly, and everything else runs over the recording mixer.
+use super::*;
+use crate::mixer::{clip_duration_ms, decode_static};
+
+/// Builds a minimal PCM16 mono WAV in memory.
+fn wav_pcm16(samples: &[i16], sample_rate: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    #[allow(clippy::cast_possible_truncation)]
+    let data_len = (samples.len() * 2) as u32;
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&sample_rate.to_le_bytes());
+    bytes.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data_len.to_le_bytes());
+    for sample in samples {
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    bytes
+}
+
+#[test]
+fn tiny_wav_decodes_and_reports_its_duration() {
+    // 80 samples at 8000 Hz is exactly 10 ms of audio.
+    let bytes = wav_pcm16(&vec![0i16; 80], 8000);
+    let data = decode_static(&bytes).expect("valid PCM WAV decodes");
+    assert_eq!(data.num_frames(), 80);
+
+    let clip = AudioClip::new("beep.wav", bytes);
+    let duration = clip_duration_ms(&clip).expect("duration reported");
+    assert!((duration - 10.0).abs() < 0.5, "10 ms expected, got {duration}");
+}
+
+#[test]
+fn garbage_bytes_fail_decode_and_have_no_duration() {
+    assert!(decode_static(b"this is not an audio file").is_err());
+    let clip = AudioClip::new("junk.wav", b"this is not an audio file".to_vec());
+    assert_eq!(clip_duration_ms(&clip), None);
+}
+
+#[test]
+fn minimal_mp3_frame_decodes() {
+    // One MPEG-1 Layer III frame: 128 kbps, 44.1 kHz, no padding (417 bytes total).
+    // The payload is silence-filled; only the header is meaningful.
+    let mut bytes = vec![0u8; 417];
+    bytes[0] = 0xFF;
+    bytes[1] = 0xFB;
+    bytes[2] = 0x90;
+    bytes[3] = 0x00;
+    assert!(decode_static(&bytes).is_ok(), "single MP3 frame should decode");
+}
+
+#[test]
+fn manager_reports_mounted_clip_length() {
+    let mut manager = manager_with(vec![]);
+    manager.register_clip(AudioClip::new("beep.wav", wav_pcm16(&vec![0i16; 160], 8000)));
+    assert!((manager.file_length_ms("beep.wav").unwrap() - 20.0).abs() < 0.5);
+    assert_eq!(manager.file_length_ms("missing.wav"), None);
+}
+
+#[test]
+fn sample_pool_cap_preempts_lower_priority_but_blocks_equal_priority() {
+    let mut quiet = event("AmbientBird", "bird.wav");
+    quiet.priority = AudioPriority::Low;
+    let mut loud = event("Explosion", "boom.wav");
+    loud.priority = AudioPriority::High;
+    let mut peer = event("TankFire", "tank_fire.wav");
+    peer.priority = AudioPriority::High;
+    let mut manager = manager_with(vec![quiet, loud, peer]);
+    manager.set_sample_pool_cap(Some(1));
+
+    let bird = Arc::clone(manager.event("AmbientBird").unwrap());
+    manager.play(AudioRequest::new(bird)).unwrap().unwrap();
+
+    let boom = Arc::clone(manager.event("Explosion").unwrap());
+    assert!(
+        manager.play(AudioRequest::new(boom)).unwrap().is_some(),
+        "higher priority pre-empts the bird"
+    );
+    assert_eq!(manager.count_playing_event("AmbientBird"), 0);
+
+    let fire = Arc::clone(manager.event("TankFire").unwrap());
+    assert_eq!(
+        manager.play(AudioRequest::new(fire)).unwrap(),
+        None,
+        "equal priority cannot take the only voice"
+    );
+    assert_eq!(manager.playing_count(), 1);
+}
+
+#[test]
+fn fade_reaches_the_mixer_and_unknown_handles_report_false() {
+    let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
+    let event = Arc::clone(manager.event("TankFire").unwrap());
+    let handle = manager.play(AudioRequest::new(event)).unwrap().unwrap();
+
+    assert!(manager.fade_event_volume(handle, 0.25, 500));
+    assert!(manager.mixer().calls.iter().any(|call| matches!(
+        call,
+        MixerCall::Fade { volume, duration_ms, .. } if *volume == 0.25 && *duration_ms == 500
+    )));
+    assert!(!manager.fade_event_volume(crate::AudioHandle(999), 0.5, 100));
+}
+
+#[test]
+fn finished_handles_leave_the_playing_set_on_update() {
+    let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
+    let event = Arc::clone(manager.event("TankFire").unwrap());
+    let handle = manager.play(AudioRequest::new(event)).unwrap().unwrap();
+
+    manager.mixer_mut().finish(crate::MixerHandle(1));
+    assert!(manager.is_currently_playing(handle), "still listed until the next update");
+    manager.update(Duration::from_millis(16));
+    assert!(!manager.is_currently_playing(handle));
+    assert_eq!(manager.playing_count(), 0);
+}
