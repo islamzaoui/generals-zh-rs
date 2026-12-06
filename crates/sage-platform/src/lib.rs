@@ -57,4 +57,29 @@ pub enum PlatformError {
     /// A platform filesystem operation failed.
     #[error("platform filesystem operation failed: {0}")]
     Io(#[from] std::io::Error),
+    /// A font face name normalized to empty.
+    #[error("font face name is empty")]
+    FontFaceEmpty,
+    /// Font bytes could not be parsed as a supported font.
+    #[error("invalid font data for {face:?}: {reason}")]
+    FontInvalid {
+        /// Requested logical face name.
+        face: String,
+        /// Parser failure description.
+        reason: String,
+    },
+    /// A font file could not be read.
+    #[error("could not read font {path}: {source}")]
+    FontRead {
+        /// Path that was read.
+        path: String,
+        /// Underlying I/O failure.
+        source: std::io::Error,
+    },
+    /// Rasterization was requested for an unregistered face.
+    #[error("font face {0:?} is not registered")]
+    FontNotRegistered(String),
+    /// A glyph's raster bounds overflowed the bitmap allocation.
+    #[error("glyph {0:?} is too large")]
+    GlyphTooLarge(char),
 }
