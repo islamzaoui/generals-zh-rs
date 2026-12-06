@@ -32,25 +32,25 @@ pub enum ControlBarSchemeError {
     #[error("expected ControlBarScheme block, got '{0}'")]
     WrongBlock(String),
     /// A scheme block requires a name.
-    #[error("ControlBarScheme block at {source}:{line} has no name")]
+    #[error("ControlBarScheme block at {path}:{line} has no name")]
     MissingName {
         /// Source file path.
-        source: String,
+        path: String,
         /// 1-based block declaration line.
         line: usize,
     },
     /// A typed field has a value shape different from its schema.
-    #[error("invalid {field} field in ControlBarScheme at {source}:{line}")]
+    #[error("invalid {field} field in ControlBarScheme at {path}:{line}")]
     InvalidField {
         /// Field token.
         field: &'static str,
         /// Source file path.
-        source: String,
+        path: String,
         /// 1-based field line.
         line: usize,
     },
     /// The authored resolution must contain two finite positive dimensions.
-    #[error("invalid ScreenCreationRes in ControlBarScheme at {source}:{line}")]
+    #[error("invalid ScreenCreationRes in ControlBarScheme at {path}:{line}")]
     InvalidResolution {
         /// Source file path.
         source: String,
@@ -78,7 +78,7 @@ impl ControlBarSchemeDefinition {
             return Err(ControlBarSchemeError::WrongBlock(block.kind.clone()));
         }
         let name = block.name.clone().ok_or_else(|| ControlBarSchemeError::MissingName {
-            source: block.source.clone(),
+            path: block.source.clone(),
             line: block.line,
         })?;
         let mut side = String::new();
@@ -131,7 +131,7 @@ impl ControlBarSchemeDefinition {
             screen_creation_resolution,
             gen_arrow,
             additional_fields,
-            source: block.source.clone(),
+            path: block.source.clone(),
             line: block.line,
         })
     }
