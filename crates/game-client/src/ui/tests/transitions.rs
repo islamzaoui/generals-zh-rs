@@ -137,7 +137,10 @@ fn button_flash_transition_matches_upstream_frame_boundaries() {
     assert!((first.flash_border_alpha - 100.0 / 255.0).abs() < 0.001);
     assert_eq!(UiTransitionStyle::ButtonFlash.visual(8), UiTransitionVisual::default());
     let gradient = UiTransitionStyle::ButtonFlash.visual(11);
-    assert!((gradient.flash_fill_alpha - 100.0 / 255.0).abs() < 0.001);
+    assert_eq!(gradient.flash_fill_alpha, 0.0);
+    assert!((gradient.flash_gradient_alpha - 100.0 / 255.0).abs() < 0.001);
+    let tail = UiTransitionStyle::ButtonFlash.visual(16);
+    assert!((tail.flash_gradient_alpha - 17.0 / 255.0).abs() < 0.001);
     assert_eq!(gradient.flash_border_alpha, 0.0);
     let final_frame = UiTransitionStyle::ButtonFlash.visual(16);
     assert!((final_frame.flash_fill_alpha - 17.0 / 255.0).abs() < 0.001);
