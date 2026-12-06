@@ -167,8 +167,14 @@ impl UiTransitionStyle {
                     ..UiTransitionVisual::default()
                 }
             }
-            Self::ScreenFade
-            | Self::TextOnFrame
+            Self::ScreenFade => {
+                let denominator = self.frame_length().saturating_sub(1).max(1) as f32;
+                UiTransitionVisual {
+                    screen_fade_alpha: (frame as f32 / denominator).clamp(0.0, 1.0),
+                    ..UiTransitionVisual::default()
+                }
+            }
+            Self::TextOnFrame
             | Self::ControlBarArrow
             | Self::ReverseSound => UiTransitionVisual::default(),
         }
@@ -194,6 +200,8 @@ pub struct UiTransitionVisual {
     pub count_up_value: Option<u32>,
     /// Black fill and Zero Hour blue outline alpha for FULLFADE.
     pub full_fade_alpha: f32,
+    /// Full-viewport black overlay alpha for SCREENFADE.
+    pub screen_fade_alpha: f32,
 }
 
 impl Default for UiTransitionVisual {
@@ -207,6 +215,7 @@ impl Default for UiTransitionVisual {
             hide_window_content: false,
             count_up_value: None,
             full_fade_alpha: 0.0,
+            screen_fade_alpha: 0.0,
         }
     }
 }
