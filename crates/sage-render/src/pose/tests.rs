@@ -124,6 +124,51 @@ fn hidden_parent_pivots_hide_all_descendants() {
 }
 
 #[test]
+fn multiple_visibility_channels_and_together_regardless_of_order() {
+    let h = hierarchy(vec![pivot("root", u32::MAX, [0.0; 3])]);
+    let bit = |value: bool| W3dBitChannel {
+        first_frame: 0,
+        last_frame: 0,
+        flags: 0,
+        pivot: 0,
+        default_value: true,
+        values: vec![value],
+    };
+    for channels in [
+        vec![bit(true), bit(false)],
+        vec![bit(false), bit(true)],
+        vec![bit(false), bit(false)],
+    ] {
+        let animation = W3dAnimation {
+            version: 1,
+            name: "visibility".into(),
+            hierarchy_name: "test".into(),
+            frame_count: 1,
+            frame_rate: 1,
+            channels: Vec::new(),
+            decoded_channels: Vec::new(),
+            decoded_bit_channels: channels,
+            chunks: Vec::new(),
+        };
+        let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&animation)), 0.0).unwrap();
+        assert_eq!(pose.visible, vec![false]);
+    }
+    let animation = W3dAnimation {
+        version: 1,
+        name: "visibility".into(),
+        hierarchy_name: "test".into(),
+        frame_count: 1,
+        frame_rate: 1,
+        channels: Vec::new(),
+        decoded_channels: Vec::new(),
+        decoded_bit_channels: vec![bit(true), bit(true)],
+        chunks: Vec::new(),
+    };
+    let pose = evaluate_pose(&h, Some(W3dAnimationRef::Classic(&animation)), 0.0).unwrap();
+    assert_eq!(pose.visible, vec![true]);
+}
+
+#[test]
 fn deep_parent_chains_are_resolved_without_recursion() {
     let pivots = (0..16_384)
         .map(|index| {

@@ -197,11 +197,15 @@ fn classic_pivot_motion(
     }
     let rotation =
         quaternion.unwrap_or_else(|| Quat::from_euler(EulerRot::XYZ, euler.x, euler.y, euler.z));
+    // Multiple visibility channels on one pivot AND together: any channel
+    // hiding the pivot wins, regardless of channel order.
     let visibility = anim
         .decoded_bit_channels
         .iter()
         .filter(|c| c.pivot as usize == index)
-        .fold(true, |_, channel| sample_classic_visibility(channel, frame));
+        .fold(true, |visible, channel| {
+            visible && sample_classic_visibility(channel, frame)
+        });
     Ok((translation, rotation, visibility))
 }
 
@@ -237,8 +241,8 @@ fn compressed_pivot_motion(
         .decoded_bit_channels
         .iter()
         .filter(|c| c.pivot as usize == index)
-        .fold(true, |_, channel| {
-            sample_compressed_visibility(channel, frame)
+        .fold(true, |visible, channel| {
+            visible && sample_compressed_visibility(channel, frame)
         });
     Ok((
         translation,
