@@ -25,6 +25,7 @@ fn container(kind: u32, children: Vec<W3dChunk>) -> W3dChunk {
 }
 
 mod animation;
+mod legacy;
 mod mesh;
 mod objects;
 mod sphere_ring;

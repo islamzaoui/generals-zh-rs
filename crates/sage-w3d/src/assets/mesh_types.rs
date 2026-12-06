@@ -65,6 +65,17 @@ pub struct W3dMesh {
     pub triangle_texcoord_indices: Vec<[u32; 3]>,
     /// First material-pass diffuse color values as RGBA bytes.
     pub vertex_colors: Vec<[u8; 4]>,
+    /// Pre-set per-vertex RGB colors from the obsolete
+    /// `W3D_CHUNK_VERTEX_COLORS` (`0x0d`, `w3d_obsolete.h`), retained as
+    /// stored. Upstream `read_vertex_colors` loads these only into the
+    /// first color array when no pass color array exists yet; the renderer
+    /// consumes material-pass diffuse colors, so this is kept for fidelity.
+    pub preset_vertex_colors: Vec<[u8; 3]>,
+    /// Per-triangle material ids from the obsolete
+    /// `W3D_CHUNK_PER_TRI_MATERIALS` (`0x21`), when present and the mesh
+    /// declares more than one material (upstream ignores the chunk for
+    /// single-material meshes).
+    pub per_triangle_material_ids: Vec<u16>,
     /// Optional per-vertex skin bone indices.
     pub skin_influences: Vec<W3dSkinInfluence>,
     /// Declared material/pass inventory, when present.
@@ -139,7 +150,9 @@ pub struct W3dFxShader {
     pub name: String,
     /// Technique index selected by the W3D asset.
     pub technique: u8,
-    /// Raw FX shader constant chunks retained without interpretation.
+    /// Raw FX shader constant (`0x53`) payloads retained without
+    /// interpretation; upstream defines the constant types in `w3d_file.h`
+    /// but ships no reader for this chunk in WW3D2.
     pub raw_constants: Vec<Vec<u8>>,
 }
 

@@ -148,6 +148,11 @@ pub(super) fn decode_fx_shaders(root: &W3dChunk) -> Result<Vec<W3dFxShader>, W3d
                 child: 0x052,
             })?;
         ensure(&info.data, 36, 0x051, 0x052)?;
+        // 0x053 constants stay raw: `w3d_file.h` (lines 392, 951-960) only
+        // documents them as "a constant name and value" typed by
+        // `W3D_FX_SHADER_CONSTANT_TYPES`, and the pinned WW3D2 tree contains
+        // no reader for this chunk (no FX handling in `meshmdlio.cpp` or
+        // `meshgeometry.cpp`), so no record layout can be mirrored.
         let raw_constants = shader
             .children
             .iter()

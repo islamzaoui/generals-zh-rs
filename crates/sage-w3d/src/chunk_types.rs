@@ -13,6 +13,14 @@ pub enum W3dChunkType {
     VertexNormals = 0x003,
     /// Mesh user text string.
     MeshUserText = 0x00c,
+    /// Obsolete pre-set per-vertex colors (`w3d_obsolete.h`).
+    VertexColors = 0x00d,
+    /// Obsolete mesh damage chunk (`w3d_obsolete.h`); skipped upstream.
+    Damage = 0x00f,
+    /// Obsolete version-3 materials table (`w3d_obsolete.h`).
+    Materials3 = 0x015,
+    /// Obsolete per-triangle material ids (`w3d_obsolete.h`).
+    PerTriMaterials = 0x021,
     /// Per-vertex shade index array.
     VertexShadeIndices = 0x022,
     /// Optional unlit material chunk wrapper.
@@ -233,6 +241,9 @@ pub(crate) const fn is_known_container_type(chunk_type: u32) -> bool {
     matches!(
         chunk_type,
         0x000 // W3D_CHUNK_MESH
+            | 0x00f // DAMAGE (obsolete; retained raw, wrapper of 0x10-0x13)
+            | 0x015 // MATERIALS3 (obsolete; retained raw)
+            | 0x016 // MATERIAL3 (obsolete wrapper)
             | 0x023..=0x026 // PRELIT_UNLIT/VERTEX/LIGHTMAP_MULTI_PASS/LIGHTMAP_MULTI_TEXTURE
             | 0x02a // VERTEX_MATERIALS
             | 0x02b // VERTEX_MATERIAL

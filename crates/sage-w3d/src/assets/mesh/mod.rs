@@ -88,6 +88,45 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         .map_err(|_| invalid_array(0x000, 0x002, 12, data.len()))?;
     let triangle_count = usize::try_from(u32_at(data, 40))
         .map_err(|_| invalid_array(0x000, 0x020, 32, data.len()))?;
+    let material_count = u32_at(data, 48);
+
+    // Obsolete chunks still dispatched upstream (`meshmdlio.cpp` read_chunks,
+    // `w3d_obsolete.h`): 0x0d pre-set vertex colors are retained below, 0x21
+    // per-triangle material ids are retained for multi-material meshes, and
+    // 0x15 MATERIALS3 / 0x0f DAMAGE are not decoded into the modern material
+    // model (upstream converts 0x15 into legacy material slots and ignores
+    // 0x0f entirely); both remain available raw in `chunks`.
+    let preset_vertex_colors = if let Some(bytes) = optional_child(root, 0x00d) {
+        let expected = vertex_count
+            .checked_mul(4)
+            .ok_or_else(|| invalid_array(0x000, 0x00d, 4, bytes.len()))?;
+        if bytes.len() != expected {
+            return Err(invalid_array(0x000, 0x00d, 4, bytes.len()));
+        }
+        bytes
+            .chunks_exact(4)
+            .map(|entry| [entry[0], entry[1], entry[2]])
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let per_triangle_material_ids = if material_count == 1 {
+        // Upstream `read_per_tri_materials` returns without reading.
+        Vec::new()
+    } else if let Some(bytes) = optional_child(root, 0x021) {
+        let expected = triangle_count
+            .checked_mul(2)
+            .ok_or_else(|| invalid_array(0x000, 0x021, 2, bytes.len()))?;
+        if bytes.len() != expected {
+            return Err(invalid_array(0x000, 0x021, 2, bytes.len()));
+        }
+        bytes
+            .chunks_exact(2)
+            .map(|entry| u16_at(entry, 0))
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     let vertices = if let Some(bytes) = optional_child(root, 0x002) {
         let decoded = decode_vec3_array(bytes, 0x000, 0x002)?;
@@ -295,7 +334,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         container_name: name(&data[24..40]),
         triangle_count: triangle_count as u32,
         vertex_count: vertex_count as u32,
-        material_count: u32_at(data, 48),
+        material_count,
         damage_stage_count: u32_at(data, 52),
         sort_level: i32::from_le_bytes(data[56..60].try_into().expect("validated header")),
         prelit_version: u32_at(data, 60),
@@ -316,6 +355,8 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         texcoords,
         triangle_texcoord_indices,
         vertex_colors,
+        preset_vertex_colors,
+        per_triangle_material_ids,
         skin_influences,
         aab_tree,
         material_info,
