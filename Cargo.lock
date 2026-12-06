@@ -2054,7 +2054,6 @@ name = "sage-w3d"
 version = "0.1.0"
 dependencies = [
  "byteorder",
- "libm",
  "sage-math",
  "thiserror 2.0.21",
 ]

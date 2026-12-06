@@ -10,6 +10,5 @@ workspace = true
 
 [dependencies]
 sage-math.workspace = true
-libm.workspace = true
 byteorder.workspace = true
 thiserror.workspace = true

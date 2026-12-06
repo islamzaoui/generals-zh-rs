@@ -12,7 +12,7 @@ pub(in crate::assets) use channels::{
 };
 #[allow(unused_imports)]
 pub(in crate::assets) use compressed::{
-    decode_adaptive_delta_channel, decode_compressed_animation, decode_compressed_bit_channels,
-    decode_compressed_channels, decode_time_coded_channel,
+    adaptive_filter, decode_adaptive_delta_channel, decode_compressed_animation,
+    decode_compressed_bit_channels, decode_compressed_channels, decode_time_coded_channel,
 };
 pub(in crate::assets) use hierarchy::decode_hierarchy;

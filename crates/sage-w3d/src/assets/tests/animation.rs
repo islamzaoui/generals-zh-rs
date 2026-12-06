@@ -208,3 +208,20 @@ fn animation_headers_decode_classic_and_compressed_metadata() {
     };
     assert_eq!(anim.frame_rate, 30);
 }
+
+#[test]
+fn adaptive_filter_matches_golden_values() {
+    // Golden values for the deterministic (sage-math/libm) sine path:
+    // indices 0..16 are the base table, above that the filter follows
+    // 1 - sin(90deg * (index - 16) / 240).
+    assert_eq!(adaptive_filter(0), 0.000_000_01);
+    assert_eq!(adaptive_filter(8), 1.0);
+    assert_eq!(adaptive_filter(15), 10_000_000.0);
+    assert_eq!(adaptive_filter(16), 1.0); // 1 - sin(0)
+    // Index 136: ratio 0.5 -> 1 - sin(45deg) = 1 - sqrt(2)/2.
+    let mid = adaptive_filter(136);
+    assert!((mid - 0.292_893_22_f32).abs() < 1e-6, "mid={mid}");
+    // Index 255: ratio 239/240 -> 1 - sin(89.625deg), near zero.
+    let end = adaptive_filter(255);
+    assert!((1e-5..3e-5).contains(&end), "end={end}");
+}

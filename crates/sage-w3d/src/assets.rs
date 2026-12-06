@@ -71,7 +71,8 @@ mod objects;
 mod sphere_ring;
 #[cfg(test)]
 use animation::{
-    decode_adaptive_delta_channel, decode_classic_bit_channels, decode_compressed_bit_channels,
+    adaptive_filter, decode_adaptive_delta_channel, decode_classic_bit_channels,
+    decode_compressed_bit_channels,
 };
 #[cfg(test)]
 mod tests;

@@ -84,7 +84,7 @@ pub(in crate::assets) fn adaptive_filter(index: u8) -> f32 {
         BASE[usize::from(index)]
     } else {
         let ratio = f32::from(index - 16) / 240.0;
-        1.0 - libm::sinf(90.0_f32.to_radians() * ratio)
+        1.0 - sage_math::sin_f32(90.0_f32.to_radians() * ratio)
     }
 }
 
