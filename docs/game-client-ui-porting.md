@@ -1,4 +1,6 @@
-# Game Client & UI Porting Guide (Phases 3 & 5)
+# Game Client & UI Porting Guide (Phase 3 engine runtime; Phase 5 Zero Hour screens)
+
+Scope: sections 1 and 2 describe the engine UI runtime (`sage-ui`), which is Phase 3 and engine-only. Section 3 and the Zero Hour screens (Main Menu, ControlBar, in-game UI, Zero Hour transition styles) are Phase 5 game code from `GeneralsMD/`, and the Main Menu slice is tracked as Phase 5.0 in [`plan.md`](../plan.md).
 
 Reference:
 - `external/generals-game-code/Core/GameEngine/Source/GameClient/` (`GameText.cpp`, `GUI/`, `Drawable/`, `Input/`, `Terrain/`, `FXList.cpp`, `View.cpp`, `VideoPlayer.cpp`, ...)

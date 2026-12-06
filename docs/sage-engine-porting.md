@@ -1,6 +1,8 @@
 # SAGE Engine Porting Guide (Phases 1–3)
 
-This guide covers porting the minimum viable **SAGE** engine from `external/generals-game-code/Core/` (including `Core/GameEngineDevice/`) and the engine parts of `GeneralsMD/Code/` before game logic/client. Upstream reference: tag `weekly-2026-11-20` (`1f876ba4bf6e582a6d50e37b6ebc715f2a573137`).
+This guide covers porting the minimum viable **SAGE** engine from `external/generals-game-code/Core/` (including `Core/GameEngineDevice/`) and only the engine-init file in `GeneralsMD/Code/` (`GameEngine.cpp`, read for init order only; no Zero Hour game code is ported from it) before game logic/client. Upstream reference: tag `weekly-2026-11-20` (`1f876ba4bf6e582a6d50e37b6ebc715f2a573137`).
+
+Scope: Phases 1–3 are engine-only. This guide does not port Zero Hour (`GeneralsMD/`) code, Zero Hour screens, or game-only definitions. Those belong to Phases 4–5 (see the phase boundary in [`plan.md`](../plan.md)).
 
 ## 1. Subsystem Initialization Order
 

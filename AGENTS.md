@@ -27,11 +27,11 @@ Everything else (simulation, AI, scripting, UI, rendering behavior, LAN/Network 
 
 ## 2. Porting Order (Engine First, Game Second)
 
-1. **SAGE Engine (`crates/sage-*`)**: Port the engine subsystems needed to boot, mount `.big` archives, parse `.ini`/`.csf`/`.wnd`/`.w3d`/`.map`, open a window, render, and play audio.
+1. **SAGE Engine (`crates/sage-*`)**: Port the engine subsystems needed to boot, mount `.big` archives, parse `.ini`/`.csf`/`.wnd`/`.w3d`/`.map`, open a window, render, and play audio. **Phases 1–3 are engine-only**: they port no Zero Hour (`GeneralsMD/`) code, no Zero Hour screens, and no game-only definitions. Game content is moved to the phase that owns it (see the phase boundary in [`plan.md`](plan.md)).
 2. **Game Logic & Client (`crates/game-logic`, `crates/game-client`)**: Port deterministic simulation, `ThingTemplate` / `Object` / `Module` systems, AI, pathfinding, scripting, UI callbacks, and drawables.
 3. **Multiplayer (`crates/game-network`)**: Port the upstream lockstep network core and the **Network** (LAN/direct) mode as-is, then add the Steam-based **Online** mode.
 
-Prefer a thin vertical slice (boot to Main Menu) as soon as the prerequisites exist rather than finishing every subsystem in isolation first.
+Prefer a thin vertical slice as soon as the prerequisites exist rather than finishing every subsystem in isolation first. The first slice is an engine boot (mount, load a `.wnd` layout, render, take input) in Phase 3; the Zero Hour Main Menu slice is Phase 5.0.
 
 ## 3. Repository & Naming Conventions
 
