@@ -323,6 +323,7 @@ impl TransitionHandler {
                 if let Some(pending) = self.pending.as_mut() {
                     pending.skip();
                 }
+                self.collect_visibility_changes();
             }
             self.pending = None;
         }
