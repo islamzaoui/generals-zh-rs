@@ -110,6 +110,81 @@ fn fade_reaches_the_mixer_and_unknown_handles_report_false() {
 }
 
 #[test]
+fn range_fade_exponent_shapes_distance_attenuation() {
+    let mut boom = event("Explosion", "boom.wav");
+    boom.min_distance = 10.0;
+    boom.max_distance = 100.0;
+    let mut manager = manager_with(vec![boom]);
+    let mut settings = crate::ini::AudioSettings::default();
+    settings.use_3d_range_fade = true;
+    settings.range_fade_exponent = 2.0;
+    manager.apply_audio_settings(&settings);
+    manager.set_listener(AudioListener {
+        position: [0.0, 0.0, 0.0],
+        forward: [0.0, 1.0, 0.0],
+        up: [0.0, 0.0, 1.0],
+    });
+
+    let event = Arc::clone(manager.event("Explosion").unwrap());
+    let handle = manager
+        .play(AudioRequest::new(event).at_position([0.0, 55.0, 0.0]))
+        .unwrap()
+        .unwrap();
+    // Halfway through the range: linear would be 0.5, squared falloff gives 0.75.
+    assert!((manager.playing_settings(handle).unwrap().0 - 0.75).abs() < 1e-5);
+}
+
+#[test]
+fn global_events_use_the_audio_settings_ranges() {
+    let mut siren = event("Siren", "siren.wav");
+    siren.sound_types = SoundTypes::GLOBAL;
+    let mut manager = manager_with(vec![siren]);
+    let mut settings = crate::ini::AudioSettings::default();
+    settings.global_min_range = 10;
+    settings.global_max_range = 100;
+    settings.use_3d_range_fade = false;
+    manager.apply_audio_settings(&settings);
+    manager.set_listener(AudioListener {
+        position: [0.0, 0.0, 0.0],
+        forward: [0.0, 1.0, 0.0],
+        up: [0.0, 0.0, 1.0],
+    });
+
+    let event = Arc::clone(manager.event("Siren").unwrap());
+    let handle = manager
+        .play(AudioRequest::new(event).at_position([0.0, 55.0, 0.0]))
+        .unwrap()
+        .unwrap();
+    assert!((manager.playing_settings(handle).unwrap().0 - 0.5).abs() < 1e-5);
+}
+
+#[test]
+fn low_pass_cutoff_scales_positional_volume_and_reaches_mix_settings() {
+    let mut boom = event("Explosion", "boom.wav");
+    boom.min_distance = 10.0;
+    boom.max_distance = 100.0;
+    boom.low_pass_frequency = 0.5;
+    let mut manager = manager_with(vec![boom]);
+    let event = Arc::clone(manager.event("Explosion").unwrap());
+
+    let handle = manager
+        .play(AudioRequest::new(Arc::clone(&event)).at_position([1.0, 0.0, 0.0]))
+        .unwrap()
+        .unwrap();
+    assert!((manager.playing_settings(handle).unwrap().0 - 0.5).abs() < 1e-6, "volume-equivalent fallback");
+    match &manager.mixer().calls[0] {
+        MixerCall::Play { settings, .. } => assert_eq!(settings.low_pass, 0.5),
+        other => panic!("expected play, got {other:?}"),
+    }
+
+    let flat = manager
+        .play(AudioRequest::new(event).from_owner(5, Affiliation::Local))
+        .unwrap()
+        .unwrap();
+    assert!((manager.playing_settings(flat).unwrap().0 - 1.0).abs() < 1e-6, "non-positional is unfiltered");
+}
+
+#[test]
 fn finished_handles_leave_the_playing_set_on_update() {
     let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
     let event = Arc::clone(manager.event("TankFire").unwrap());

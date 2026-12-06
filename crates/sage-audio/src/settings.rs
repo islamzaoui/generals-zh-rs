@@ -9,9 +9,11 @@
 //! These are part of [`crate::AudioManager`]; they need the manager's fields, so the `impl`
 //! block lives in its own module to keep each file within the repository's length limit.
 
+use crate::event::SoundTypes;
 use crate::ini::AudioSettings;
 use crate::manager::{AudioHandle, AudioManager};
 use crate::mixer::{AudioMixer, clip_duration_ms};
+use crate::types::{AudioRequest, length};
 
 /// 3-D range-fade parameters from `AudioSettings` (global ranges apply to `ST_GLOBAL` events).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -92,4 +94,61 @@ impl<M: AudioMixer> AudioManager<M> {
         self.mixer.fade_volume(mixer, volume.clamp(0.0, 1.0), duration_ms);
         true
     }
+}
+
+impl<M: AudioMixer> AudioManager<M> {
+    /// Distance attenuation (`MilesAudioManager::getEffectiveVolume`): `ST_GLOBAL` events use
+    /// the `AudioSettings` global ranges when configured, and the range fade raises the
+    /// falloff to the configured exponent instead of ramping linearly.
+    pub(crate) fn attenuation(&self, request: &AudioRequest, position: Option<[f32; 3]>) -> f32 {
+        let Some(position) = position else {
+            return 1.0;
+        };
+        let distance = length([
+            position[0] - self.listener.position[0],
+            position[1] - self.listener.position[1],
+            position[2] - self.listener.position[2],
+        ]);
+        let (min_distance, max_distance) =
+            if request.event.sound_types.contains(SoundTypes::GLOBAL) && self.spatial.global_max > 0.0 {
+                (self.spatial.global_min, self.spatial.global_max)
+            } else {
+                (request.event.min_distance, request.event.max_distance)
+            };
+        if max_distance <= 0.0 || distance <= min_distance {
+            return 1.0;
+        }
+        if distance >= max_distance {
+            return 0.0;
+        }
+        let span = (max_distance - min_distance).max(f32::EPSILON);
+        let falloff = (distance - min_distance) / span;
+        if self.spatial.use_range_fade {
+            1.0 - falloff.powf(self.spatial.exponent)
+        } else {
+            1.0 - falloff
+        }
+    }
+
+    pub(crate) fn pan(&self, position: Option<[f32; 3]>) -> f32 {
+        let Some(position) = position else {
+            return 0.0;
+        };
+        let offset = [
+            position[0] - self.listener.position[0],
+            position[1] - self.listener.position[1],
+            position[2] - self.listener.position[2],
+        ];
+        let distance = length(offset);
+        if distance <= f32::EPSILON {
+            return 0.0;
+        }
+        let right = self.listener.right();
+        let right_length = length(right);
+        if right_length <= f32::EPSILON {
+            return 0.0;
+        }
+        (crate::types::dot(offset, right) / (distance * right_length)).clamp(-1.0, 1.0)
+    }
+
 }

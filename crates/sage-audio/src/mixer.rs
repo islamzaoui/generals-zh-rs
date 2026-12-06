@@ -55,6 +55,10 @@ pub struct MixSettings {
     pub pitch: f32,
     /// Sound category, which selects the mixer group.
     pub category: AudioType,
+    /// Low-pass cutoff as a fraction of the sample rate (`1.0` = open). `kira` offers no
+    /// per-sound filter (effects are track-level), so the manager has already applied the
+    /// volume-equivalent occlusion fallback; backends that can filter may apply it too.
+    pub low_pass: f32,
 }
 
 impl Default for MixSettings {
@@ -64,6 +68,7 @@ impl Default for MixSettings {
             pan: 0.0,
             pitch: 1.0,
             category: AudioType::SoundEffect,
+            low_pass: 1.0,
         }
     }
 }

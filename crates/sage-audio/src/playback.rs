@@ -1,4 +1,4 @@
-//! Playback lifecycle: starting, looping, retiring, and delayed requests.
+﻿//! Playback lifecycle: starting, looping, retiring, and delayed requests.
 //!
 //! Ported from: `Core/GameEngineDevice/Source/MilesAudioDevice/MilesAudioManager.cpp`
 //! (`playAudioEvent`, `processRequestList`, `processPlayingList`, `startNextLoop`,
@@ -15,7 +15,7 @@ use crate::AudioError;
 use crate::event::{AudioControls, AudioEvent, AudioType, PlayingWhich, SoundTypes};
 use crate::manager::{AudioHandle, AudioManager};
 use crate::mixer::{MixSettings, MixerHandle};
-use crate::types::{AudioRequest, VolumeType, length};
+use crate::types::{AudioRequest, VolumeType};
 
 /// The volume subsystem a request is billed to (`MilesAudioManager::getEffectiveVolume`):
 /// music to music, streaming and voice to speech, positional effects to 3-D, the rest to sound.
@@ -86,7 +86,7 @@ pub(crate) struct PlayingAudio {
     /// Portion of the chain currently sounding.
     pub(crate) portion: Portion,
     /// True when the caller asked for one portion explicitly (attack/decay), so no
-    /// automatic attack→sound→decay chaining applies.
+    /// automatic attackâ†’soundâ†’decay chaining applies.
     pub(crate) explicit: bool,
     /// Index of the next sound when the `ALL` control walks the list one portion at a time.
     pub(crate) all_next: usize,
@@ -178,7 +178,7 @@ impl<M: crate::AudioMixer> AudioManager<M> {
         }
     }
 
-    /// Moves a finished chained event to its next portion (attack → sound(s) → decay),
+    /// Moves a finished chained event to its next portion (attack â†’ sound(s) â†’ decay),
     /// skipping portions whose clip is not mounted. Returns whether a portion started.
     fn advance_chain(&mut self, handle: AudioHandle, playing: &PlayingAudio) -> bool {
         let request = &playing.chain_request;
@@ -250,7 +250,7 @@ impl<M: crate::AudioMixer> AudioManager<M> {
         {
             return Ok(());
         }
-        // A plain sound request chains attack → sound(s) → decay
+        // A plain sound request chains attack â†’ sound(s) â†’ decay
         // (`generatePlayInfo`/`advanceNextPlayPortion`); explicit attack/decay requests
         // play that single portion. Music and streaming events have no attack portion.
         let (portion, explicit) = match request.which {
@@ -346,11 +346,22 @@ impl<M: crate::AudioMixer> AudioManager<M> {
         if position.is_some() {
             volume *= self.zoom_volume;
         }
+        // Occlusion: upstream muffles off-screen 3-D samples by `1 - m_lowPassFreq`
+        // (`initFilters3D`). kira has no per-sound filter, so the manager applies the
+        // volume-equivalent fallback (scale by the cutoff fraction) and carries the
+        // cutoff itself in the mix settings for backends that can filter.
+        let low_pass = if position.is_some() && event.low_pass_frequency > 0.0 {
+            event.low_pass_frequency.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        volume *= low_pass;
         let settings = MixSettings {
             volume: volume.clamp(0.0, 1.0),
             pan: self.pan(position),
             pitch: event.pitch(&mut self.random),
             category: event.sound_type,
+            low_pass,
         };
         let mixer = self.mixer.play(&clip, settings)?;
         // `loop_count == 0` with the LOOP control is the upstream "permanent sound" case: it
@@ -454,47 +465,6 @@ impl<M: crate::AudioMixer> AudioManager<M> {
         self.volume(volume_type) * self.script_volume_for(volume_type)
     }
 
-
-    fn attenuation(&self, request: &AudioRequest, position: Option<[f32; 3]>) -> f32 {
-        let Some(position) = position else {
-            return 1.0;
-        };
-        let distance = length([
-            position[0] - self.listener.position[0],
-            position[1] - self.listener.position[1],
-            position[2] - self.listener.position[2],
-        ]);
-        let max_distance = request.event.max_distance;
-        if max_distance <= 0.0 || distance <= request.event.min_distance {
-            return 1.0;
-        }
-        if distance >= max_distance {
-            return 0.0;
-        }
-        let span = (max_distance - request.event.min_distance).max(f32::EPSILON);
-        1.0 - ((distance - request.event.min_distance) / span)
-    }
-
-    fn pan(&self, position: Option<[f32; 3]>) -> f32 {
-        let Some(position) = position else {
-            return 0.0;
-        };
-        let offset = [
-            position[0] - self.listener.position[0],
-            position[1] - self.listener.position[1],
-            position[2] - self.listener.position[2],
-        ];
-        let distance = length(offset);
-        if distance <= f32::EPSILON {
-            return 0.0;
-        }
-        let right = self.listener.right();
-        let right_length = length(right);
-        if right_length <= f32::EPSILON {
-            return 0.0;
-        }
-        (crate::types::dot(offset, right) / (distance * right_length)).clamp(-1.0, 1.0)
-    }
 
     pub(crate) fn allocate_handle(&mut self) -> AudioHandle {
         let handle = AudioHandle(self.next_handle);
