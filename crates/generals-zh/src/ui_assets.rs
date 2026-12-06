@@ -7,7 +7,7 @@ use game_logic::ini::{
     block::parse_document,
     tables::mapped_image::MappedImage as MappedImageDefinition,
 };
-use sage_render::{GpuTexture, TextureImage, decode_dds, decode_tga};
+use sage_render::{GpuTexture, TextureError, TextureImage, decode_dds, decode_tga};
 use sage_ui::{
     FontKey, GlyphAtlas, ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
 };
