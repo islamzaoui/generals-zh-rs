@@ -247,4 +247,5 @@ fn beyond_max_distance_the_sound_is_silent() {
 }
 
 mod backend;
+mod chains;
 mod more;
