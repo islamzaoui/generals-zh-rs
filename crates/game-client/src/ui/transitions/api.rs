@@ -25,19 +25,37 @@ impl GameClientUi {
     pub fn set_transition_group(&mut self, name: &str, immediate: bool) {
         if let Some(definition) = self.transitions.definitions.get(&name.to_ascii_lowercase()) {
             for transition in &definition.windows {
-                if transition.style != UiTransitionStyle::MainMenuScaleUp {
-                    continue;
-                }
-                let source = self.windows.find_window(&transition.window_name);
-                let marker = self.windows.find_window("MainMenu.wnd:WinGrowMarker");
-                if let (Some(source), Some(marker)) = (source, marker) {
-                    if let Some(draw) = self
-                        .windows
-                        .window(source)
-                        .and_then(|window| window.definition().disabled_draw.first())
-                    {
-                        self.transition_draw_overrides.insert(marker, draw.clone());
+                let target_name = match transition.style {
+                    UiTransitionStyle::MainMenuScaleUp => {
+                        Some("MainMenu.wnd:WinGrowMarker".to_owned())
                     }
+                    UiTransitionStyle::MainMenuMediumScaleUp => {
+                        Some(format!("{}Medium", transition.window_name))
+                    }
+                    UiTransitionStyle::MainMenuSmallScaleDown => {
+                        Some(format!("{}Small", transition.window_name))
+                    }
+                    _ => None,
+                };
+                let draw = self
+                    .windows
+                    .find_window(&transition.window_name)
+                    .and_then(|source| self.windows.window(source))
+                    .and_then(|window| match transition.style {
+                        UiTransitionStyle::MainMenuScaleUp => {
+                            window.definition().disabled_draw.first()
+                        }
+                        UiTransitionStyle::MainMenuSmallScaleDown => {
+                            window.definition().enabled_draw.first()
+                        }
+                        _ => None,
+                    })
+                    .cloned();
+                if let (Some(target), Some(draw)) = (
+                    target_name.and_then(|name| self.windows.find_window(&name)),
+                    draw,
+                ) {
+                    self.transition_draw_overrides.insert(target, draw);
                 }
             }
         }
