@@ -637,6 +637,7 @@ dependencies = [
  "sage-vfs",
  "sage-w3d",
  "thiserror 2.0.21",
+ "tracing",
  "winit",
 ]
 
@@ -1918,7 +1919,6 @@ dependencies = [
  "bitflags 2.13.2",
  "encoding_rs",
  "sage-core",
- "sage-math",
  "sage-vfs",
  "thiserror 2.0.21",
 ]

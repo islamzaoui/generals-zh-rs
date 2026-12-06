@@ -14,4 +14,3 @@ sage-core.workspace = true
 sage-vfs.workspace = true
 encoding_rs.workspace = true
 thiserror.workspace = true
-bitflags.workspace = true
