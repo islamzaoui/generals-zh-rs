@@ -5,11 +5,13 @@
 //! in `sage-ini`.
 
 pub mod command_map;
+pub mod draw_group_info;
 pub mod mouse;
 pub mod weather;
 #[cfg(test)]
 mod tests;
 
 pub use command_map::CommandMapEntry;
+pub use draw_group_info::{DrawGroupInfo, DrawOffset};
 pub use mouse::MouseCursor;
 pub use weather::WeatherSetting;

@@ -2,7 +2,7 @@
 
 use sage_ini::block::{IniBlockDef, ParseError, parse_block, parse_document};
 
-use super::{CommandMapEntry, MouseCursor, WeatherSetting};
+use super::{CommandMapEntry, DrawGroupInfo, DrawOffset, MouseCursor, WeatherSetting};
 
 fn parse<T: IniBlockDef>(source: &str) -> Result<T, ParseError> {
     let document = sage_ini::parse_ini(source, "test.ini").expect("tokenizes");
@@ -89,4 +89,43 @@ fn command_map_reads_the_meta_map_binding() {
     let defaults = CommandMapEntry::default();
     assert_eq!(defaults.keys, Vec::<String>::new());
     assert_eq!(defaults.transition, "");
+}
+
+#[test]
+fn draw_group_info_reads_label_styling_and_offsets() {
+    let document = sage_ini::parse_ini(
+        "DrawGroupInfo\nUsePlayerColor = No\nColorForText = R:10 G:20 B:30\nColorForTextDropShadow = R:1 G:2 B:3 A:4\nFontName = \"Times\"\nFontSize = 12\nFontIsBold = Yes\nDropShadowOffsetX = 2\nDropShadowOffsetY = 3\nDrawPositionXPixel = 7\nDrawPositionYPercent = -25%\nEnd\n",
+        "GameData.ini",
+    )
+    .expect("tokenizes");
+    let info = parse_block::<DrawGroupInfo>(&document.blocks[0]).expect("parses");
+    assert!(!info.use_player_color);
+    assert_eq!(info.color_for_text, [10, 20, 30, 255]);
+    assert_eq!(info.color_for_text_drop_shadow, [1, 2, 3, 4]);
+    assert_eq!(info.font_name, "Times");
+    assert_eq!(info.font_size, 12);
+    assert!(info.font_is_bold);
+    assert_eq!(info.drop_shadow_offset_x, 2);
+    assert_eq!(info.drop_shadow_offset_y, 3);
+    assert_eq!(info.draw_position_x, DrawOffset::Pixel(7));
+    assert_eq!(info.draw_position_y, DrawOffset::Percent(-0.25));
+}
+
+#[test]
+fn draw_group_info_defaults_match_upstream_constructor() {
+    let info = DrawGroupInfo::default();
+    assert_eq!(info.font_name, "Arial");
+    assert_eq!(info.font_size, 10);
+    assert!(info.use_player_color);
+    assert_eq!(info.color_for_text, [255, 255, 255, 255]);
+    assert_eq!(info.color_for_text_drop_shadow, [0, 0, 0, 255]);
+    assert_eq!(info.draw_position_x, DrawOffset::Percent(-0.05));
+    assert_eq!(info.draw_position_y, DrawOffset::Pixel(-10));
+
+    let document = sage_ini::parse_ini("DrawGroupInfo\nFontColour = red\nEnd\n", "GameData.ini")
+        .expect("tokenizes");
+    assert!(matches!(
+        parse_block::<DrawGroupInfo>(&document.blocks[0]),
+        Err(ParseError::UnknownField { .. })
+    ));
 }
