@@ -98,11 +98,11 @@ impl ControlBarSchemeDefinition {
                         });
                     }
                 },
-                "ScreenCreationRes" => match field.value {
+                "ScreenCreationRes" => match &field.value {
                     IniValue::Coord2(value)
                         if value.iter().all(|dimension| dimension.is_finite() && *dimension > 0.0) =>
                     {
-                        screen_creation_resolution = Some(value);
+                        screen_creation_resolution = Some(*value);
                     }
                     _ => {
                         return Err(ControlBarSchemeError::InvalidResolution {
