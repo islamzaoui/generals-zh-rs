@@ -39,6 +39,16 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
         "",
     );
     grow_marker.status.insert(WindowStatus::HIDDEN);
+    grow_marker.enabled_draw.push(DrawData {
+        image: "MarkerPlaceholder".to_owned(),
+        color: ColorRgba {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        },
+        border_color: ColorRgba::default(),
+    });
     grow_marker.rect = sage_ui::ScreenRect {
         x: 400,
         y: 300,
@@ -70,6 +80,13 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
         )],
     });
     ui.set_transition_group("MainMenuGrow", true);
+    assert_eq!(
+        ui.transition_draw_overrides
+            .get(&marker_id)
+            .map(|draw| draw.image.as_str()),
+        Some("MainMenuButtonDisabled"),
+        "the grow marker adopts the source button's disabled artwork"
+    );
     assert!(!ui.window_manager().is_hidden(button_id));
     assert!(ui.window_manager().is_hidden(marker_id));
 
