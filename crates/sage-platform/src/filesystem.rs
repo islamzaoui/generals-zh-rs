@@ -1,16 +1,57 @@
-//! Ported from: Core/GameEngine/Source/Common/System/LocalFileSystem.cpp and Core/GameEngineDevice/Source/Win32Device/Common/Win32LocalFileSystem.cpp.
+//! Ported from: Core/GameEngine/Source/Common/System/LocalFileSystem.cpp, Core/GameEngineDevice/Source/StdDevice/Common/StdLocalFileSystem.cpp, Core/GameEngineDevice/Source/Win32Device/Common/Win32LocalFileSystem.cpp, and Core/GameEngine/Source/Common/System/LocalFile.cpp.
 //! Portable filesystem operations used by platform-facing subsystems.
+
+mod list;
+mod paths;
 
 use std::{
     fs::OpenOptions,
-    io::Write,
+    io::{BufReader, BufWriter, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
 };
 
 static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 use crate::PlatformError;
+
+/// Default buffered-I/O capacity, mirroring upstream `File::BUFFERSIZE`
+/// (`BUFSIZ`) from Core/GameEngine/Include/Common/file.h.
+pub const DEFAULT_BUFFER_SIZE: usize = 8192;
+
+/// File size and modification time, mirroring upstream `FileInfo` from
+/// Core/GameEngine/Include/Common/FileSystem.h.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlatformFileInfo {
+    /// File size in bytes (`sizeHigh`/`sizeLow` combined upstream).
+    pub size: u64,
+    /// Last-write time when the platform reports one.
+    pub modified: Option<SystemTime>,
+}
+
+impl PlatformFileInfo {
+    /// High 32 bits of the file size, as in upstream `FileInfo::sizeHigh`.
+    #[must_use]
+    pub const fn size_high(&self) -> u32 {
+        (self.size >> 32) as u32
+    }
+
+    /// Low 32 bits of the file size, as in upstream `FileInfo::sizeLow`.
+    #[must_use]
+    pub const fn size_low(&self) -> u32 {
+        #[allow(clippy::cast_possible_truncation)]
+        let low = self.size as u32;
+        low
+    }
+}
+
+fn not_found(path: &Path) -> PlatformError {
+    PlatformError::Io(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!("no such file: {}", path.display()),
+    ))
+}
 
 /// Operating-system filesystem adapter.
 ///
@@ -128,27 +169,110 @@ impl PlatformFileSystem {
 
     /// Opens a file for streaming reads.
     ///
+    /// The path is passed through `fix_filename_from_windows_path` as
+    /// upstream `openFile` does; on unix a path that cannot be resolved
+    /// (even case-insensitively) fails with a not-found error.
+    ///
     /// # Errors
     /// Returns an error if the file cannot be opened.
     pub fn open_read(path: impl AsRef<Path>) -> Result<std::fs::File, PlatformError> {
-        Ok(OpenOptions::new().read(true).open(path)?)
+        let fixed = Self::fix_filename_from_windows_path(path.as_ref(), false);
+        if fixed.as_os_str().is_empty() {
+            return Err(not_found(path.as_ref()));
+        }
+        Ok(OpenOptions::new().read(true).open(fixed)?)
+    }
+
+    /// Opens a file for buffered streaming reads.
+    ///
+    /// `capacity` mirrors upstream `openFile`'s `bufferSize` argument
+    /// (`File::BUFFERSIZE` by default); a capacity of `0` selects the
+    /// smallest buffer instead of upstream's unbuffered `_IONBF` mode.
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be opened.
+    pub fn open_read_buffered(
+        path: impl AsRef<Path>,
+        capacity: usize,
+    ) -> Result<BufReader<std::fs::File>, PlatformError> {
+        Ok(BufReader::with_capacity(
+            capacity.max(1),
+            Self::open_read(path)?,
+        ))
     }
 
     /// Opens a file for streaming writes, optionally truncating existing contents.
     ///
-    /// The file is created when it does not already exist.
+    /// The file is created when it does not already exist, and missing
+    /// parent directories are created first, as upstream `openFile` does
+    /// for `File::WRITE` access.
     ///
     /// # Errors
-    /// Returns an error if the file cannot be created or opened.
+    /// Returns an error if the parent directories or the file cannot be created or opened.
     pub fn open_write(
         path: impl AsRef<Path>,
         truncate: bool,
     ) -> Result<std::fs::File, PlatformError> {
+        let fixed = Self::fix_filename_from_windows_path(path.as_ref(), true);
+        if let Some(parent) = fixed.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)?;
+        }
         Ok(OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(truncate)
-            .open(path)?)
+            .open(fixed)?)
+    }
+
+    /// Opens a file for buffered streaming writes.
+    ///
+    /// `capacity` mirrors upstream `openFile`'s `bufferSize` argument
+    /// (`File::BUFFERSIZE` by default); see `open_read_buffered`.
+    ///
+    /// # Errors
+    /// Returns an error if the parent directories or the file cannot be created or opened.
+    pub fn open_write_buffered(
+        path: impl AsRef<Path>,
+        truncate: bool,
+        capacity: usize,
+    ) -> Result<BufWriter<std::fs::File>, PlatformError> {
+        Ok(BufWriter::with_capacity(
+            capacity.max(1),
+            Self::open_write(path, truncate)?,
+        ))
+    }
+
+    /// Opens a file for appending writes, creating it and any missing
+    /// parent directories when needed (`File::APPEND | File::WRITE`).
+    ///
+    /// # Errors
+    /// Returns an error if the parent directories or the file cannot be created or opened.
+    pub fn open_append(path: impl AsRef<Path>) -> Result<std::fs::File, PlatformError> {
+        let fixed = Self::fix_filename_from_windows_path(path.as_ref(), true);
+        if let Some(parent) = fixed.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)?;
+        }
+        Ok(OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(fixed)?)
+    }
+
+    /// Returns size and modification time for a path
+    /// (upstream `LocalFileSystem::getFileInfo`).
+    ///
+    /// # Errors
+    /// Returns an error if the path does not exist or cannot be inspected.
+    pub fn get_file_info(path: impl AsRef<Path>) -> Result<PlatformFileInfo, PlatformError> {
+        let fixed = Self::fix_filename_from_windows_path(path.as_ref(), false);
+        if fixed.as_os_str().is_empty() {
+            return Err(not_found(path.as_ref()));
+        }
+        let metadata = std::fs::metadata(fixed)?;
+        Ok(PlatformFileInfo {
+            size: metadata.len(),
+            modified: metadata.modified().ok(),
+        })
     }
 
     /// Removes a file.
@@ -289,5 +413,70 @@ mod tests {
         PlatformFileSystem::remove_file(&atomic).unwrap();
         std::fs::remove_dir(&nested).unwrap();
         std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn file_info_reports_size_and_modification() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("sage-platform-info-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("info.bin");
+        PlatformFileSystem::write(&file, b"123456789").unwrap();
+
+        let info = PlatformFileSystem::get_file_info(&file).unwrap();
+        assert_eq!(info.size, 9);
+        assert_eq!(info.size_high(), 0);
+        assert_eq!(info.size_low(), 9);
+        assert!(info.modified.is_some());
+        assert!(PlatformFileSystem::get_file_info(root.join("missing.bin")).is_err());
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn open_write_creates_parent_directories_and_append_appends() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("sage-platform-append-{}", std::process::id()));
+        let file = root.join("deep").join("deeper").join("log.txt");
+
+        let mut writer = PlatformFileSystem::open_write(&file, true).unwrap();
+        writer.write_all(b"first").unwrap();
+        drop(writer);
+        let mut appender = PlatformFileSystem::open_append(&file).unwrap();
+        appender.write_all(b"+second").unwrap();
+        drop(appender);
+        assert_eq!(
+            PlatformFileSystem::read_to_string(&file).unwrap(),
+            "first+second"
+        );
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn buffered_open_round_trips_with_explicit_capacity() {
+        use std::io::Read as _;
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-tmp")
+            .join(format!("sage-platform-buffered-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("buffered.txt");
+
+        let mut writer =
+            PlatformFileSystem::open_write_buffered(&file, true, DEFAULT_BUFFER_SIZE).unwrap();
+        writer.write_all(b"buffered contents go through the writer").unwrap();
+        writer.flush().unwrap();
+        drop(writer);
+
+        let mut reader = PlatformFileSystem::open_read_buffered(&file, 16).unwrap();
+        assert_eq!(reader.capacity(), 16);
+        let mut read_back = String::new();
+        reader.read_to_string(&mut read_back).unwrap();
+        assert_eq!(read_back, "buffered contents go through the writer");
+
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

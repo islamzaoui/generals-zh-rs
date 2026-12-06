@@ -3,9 +3,11 @@
 //! The backend uses OpenType TrueType outlines through `ab_glyph`. Font discovery
 //! remains explicit: the launcher supplies installed or user-provided font files.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, path::Path};
 
 use ab_glyph::{Font, FontArc, PxScale, ScaleFont, point};
+
+use crate::PlatformFileSystem;
 use sage_ui::{FontKey, FontMetrics, GlyphBitmap, GlyphRasterizer, RasterizedFont};
 
 /// Rasterizes glyphs from registered system or user font files.
@@ -31,7 +33,7 @@ impl PlatformFontRasterizer {
         bold: bool,
         path: impl AsRef<Path>,
     ) -> Result<(), String> {
-        let bytes = fs::read(path.as_ref())
+        let bytes = PlatformFileSystem::read(path.as_ref())
             .map_err(|error| format!("could not read font {}: {error}", path.as_ref().display()))?;
         self.register_font_bytes(face, bold, bytes)
     }

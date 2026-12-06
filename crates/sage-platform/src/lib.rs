@@ -6,7 +6,7 @@ mod filesystem;
 mod font;
 mod window;
 
-pub use filesystem::PlatformFileSystem;
+pub use filesystem::{DEFAULT_BUFFER_SIZE, PlatformFileInfo, PlatformFileSystem};
 pub use font::PlatformFontRasterizer;
 pub use window::{PlatformEventHandler, WindowConfig, WindowRuntime};
 
