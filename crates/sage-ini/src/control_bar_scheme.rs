@@ -53,7 +53,7 @@ pub enum ControlBarSchemeError {
     #[error("invalid ScreenCreationRes in ControlBarScheme at {path}:{line}")]
     InvalidResolution {
         /// Source file path.
-        source: String,
+        path: String,
         /// 1-based field line.
         line: usize,
     },
@@ -93,7 +93,7 @@ impl ControlBarSchemeDefinition {
                     _ => {
                         return Err(ControlBarSchemeError::InvalidField {
                             field: "Side",
-                            source: block.source.clone(),
+                            path: block.source.clone(),
                             line: field.line,
                         });
                     }
@@ -106,7 +106,7 @@ impl ControlBarSchemeDefinition {
                     }
                     _ => {
                         return Err(ControlBarSchemeError::InvalidResolution {
-                            source: block.source.clone(),
+                            path: block.source.clone(),
                             line: field.line,
                         });
                     }
@@ -116,7 +116,7 @@ impl ControlBarSchemeDefinition {
                     _ => {
                         return Err(ControlBarSchemeError::InvalidField {
                             field: "GenArrow",
-                            source: block.source.clone(),
+                            path: block.source.clone(),
                             line: field.line,
                         });
                     }
@@ -131,7 +131,7 @@ impl ControlBarSchemeDefinition {
             screen_creation_resolution,
             gen_arrow,
             additional_fields,
-            path: block.source.clone(),
+            source: block.source.clone(),
             line: block.line,
         })
     }
