@@ -31,7 +31,7 @@ impl PlayerIndex {
 
     /// Returns the zero-based slot number.
     #[must_use]
-    pub const fn get(self) -> usize {
+    pub fn get(self) -> usize {
         usize::from(self.0)
     }
 }
