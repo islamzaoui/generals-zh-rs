@@ -7,7 +7,7 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
 
     let mut button = window(
         "MainMenu.wnd:ButtonSinglePlayer",
-        WindowType::Button,
+        WindowType::PushButton,
         "",
         "",
         "",
@@ -38,6 +38,7 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
         "",
         "",
     );
+    grow_marker.status.insert(WindowStatus::HIDDEN);
     grow_marker.rect = sage_ui::ScreenRect {
         x: 400,
         y: 300,
@@ -70,7 +71,7 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
     });
     ui.set_transition_group("MainMenuGrow", true);
     assert!(!ui.window_manager().is_hidden(button_id));
-    assert!(!ui.window_manager().is_hidden(marker_id));
+    assert!(ui.window_manager().is_hidden(marker_id));
 
     ui.advance_transitions(1.0);
     assert!(ui.window_manager().is_hidden(button_id));
@@ -101,7 +102,15 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
     assert!(!ui.window_manager().is_hidden(marker_id));
 
     ui.reverse_transition_group("MainMenuGrow");
-    ui.advance_transitions(5.0);
+    ui.advance_transitions(1.0);
+    assert!(ui.window_manager().is_hidden(marker_id));
+    assert!(
+        ui.transition_visual(button_id)
+            .and_then(|visual| visual.main_menu_grow)
+            .is_some(),
+        "the reverse pass draws the grow image while both source windows stay hidden"
+    );
+    ui.advance_transitions(4.0);
     assert!(ui.transition_visual(button_id).is_none());
     assert!(ui.window_manager().is_hidden(marker_id));
 }
