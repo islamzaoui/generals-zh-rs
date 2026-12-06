@@ -14,7 +14,7 @@ mod draw_callbacks;
 mod sprites;
 mod text;
 mod transitions;
-pub use transitions::{UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
+pub use transitions::{MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
 use transitions::TransitionHandler;
 pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
@@ -166,6 +166,24 @@ impl GameClientUi {
                 continue;
             };
             let transition = self.transition_visual(id).unwrap_or_default();
+            if let Some(grow) = transition.main_menu_grow {
+                if let Some(draw) = window.definition().disabled_draw.first() {
+                    let bounds = interpolate_bounds(
+                        grow.source_bounds,
+                        grow.target_bounds,
+                        grow.progress,
+                    );
+                    sprites::push_window_draw_data(
+                        &mut batches,
+                        bounds,
+                        draw,
+                        false,
+                        images,
+                        transition.opacity,
+                    )?;
+                }
+                continue;
+            }
             let bounds = transition.transform_bounds(bounds);
             if hidden {
                 if transition.full_fade_alpha > 0.0 {
@@ -226,6 +244,26 @@ impl GameClientUi {
                 )?;
             }
         }
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn interpolate_bounds(
+    source: sage_ui::WindowBounds,
+    target: sage_ui::WindowBounds,
+    progress: f32,
+) -> sage_ui::WindowBounds {
+    let progress = progress.clamp(0.0, 1.0);
+    let interpolate = |start: i32, end: i32| {
+        let delta = end.saturating_sub(start);
+        start.saturating_add((delta as f32 * progress).round() as i32)
+    };
+    sage_ui::WindowBounds {
+        x: interpolate(source.x, target.x),
+        y: interpolate(source.y, target.y),
+        width: interpolate(source.width, target.width).max(1),
+        height: interpolate(source.height, target.height).max(1),
+    }
+}
+
         Ok(batches)
     }
 
