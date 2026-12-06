@@ -4,6 +4,7 @@
 
 mod cursor;
 mod filesystem;
+mod ime;
 mod font;
 mod keyboard;
 mod mouse;
@@ -18,6 +19,7 @@ pub use cursor::{
 };
 pub use filesystem::{DEFAULT_BUFFER_SIZE, PlatformFileInfo, PlatformFileSystem};
 pub use font::PlatformFontRasterizer;
+pub use ime::PlatformImeEvent;
 pub use keyboard::{
     KEY_REPEAT_DELAY_MS, KEY_REPEAT_INTERVAL_MS, KeyTransition, KeyboardState, PlatformKey,
 };

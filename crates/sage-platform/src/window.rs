@@ -121,6 +121,11 @@ pub trait PlatformEventHandler {
     /// Called for raw device events, including relative mouse motion.
     fn device_event(&mut self, _event: &DeviceEvent) {}
 
+    /// Called for typed IME events forwarded from the platform.
+    ///
+    /// The default ignores them; composition handling is Phase 3.2.
+    fn ime_event(&mut self, _event: crate::PlatformImeEvent) {}
+
     /// Called when the physical framebuffer size changes.
     fn resized(&mut self, _window: &Window, _size: winit::dpi::PhysicalSize<u32>) {}
 
@@ -313,6 +318,9 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             WindowEvent::RedrawRequested if !self.minimized => {
                 self.handler.redraw_requested(window);
             }
+            WindowEvent::Ime(ime) => {
+                self.handler.ime_event(ime.into());
+            }
             _ => {}
         }
         self.handler
@@ -381,6 +389,26 @@ mod tests {
         assert!(is_zero_size(PhysicalSize::new(0, 720)));
         assert!(is_zero_size(PhysicalSize::new(1280, 0)));
         assert!(!is_zero_size(PhysicalSize::new(1280, 720)));
+    }
+
+    #[test]
+    fn ime_hook_defaults_to_ignoring_events() {
+        struct Recorder {
+            seen: Vec<crate::PlatformImeEvent>,
+        }
+        impl PlatformEventHandler for Recorder {
+            fn ime_event(&mut self, event: crate::PlatformImeEvent) {
+                self.seen.push(event);
+            }
+        }
+        struct Silent;
+        impl PlatformEventHandler for Silent {}
+        let mut silent = Silent;
+        silent.ime_event(crate::PlatformImeEvent::Enabled); // must not panic
+
+        let mut recorder = Recorder { seen: Vec::new() };
+        recorder.ime_event(crate::PlatformImeEvent::Commit("x".to_owned()));
+        assert_eq!(recorder.seen.len(), 1);
     }
 
     #[test]

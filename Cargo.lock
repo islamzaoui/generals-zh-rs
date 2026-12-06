@@ -1931,7 +1931,6 @@ name = "sage-platform"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
- "raw-window-handle",
  "sage-ui",
  "thiserror 2.0.21",
  "tracing",
