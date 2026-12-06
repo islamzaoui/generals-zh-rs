@@ -112,6 +112,7 @@ impl TransitionGroupState {
             current_frame: 0.0,
             direction: 1,
             visibility_changes,
+            events: Vec::new(),
         }
     }
 
