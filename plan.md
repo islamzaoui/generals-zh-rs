@@ -119,7 +119,7 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
 Detailed spec: [`docs/game-logic-porting.md`](docs/game-logic-porting.md) | [`docs/determinism-and-sync.md`](docs/determinism-and-sync.md). Depends on Phase 1.5. Port non-retail `RETAIL_COMPATIBLE_*` branches.
 
 - [ ] **4.1 Simulation Loop**: Port `GameLogic::update()` order, the 30 Hz frame counter, `CommandList`/`processCommandList`, and the **sleepy-update heap** exactly.
-- [ ] **4.2 World & Teams**: `PartitionManager` (+ `PartitionSolver`), `TerrainLogic`, `PolygonTrigger`, `SidesList` / `Player` / `Team`, `GameInfo`.
+- [ ] **4.2 World & Teams**: initial 16-slot Player identity and dictionary-backed SidesList/TeamsInfo with skirmish snapshot/pruning are implemented; full Player state/relationships, map chunk loading, side/team validation and scripts, `PartitionManager` (+ `PartitionSolver`), `TerrainLogic`, `PolygonTrigger`, `Team`, and `GameInfo` remain.
 - [ ] **4.3 Map Loader (`.map`)**: `WorldHeightMap` / `DataChunkInput` parsing of heightmap, blend tiles, objects, polygon triggers, sides/teams, scripts, waypoints (as read by the pinned source).
 - [ ] **4.4 Templates & Factories**: `PlayerTemplate` typed definitions/store and raw-field retention are implemented; `ThingTemplate`, `ThingFactory`, `ModuleFactory`, `Object`/`ObjectID` arena, `ObjectCreationList`, and complete `Armor`/`Weapon`/`Locomotor`/`Upgrade`/`Science`/`SpecialPower` stores remain.
 - [ ] **4.5 Modules**: `Body`, `Contain`, `Create`, `Damage`, `Die`, `Destroy`, `Collide`, `Behavior`, `Update` modules (`Core`/`GeneralsMD` `Object/*` trees), `ExperienceTracker`, `FiringTracker`, `GhostObject`.
