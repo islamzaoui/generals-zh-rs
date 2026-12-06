@@ -29,6 +29,9 @@ pub(super) fn event_for_frame(
         (UiTransitionStyle::MainMenuScaleUp, 1, 1) => {
             Some(UiTransitionEvent::PlaySound("GUILogoSelect"))
         }
+        (UiTransitionStyle::ScoreScaleUp, 1, 1) => {
+            Some(UiTransitionEvent::PlaySound("GUIScoreScreenPictures"))
+        }
         _ => None,
     }
 }
