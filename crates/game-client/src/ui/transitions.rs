@@ -129,7 +129,7 @@ impl TransitionGroupState {
     #[allow(clippy::cast_precision_loss)]
     fn reverse(&mut self, manager: &WindowManager, from_end: bool) {
         self.direction = -1;
-        if from_end {
+        if from_end || self.windows.iter().all(|window| window.style == UiTransitionStyle::ReverseSound) {
             self.current_frame = self.total_frames() as f32;
         }
         for window in &mut self.windows {
