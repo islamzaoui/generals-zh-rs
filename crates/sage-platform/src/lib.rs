@@ -7,6 +7,7 @@ mod filesystem;
 mod font;
 mod keyboard;
 mod mouse;
+mod os_services;
 mod window;
 
 pub use cursor::{
@@ -19,6 +20,11 @@ pub use filesystem::{DEFAULT_BUFFER_SIZE, PlatformFileInfo, PlatformFileSystem};
 pub use font::PlatformFontRasterizer;
 pub use keyboard::{
     KEY_REPEAT_DELAY_MS, KEY_REPEAT_INTERVAL_MS, KeyTransition, KeyboardState, PlatformKey,
+};
+pub use os_services::{
+    NativeOsServices, OSDBT_CANCEL, OSDBT_ERROR, OSDBT_OK, OsServices, WarningBoxResult,
+    WarningButtons, WarningOtherFlags, busy_state_flags, display_warning_box,
+    rts_flags_to_os_flags, set_busy_state,
 };
 pub use mouse::{
     CLICK_DISTANCE_DELTA_PX, CLICK_DISTANCE_DELTA_SQUARED, CLICK_SENSITIVITY_FRAMES,
