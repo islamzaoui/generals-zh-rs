@@ -1,5 +1,5 @@
 use super::*;
-use sage_ui::WindowBounds;
+use sage_ui::{MappedImageCollection, WindowBounds};
 
 fn transition(name: &str, style: UiTransitionStyle, delay: u32) -> UiTransitionWindowDefinition {
     UiTransitionWindowDefinition {
@@ -149,9 +149,13 @@ fn button_flash_transition_matches_upstream_frame_boundaries() {
 
 
 #[test]
-fn full_screen_fade_styles_are_not_misrendered_as_window_fades() {
-    assert_eq!(UiTransitionStyle::ScreenFade.visual(15), UiTransitionVisual::default());
-    assert_eq!(UiTransitionStyle::FullFade.visual(5), UiTransitionVisual::default());
+fn screen_fade_and_full_fade_follow_distinct_upstream_envelopes() {
+    assert_eq!(UiTransitionStyle::ScreenFade.frame_length(), 30);
+    let midpoint = UiTransitionStyle::ScreenFade.visual(15);
+    assert!((midpoint.screen_fade_alpha - 15.0 / 29.0).abs() < 0.001);
+    assert_eq!(UiTransitionStyle::ScreenFade.visual(30).screen_fade_alpha, 1.0);
+    assert!((UiTransitionStyle::FullFade.visual(5).full_fade_alpha - 1.0).abs() < 0.001);
+    assert_eq!(UiTransitionStyle::FullFade.visual(10).full_fade_alpha, 0.0);
 }
 
 
@@ -282,4 +286,35 @@ fn full_fade_draws_black_and_blue_envelope_and_restores_window_visibility() {
     ui.reverse_transition_group("PanelFullFade");
     ui.advance_transitions(5.0);
     assert!(ui.window_manager().is_hidden(panel));
+}
+
+
+#[test]
+fn screen_fade_remains_viewport_sized_after_window_transition_finishes() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window("Blackout", WindowType::User, "", "", "")]),
+        &mut recorder,
+    );
+    let blackout = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "ScreenFade".to_owned(),
+        fire_once: false,
+        windows: vec![transition("Blackout", UiTransitionStyle::ScreenFade, 0)],
+    });
+
+    ui.set_transition_group("ScreenFade", true);
+    ui.advance_transitions(30.0);
+    assert!((ui.screen_fade_alpha() - 1.0).abs() < 0.001);
+    assert!(ui.transition_visual(blackout).is_none());
+
+    let batches = ui
+        .build_sprite_batches_for_viewport(&MappedImageCollection::default(), [800, 600])
+        .expect("viewport transition batch");
+    assert_eq!(batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(), 1);
+
+    ui.reverse_transition_group("ScreenFade");
+    ui.advance_transitions(15.0);
+    assert!((ui.screen_fade_alpha() - 15.0 / 29.0).abs() < 0.001);
 }
