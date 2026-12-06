@@ -28,6 +28,7 @@ run_check() {
 
 run_check "cargo fmt"        cargo fmt --all
 run_check "file-length lint" bash scripts/check-file-length.sh 500
+run_check "provenance lint"  bash scripts/check-provenance.sh
 run_check "cargo clippy"     cargo clippy --workspace --all-targets --no-deps -- -D warnings
 run_check "cargo test"       cargo test --workspace
 run_check "cargo build"      cargo build --workspace "${profile[@]}"

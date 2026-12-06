@@ -33,6 +33,7 @@ if ($Release) { $Profile = @("--release") }
 
 Run-Check "cargo fmt"        { cargo fmt --all }
 Run-Check "file-length lint" { & "$PSScriptRoot/check-file-length.ps1" -MaxLines 500 }
+Run-Check "provenance lint"  { & "$PSScriptRoot/check-provenance.ps1" }
 Run-Check "cargo clippy"     { cargo clippy --workspace --all-targets --no-deps -- -D warnings }
 Run-Check "cargo test"       { cargo test --workspace }
 Run-Check "cargo build"      { cargo build --workspace @Profile }

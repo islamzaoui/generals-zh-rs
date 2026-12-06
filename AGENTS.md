@@ -70,6 +70,6 @@ Main Menu flow matches upstream: the **Multiplayer** button opens the Multiplaye
 ## 7. Workflow & Verification
 
 - Before starting any task, read [`plan.md`](plan.md) and the linked design doc in [`docs/`](docs/).
-- Run, as far as your environment allows, `scripts/check-file-length.sh` (no Rust source file may exceed **500 lines**), `cargo clippy --workspace --all-targets`, and `cargo test --workspace` after every change. Formatting (`cargo fmt`) is not a required check.
+- Run, as far as your environment allows, `scripts/check-file-length.sh` (no Rust source file may exceed **500 lines**), `scripts/check-provenance.sh` (every cited C++ path must exist at the pin), `cargo clippy --workspace --all-targets`, and `cargo test --workspace` after every change. Formatting (`cargo fmt`) is not a required check.
 - CI (`.github/workflows/ci.yml`) exists only to produce a **single text artifact** (`ci-issues.txt`, uploaded unzipped) containing only the `file-length`, `clippy`, and `test` issues for this repository's own crates. It is for agents that cannot run Rust locally: download that one file and fix what it lists. CI does not build releases, publish anything, or touch the upstream submodule.
 - Update the checklist in [`plan.md`](plan.md) as steps are completed, record implementation details in [`progress.md`](progress.md), and keep docs honest: a feature is checked only when its code and tests exist.
