@@ -133,25 +133,26 @@ impl UiTransitionStyle {
                 }
             }
             Self::ButtonFlash => {
-                let (fill, border) = match frame {
-                    1 => (75.0, 100.0),
-                    2 => (150.0, 150.0),
-                    3 => (200.0, 200.0),
-                    4 => (150.0, 250.0),
-                    5 => (100.0, 250.0),
-                    6 => (50.0, 250.0),
-                    7 => (15.0, 250.0),
-                    11 => (100.0, 0.0),
-                    12 => (200.0, 0.0),
-                    13 => (150.0, 0.0),
-                    14 => (100.0, 0.0),
-                    15 => (50.0, 0.0),
-                    16 => (17.0, 0.0),
-                    _ => (0.0, 0.0),
+                let (fill, border, gradient) = match frame {
+                    1 => (75.0, 100.0, 0.0),
+                    2 => (150.0, 150.0, 0.0),
+                    3 => (200.0, 200.0, 0.0),
+                    4 => (150.0, 250.0, 0.0),
+                    5 => (100.0, 250.0, 0.0),
+                    6 => (50.0, 250.0, 0.0),
+                    7 => (15.0, 250.0, 0.0),
+                    11 => (0.0, 0.0, 100.0),
+                    12 => (0.0, 0.0, 200.0),
+                    13 => (0.0, 0.0, 150.0),
+                    14 => (0.0, 0.0, 100.0),
+                    15 => (0.0, 0.0, 50.0),
+                    16 => (0.0, 0.0, 17.0),
+                    _ => (0.0, 0.0, 0.0),
                 };
                 UiTransitionVisual {
                     flash_fill_alpha: fill / 255.0,
                     flash_border_alpha: border / 255.0,
+                    flash_gradient_alpha: gradient / 255.0,
                     ..UiTransitionVisual::default()
                 }
             }
@@ -199,6 +200,8 @@ pub struct UiTransitionVisual {
     pub flash_fill_alpha: f32,
     /// White flash outline alpha in the inclusive range 0..=1.
     pub flash_border_alpha: f32,
+    /// ButtonFlash gradient-image alpha in the inclusive range 0..=1.
+    pub flash_gradient_alpha: f32,
     /// Character count to reveal for a TEXTTYPE transition.
     pub text_reveal_characters: Option<usize>,
     /// Whether normal WND fill, artwork, and gadget geometry are hidden.
@@ -218,6 +221,7 @@ impl Default for UiTransitionVisual {
             scale: 1.0,
             flash_fill_alpha: 0.0,
             flash_border_alpha: 0.0,
+            flash_gradient_alpha: 0.0,
             text_reveal_characters: None,
             hide_window_content: false,
             count_up_value: None,
