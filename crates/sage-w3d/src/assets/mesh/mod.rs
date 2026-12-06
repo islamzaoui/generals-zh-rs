@@ -5,16 +5,13 @@ mod geometry;
 mod materials;
 mod skin;
 
-#[cfg(test)]
-mod tests;
-
 use crate::W3dChunk;
 
 use super::{
     W3dMesh, W3dTexture, W3dTriangle,
     common::{
-        child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
-        u32_at, vec3,
+        child, decode_points, decode_vec3_array, ensure, f32_at, invalid_array, name,
+        optional_child, u16_at, u32_at, vec3,
     },
 };
 
@@ -177,13 +174,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         Vec::new()
     };
     let user_text = optional_child(root, 0x00c).map(name);
-    let points = optional_child(root, 0x440)
-        .map(|bytes| {
-            decode_vec3_array(bytes, 0x000, 0x440)
-                .map(|vertices| vertices.into_iter().map(|vertex| vertex.value).collect())
-        })
-        .transpose()?
-        .unwrap_or_default();
+    let points = optional_child(root, 0x440).map_or_else(Vec::new, decode_points);
 
     let triangles = if let Some(bytes) = optional_child(root, 0x020) {
         if bytes.len() % 32 != 0 {

@@ -81,12 +81,31 @@ const MAX_ANIMATION_SAMPLES: usize = 1_048_576;
 
 /// Decodes every top-level chunk into a typed W3D render asset.
 ///
+/// Failure isolation mirrors the upstream asset manager, which loads each
+/// top-level chunk with its own loader and keeps going when one fails: a
+/// recognized asset whose typed decoding fails is retained verbatim as
+/// [`W3dAsset::Other`] instead of aborting the whole file. Structural
+/// chunk-parse failures are not affected; those are reported by
+/// `parse_chunks`/`parse_assets` before decoding starts.
+///
 /// # Errors
 ///
-/// Returns a typed-decoding error when a recognized render-object chunk is
-/// structurally invalid.
+/// Never fails for per-asset decode errors (see above); the `Result` is
+/// retained for API compatibility.
 pub fn decode_assets(chunks: &[W3dChunk]) -> Result<Vec<W3dAsset>, W3dError> {
-    chunks.iter().map(decode_asset).collect()
+    Ok(chunks
+        .iter()
+        .map(|root| decode_asset(root).unwrap_or_else(|_| other_asset(root)))
+        .collect())
+}
+
+fn other_asset(root: &W3dChunk) -> W3dAsset {
+    W3dAsset::Other {
+        chunk_type: root.header.chunk_type,
+        chunk_size: root.header.chunk_size,
+        children: root.children.clone(),
+        data: root.data.clone(),
+    }
 }
 
 fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
@@ -100,18 +119,13 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x500 => emitter::decode_emitter(root).map(W3dAsset::Emitter),
         0x600 => objects::decode_aggregate(root).map(W3dAsset::Aggregate),
         0x420 => objects::decode_collection(root).map(W3dAsset::Collection),
-        0x440 => objects::decode_points(root).map(W3dAsset::Points),
+        0x440 => Ok(W3dAsset::Points(objects::decode_points(root))),
         0x750 => objects::decode_null_object(root).map(W3dAsset::NullObject),
         0x900 => Ok(W3dAsset::Dazzle(objects::decode_dazzle(root))),
         0x300 => objects::decode_hmodel(root).map(W3dAsset::HModel),
         0x400 => objects::decode_lod_model(root).map(W3dAsset::LodModel),
         0x741 => sphere_ring::decode_sphere(root).map(W3dAsset::Sphere),
         0x742 => sphere_ring::decode_ring(root).map(W3dAsset::Ring),
-        kind => Ok(W3dAsset::Other {
-            chunk_type: kind,
-            chunk_size: root.header.chunk_size,
-            children: root.children.clone(),
-            data: root.data.clone(),
-        }),
+        _ => Ok(other_asset(root)),
     }
 }

@@ -297,19 +297,23 @@ fn collection_decodes_names_placeholder_transform_and_points() {
 }
 
 #[test]
-fn points_decodes_bare_vector_array_and_rejects_partial_record() {
+fn points_decodes_bare_vector_array_and_truncates_partial_record() {
+    // Upstream SnapPointsClass uses integer division for the count, so a
+    // trailing partial record is dropped rather than an error.
     let mut data = Vec::new();
     for value in [1.0_f32, 2.0, 3.0, -4.0, 0.5, 0.0] {
         data.extend_from_slice(&value.to_le_bytes());
     }
-    let W3dAsset::Points(points) = decode_asset(&leaf(0x440, data)).unwrap() else {
+    let mut with_partial = data.clone();
+    with_partial.push(0xff);
+    let W3dAsset::Points(points) = decode_asset(&leaf(0x440, with_partial)).unwrap() else {
         panic!("points expected")
     };
     assert_eq!(points, [[1.0, 2.0, 3.0], [-4.0, 0.5, 0.0]]);
-    assert!(matches!(
-        decode_asset(&leaf(0x440, vec![0; 13])),
-        Err(W3dError::InvalidArraySize { child: 0x440, .. })
-    ));
+    let W3dAsset::Points(points) = decode_asset(&leaf(0x440, data)).unwrap() else {
+        panic!("points expected")
+    };
+    assert_eq!(points.len(), 2);
 }
 
 #[test]

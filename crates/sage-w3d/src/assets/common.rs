@@ -36,6 +36,13 @@ pub(super) fn invalid_array(
     }
 }
 
+/// Length policy shared by the typed decoders, mirroring upstream
+/// `ChunkLoadClass::Read` behavior: fixed-size headers require a minimum
+/// length and tolerate trailing bytes (upstream reads the struct, then
+/// `Close_Chunk` skips the rest); arrays whose element count is declared
+/// in a header must match that count exactly; bare arrays with no declared
+/// count (snap points) use integer division, dropping a trailing partial
+/// record (see `decode_points`).
 pub(super) fn decode_vec3_array(
     data: &[u8],
     parent: u32,
@@ -50,6 +57,13 @@ pub(super) fn decode_vec3_array(
             value: vec3(entry, 0),
         })
         .collect())
+}
+
+/// Decodes a snap-points payload (`snappts.cpp`): the upstream loader uses
+/// integer division for the point count, so a trailing partial record is
+/// dropped rather than treated as an error.
+pub(super) fn decode_points(data: &[u8]) -> Vec<[f32; 3]> {
+    data.chunks_exact(12).map(|entry| vec3(entry, 0)).collect()
 }
 
 pub(super) fn u32_at(data: &[u8], offset: usize) -> u32 {

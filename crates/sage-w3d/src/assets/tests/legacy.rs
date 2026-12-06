@@ -70,6 +70,20 @@ fn mesh_ignores_per_tri_materials_for_single_material_meshes() {
 }
 
 #[test]
+fn decode_assets_isolates_a_broken_asset_as_other() {
+    // Missing mesh header: strict decode fails, file-level decode retains
+    // the chunk verbatim and still decodes the following box asset.
+    let broken_mesh = container(0, vec![leaf(0x002, vec![0; 12])]);
+    assert!(decode_asset(&broken_mesh).is_err());
+    let mut box_data = vec![0; 68];
+    box_data[8..12].copy_from_slice(b"Box1");
+    let chunks = vec![broken_mesh, leaf(0x740, box_data)];
+    let assets = decode_assets(&chunks).unwrap();
+    assert!(matches!(&assets[0], W3dAsset::Other { chunk_type: 0, .. }));
+    assert!(matches!(&assets[1], W3dAsset::Box(_)));
+}
+
+#[test]
 fn mesh_rejects_preset_vertex_color_length_mismatch() {
     let mut header = vec![0; 116];
     header[44..48].copy_from_slice(&2_u32.to_le_bytes());

@@ -10,8 +10,8 @@ use super::{
     W3dCollectionPlacedObject, W3dDazzle, W3dHModel, W3dHModelConnection, W3dHlod, W3dHlodLevel,
     W3dHlodSubObject, W3dLod, W3dLodModel, W3dNullObject, W3dTextureParams, W3dTextureReplacer,
     common::{
-        child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
-        u32_at, vec3,
+        child, decode_points as decode_snap_points, ensure, f32_at, invalid_array, name,
+        optional_child, u16_at, u32_at, vec3,
     },
 };
 
@@ -277,10 +277,7 @@ pub(super) fn decode_hmodel(root: &W3dChunk) -> Result<W3dHModel, W3dError> {
                 });
             }
             0x440 => {
-                points = decode_vec3_array(&chunk.data, 0x300, 0x440)?
-                    .into_iter()
-                    .map(|vertex| vertex.value)
-                    .collect();
+                points = decode_snap_points(&chunk.data);
             }
             _ => {}
         }
@@ -313,10 +310,7 @@ pub(super) fn decode_lod_model(root: &W3dChunk) -> Result<W3dLodModel, W3dError>
                 });
             }
             0x440 => {
-                points = decode_vec3_array(&chunk.data, 0x400, 0x440)?
-                    .into_iter()
-                    .map(|vertex| vertex.value)
-                    .collect();
+                points = decode_snap_points(&chunk.data);
             }
             _ => {}
         }
@@ -333,11 +327,8 @@ pub(super) fn decode_lod_model(root: &W3dChunk) -> Result<W3dLodModel, W3dError>
 
 /// Decodes a snap-points leaf (`snappts.cpp` `SnapPointsClass::Load_W3D`):
 /// a bare array of `W3dVectorStruct`s with no header.
-pub(super) fn decode_points(root: &W3dChunk) -> Result<Vec<[f32; 3]>, W3dError> {
-    Ok(decode_vec3_array(&root.data, 0x440, 0x440)?
-        .into_iter()
-        .map(|vertex| vertex.value)
-        .collect())
+pub(super) fn decode_points(root: &W3dChunk) -> Vec<[f32; 3]> {
+    decode_snap_points(&root.data)
 }
 
 /// Decodes a collection (`collect.cpp` `CollectionDefClass::Load`).
@@ -354,10 +345,7 @@ pub(super) fn decode_collection(root: &W3dChunk) -> Result<W3dCollection, W3dErr
             0x423 => placeholders.push(decode_placed_object(&chunk.data, 0x420, 0x423)?),
             0x424 => transforms.push(decode_placed_object(&chunk.data, 0x420, 0x424)?),
             0x440 => {
-                points = decode_vec3_array(&chunk.data, 0x420, 0x440)?
-                    .into_iter()
-                    .map(|vertex| vertex.value)
-                    .collect();
+                points = decode_snap_points(&chunk.data);
             }
             _ => {}
         }
