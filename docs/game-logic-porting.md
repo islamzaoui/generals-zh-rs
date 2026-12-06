@@ -24,7 +24,7 @@ Map-driven player-template assignment, the full Player/Team systems, GameState l
 
 The pinned Player constructor initializes a fixed player slot and calls `Player::init(nullptr)`; later `Player::init(pt)` copies `Side` and `BaseSide` from the selected PlayerTemplate, sets the controller type to computer until lobby setup changes it, and marks observers dead. The initial Rust identity port captures only those deterministic identity fields and the 16-slot index semantics from `Core/GameEngine/Include/Common/GameCommon.h`.
 
-The pinned SidesList is a distinct map subsystem. Each SidesInfo and TeamsInfo owns a Dict; player identity is not stored inside the SidesList object. The current Rust slice preserves those dictionaries, implements the fixed side capacity, and ports the map-to-skirmish side/team snapshot and non-civilian pruning order. Full SideInfo build lists/scripts, map DataChunk parsing, standard skirmish script loading, ally/enemy validation, team ownership validation, and SidesList Xfer/CRC remain outstanding.
+The pinned SidesList is a distinct map subsystem. Each SidesInfo and TeamsInfo owns a Dict; player identity is not stored inside the SidesList object. The current Rust slice preserves those dictionaries, implements the fixed side capacity, and ports the map-to-skirmish side/team snapshot and non-civilian pruning order. It also implements the core `validateSides` repairs: neutral-side creation, default singleton-team repair, self/unknown ally and enemy filtering, player/team name collision removal, and invalid team-owner reparenting. Full `BuildListInfo`/`ScriptList` attachments, map DataChunk parsing, standard skirmish script loading, and SidesList Xfer/CRC remain outstanding.
 
 ## 1. Fixed-Timestep Simulation
 
