@@ -1,6 +1,6 @@
 //! Platform font-file loading and glyph rasterization for the SAGE UI layer.
 //!
-//! The backend uses OpenType TrueType outlines through ab_glyph. Font discovery
+//! The backend uses OpenType TrueType outlines through `ab_glyph`. Font discovery
 //! remains explicit: the launcher supplies installed or user-provided font files.
 
 use std::{collections::BTreeMap, fs, path::Path};
@@ -139,7 +139,7 @@ impl GlyphRasterizer for PlatformFontRasterizer {
 
 fn normalize_face(face: &str) -> String {
     face.chars()
-        .filter(|character| character.is_ascii_alphanumeric())
+        .filter(char::is_ascii_alphanumeric)
         .flat_map(char::to_lowercase)
         .collect()
 }
