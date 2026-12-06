@@ -96,7 +96,7 @@ impl GameClientRenderer {
     /// Texture paths are resolved through the same mounted virtual filesystem
     /// used for retail game assets and mods, with `Art/Textures/` prefix and
     /// basename-search parity with upstream `W3DFileSystem.cpp` `Set_Name`
-    /// (GeneralsMD GameClient) and the UI texture resolver. Repeated texture
+    /// (`GeneralsMD` `GameClient`) and the UI texture resolver. Repeated texture
     /// names are only decoded and uploaded once.
     ///
     /// A referenced texture that cannot be resolved, decoded, or uploaded no
@@ -402,7 +402,7 @@ impl GameClientRenderer {
 
 /// Candidate VFS paths for a W3D texture name, in resolution order.
 ///
-/// Parity with GeneralsMD `W3DFileSystem.cpp` `Set_Name` (image files are
+/// Parity with `GeneralsMD` `W3DFileSystem.cpp` `Set_Name` (image files are
 /// looked up under `Art/Textures/`, `TGA_DIR_PATH`) and the existing UI
 /// `resolve_texture_path`: exact name first, extension completion when the
 /// name has none, then the `Art/Textures/`-prefixed basename.
@@ -512,7 +512,10 @@ mod tests {
                 "art/textures/rock.dds"
             ]
         );
-        assert!(w3d_texture_candidates("").is_empty());
-        assert!(w3d_texture_candidates("../escape.tga").is_empty());
+        assert_eq!(w3d_texture_candidates(""), Vec::<String>::new());
+        assert_eq!(
+            w3d_texture_candidates("../escape.tga"),
+            Vec::<String>::new()
+        );
     }
 }
