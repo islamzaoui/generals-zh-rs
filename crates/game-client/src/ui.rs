@@ -155,21 +155,29 @@ impl GameClientUi {
     ) -> Result<Vec<UiSpriteBatch>, RenderError> {
         let mut batches = Vec::new();
         for id in self.windows.draw_order() {
-            if self.windows.is_hidden(id) {
-                continue;
-            }
+            let hidden = self.windows.is_hidden(id);
             let Some(window) = self.windows.window(id) else {
                 continue;
             };
             let status = window.status();
-            if status.contains(WindowStatus::SEE_THRU) {
-                continue;
-            }
             let Some(bounds) = self.windows.bounds(id) else {
                 continue;
             };
             let transition = self.transition_visual(id).unwrap_or_default();
             let bounds = transition.transform_bounds(bounds);
+            if hidden {
+                if transition.full_fade_alpha > 0.0 {
+                    sprites::push_transition_full_fade(
+                        &mut batches,
+                        bounds,
+                        transition.full_fade_alpha,
+                    )?;
+                }
+                continue;
+            }
+            if status.contains(WindowStatus::SEE_THRU) {
+                continue;
+            }
             if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
                 continue;
             }
@@ -205,6 +213,13 @@ impl GameClientUi {
                 transition.flash_fill_alpha,
                 transition.flash_border_alpha,
             )?;
+            if transition.full_fade_alpha > 0.0 {
+                sprites::push_transition_full_fade(
+                    &mut batches,
+                    bounds,
+                    transition.full_fade_alpha,
+                )?;
+            }
         }
         Ok(batches)
     }
