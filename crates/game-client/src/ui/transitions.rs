@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use sage_ui::{WindowId, WindowManager};
+use sage_ui::{WindowBounds, WindowId, WindowManager};
 
 use super::GameClientUi;
 
@@ -21,6 +21,8 @@ struct WindowTransitionState {
     frame_length: u32,
     count_up_target: Option<u32>,
     count_up_step: u32,
+    main_menu_grow_marker: Option<(WindowId, WindowBounds)>,
+    main_menu_grow_source: Option<WindowBounds>,
     visual: UiTransitionVisual,
     started: bool,
     finished: bool,
@@ -85,6 +87,21 @@ impl TransitionGroupState {
                             }
                             _ => (definition.style.frame_length(), None, 1, true),
                         };
+                    let main_menu_grow_marker = if definition.style == UiTransitionStyle::MainMenuScaleUp {
+                        manager
+                            .find_window("MainMenu.wnd:WinGrowMarker")
+                            .and_then(|marker| Some((marker, manager.bounds(marker)?)))
+                    } else {
+                        None
+                    };
+                    let main_menu_grow_source = if definition.style == UiTransitionStyle::MainMenuScaleUp {
+                        manager.bounds(window)
+                    } else {
+                        None
+                    };
+                    let valid = valid
+                        && (definition.style != UiTransitionStyle::MainMenuScaleUp
+                            || main_menu_grow_marker.is_some() && main_menu_grow_source.is_some());
                     WindowTransitionState {
                         window,
                         style: definition.style,
@@ -92,6 +109,8 @@ impl TransitionGroupState {
                         frame_length,
                         count_up_target,
                         count_up_step,
+                        main_menu_grow_marker,
+                        main_menu_grow_source,
                         visual: if definition.frame_delay == 0 && valid {
                             definition.style.visual(0)
                         } else {
@@ -147,6 +166,16 @@ impl TransitionGroupState {
             {
                 self.visibility_changes.push((window.window, self.direction < 0));
             }
+            if window.style == UiTransitionStyle::MainMenuScaleUp {
+                if let Some((marker, _)) = window.main_menu_grow_marker {
+                    if self.direction > 0 {
+                        self.visibility_changes.push((window.window, true));
+                        self.visibility_changes.push((marker, false));
+                    } else {
+                        self.visibility_changes.push((marker, true));
+                    }
+                }
+            }
             window.visual = if self.direction > 0 {
                 window.style.visual(window.frame_length)
             } else {
@@ -191,6 +220,32 @@ impl TransitionGroupState {
                         window.visual.count_up_value = Some(
                             window.count_up_step.saturating_mul(local_frame).min(target),
                         );
+                    }
+                }
+                if window.style == UiTransitionStyle::MainMenuScaleUp {
+                    if let (Some((marker, target_bounds)), Some(source_bounds)) =
+                        (window.main_menu_grow_marker, window.main_menu_grow_source)
+                    {
+                        if self.direction > 0 && local == 1 {
+                            self.visibility_changes.push((window.window, true));
+                            self.visibility_changes.push((marker, true));
+                        } else if self.direction > 0 && local == length {
+                            self.visibility_changes.push((window.window, true));
+                            self.visibility_changes.push((marker, false));
+                        } else if self.direction < 0 && local <= 0 {
+                            self.visibility_changes.push((marker, true));
+                        }
+                        if local > 0 && local < length {
+                            window.visual.main_menu_grow = Some(
+                                super::MainMenuGrowVisual {
+                                    source_bounds,
+                                    target_bounds,
+                                    progress: local_frame as f32 / length as f32,
+                                },
+                            );
+                        } else {
+                            window.visual.main_menu_grow = None;
+                        }
                     }
                 }
                 if let Some(event) = effects::event_for_frame(
