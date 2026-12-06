@@ -149,3 +149,46 @@ pub struct W3dCompressedAnimation {
     /// Original child chunks, including unknown extensions.
     pub chunks: Vec<W3dChunk>,
 }
+
+/// One morph key (`W3dMorphAnimKeyStruct`): at morph frame `morph_frame`
+/// the pose animation is at `pose_frame`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W3dMorphKey {
+    /// Frame in the morph animation timeline.
+    pub morph_frame: u32,
+    /// Frame in the referenced pose animation.
+    pub pose_frame: u32,
+}
+
+/// One morph channel: a named pose animation plus its morph keys.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dMorphChannel {
+    /// Pose animation name controlling this channel.
+    pub pose_name: String,
+    /// Morph keys in file order.
+    pub keys: Vec<W3dMorphKey>,
+}
+
+/// Morph animation header and channels (`hmorphanim.cpp`
+/// `HMorphAnimClass`): transitions between poses of another animation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dMorphAnimation {
+    /// File format version.
+    pub version: u32,
+    /// Animation name.
+    pub name: String,
+    /// Associated hierarchy name.
+    pub hierarchy_name: String,
+    /// Number of frames.
+    pub frame_count: u32,
+    /// Frames per second.
+    pub frame_rate: f32,
+    /// Declared channel count.
+    pub channel_count: u32,
+    /// Morph channels in file order.
+    pub channels: Vec<W3dMorphChannel>,
+    /// Per-pivot controlling channel indices, when present.
+    pub pivot_channels: Vec<u32>,
+    /// Original child chunks, including unknown extensions.
+    pub chunks: Vec<W3dChunk>,
+}

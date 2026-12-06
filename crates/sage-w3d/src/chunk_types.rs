@@ -127,6 +127,18 @@ pub enum W3dChunkType {
     CompressedAnimationChannel = 0x282,
     /// Compressed animation visibility/boolean channel.
     CompressedBitChannel = 0x283,
+    /// Morph animation root chunk.
+    MorphAnimation = 0x2c0,
+    /// Morph animation header.
+    MorphAnimHeader = 0x2c1,
+    /// Morph animation channel wrapper.
+    MorphAnimChannel = 0x2c2,
+    /// Morph channel pose animation name.
+    MorphAnimPoseName = 0x2c3,
+    /// Morph channel key records.
+    MorphAnimKeyData = 0x2c4,
+    /// Morph per-pivot channel indices.
+    MorphAnimPivotChannelData = 0x2c5,
     /// Particle emitter root chunk.
     Emitter = 0x500,
     /// Particle emitter header.

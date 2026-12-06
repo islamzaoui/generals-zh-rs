@@ -25,6 +25,8 @@ pub enum W3dAsset {
     Animation(W3dAnimation),
     /// Compressed animation metadata and retained channels.
     CompressedAnimation(W3dCompressedAnimation),
+    /// Morph animation (pose transitions).
+    MorphAnimation(W3dMorphAnimation),
     /// Hierarchical LOD object.
     Hlod(W3dHlod),
     /// Collision box.
@@ -49,7 +51,10 @@ pub enum W3dAsset {
     Sphere(W3dSphere),
     /// Procedural ring.
     Ring(W3dRing),
-    /// Unrecognized root retained without interpretation.
+    /// Unrecognized root retained without interpretation. This is also
+    /// where permanently-raw families land: DEFORM (`0x58`-`0x5b`),
+    /// PS2_SHADERS (`0x80`), LIGHT (`0x460`), LIGHTSCAPE (`0x800`),
+    /// SOUNDROBJ (`0xa00`), and SHDMESH (`0xb00`-`0xb4d`).
     Other {
         /// Unrecognized root chunk identifier.
         chunk_type: u32,
@@ -115,6 +120,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x100 => animation::decode_hierarchy(root).map(W3dAsset::Hierarchy),
         0x200 => animation::decode_animation(root).map(W3dAsset::Animation),
         0x280 => animation::decode_compressed_animation(root).map(W3dAsset::CompressedAnimation),
+        0x2c0 => animation::decode_morph_animation(root).map(W3dAsset::MorphAnimation),
         0x700 => objects::decode_hlod(root).map(W3dAsset::Hlod),
         0x740 => objects::decode_box(root).map(W3dAsset::Box),
         0x500 => emitter::decode_emitter(root).map(W3dAsset::Emitter),

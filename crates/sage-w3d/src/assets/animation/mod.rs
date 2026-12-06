@@ -5,6 +5,7 @@
 mod channels;
 mod compressed;
 mod hierarchy;
+mod morph;
 
 #[allow(unused_imports)]
 pub(in crate::assets) use channels::{
@@ -16,3 +17,4 @@ pub(in crate::assets) use compressed::{
     decode_compressed_bit_channels, decode_compressed_channels, decode_time_coded_channel,
 };
 pub(in crate::assets) use hierarchy::decode_hierarchy;
+pub(in crate::assets) use morph::decode_morph_animation;

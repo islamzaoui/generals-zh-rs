@@ -210,6 +210,46 @@ fn animation_headers_decode_classic_and_compressed_metadata() {
 }
 
 #[test]
+fn morph_animation_decodes_header_channels_and_pivot_map() {
+    let mut header = vec![0; 48];
+    header[4..8].copy_from_slice(b"Talk");
+    header[20..23].copy_from_slice(b"Rig");
+    header[36..40].copy_from_slice(&90_u32.to_le_bytes());
+    header[40..44].copy_from_slice(&30.0_f32.to_le_bytes());
+    header[44..48].copy_from_slice(&1_u32.to_le_bytes());
+    let mut keys = Vec::new();
+    for (morph, pose) in [(0_u32, 0_u32), (10, 5), (20, 5)] {
+        keys.extend_from_slice(&morph.to_le_bytes());
+        keys.extend_from_slice(&pose.to_le_bytes());
+    }
+    let mut pivots = Vec::new();
+    for pivot_channel in [0_u32, 0, 0] {
+        pivots.extend_from_slice(&pivot_channel.to_le_bytes());
+    }
+    let channel = container(
+        0x2c2,
+        vec![leaf(0x2c3, b"FacePoses\0".to_vec()), leaf(0x2c4, keys)],
+    );
+    let root = container(
+        0x2c0,
+        vec![leaf(0x2c1, header), channel, leaf(0x2c5, pivots)],
+    );
+    let W3dAsset::MorphAnimation(morph) = decode_asset(&root).unwrap() else {
+        panic!("morph animation expected")
+    };
+    assert_eq!(morph.name, "Talk");
+    assert_eq!(morph.hierarchy_name, "Rig");
+    assert_eq!(morph.frame_count, 90);
+    assert_eq!(morph.frame_rate, 30.0);
+    assert_eq!(morph.channel_count, 1);
+    assert_eq!(morph.channels[0].pose_name, "FacePoses");
+    assert_eq!(morph.channels[0].keys.len(), 3);
+    assert_eq!(morph.channels[0].keys[1].morph_frame, 10);
+    assert_eq!(morph.channels[0].keys[1].pose_frame, 5);
+    assert_eq!(morph.pivot_channels, [0, 0, 0]);
+}
+
+#[test]
 fn adaptive_filter_matches_golden_values() {
     // Golden values for the deterministic (sage-math/libm) sine path:
     // indices 0..16 are the base table, above that the filter follows
