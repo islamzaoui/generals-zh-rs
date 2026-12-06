@@ -69,6 +69,7 @@ steamworks = "0.13"
 
 # Utilities
 encoding_rs = "0.8"
+flate2 = "1.1"
 memmap2 = "0.9"
 byteorder = "1.5"
 directories = "6.0"

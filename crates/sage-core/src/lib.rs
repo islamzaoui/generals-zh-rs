@@ -7,6 +7,7 @@
 #![warn(missing_docs)]
 
 pub mod bit_flags;
+pub mod compression;
 pub mod crc32;
 pub mod name_key;
 pub mod random;

@@ -1,0 +1,352 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// Copyright (C) Electronic Arts Canada Inc. 1995-2002.  All rights reserved.
+
+#ifndef __HUFWRITE
+#define __HUFWRITE 1
+
+#include <stddef.h>
+#include <string.h>
+#include "codex.h"
+#include "huffcodex.h"
+
+/****************************************************************/
+/*  Internal Functions                                          */
+/****************************************************************/
+
+struct HUFFMemStruct
+{
+	char	*ptr;
+	int	len;
+};
+
+#define HUFFBIGNUM					32000
+#define HUFFTREESIZE				520
+#define HUFFCODES					256
+#define HUFFMAXBITS					16
+#define HUFFREPTBL					252
+
+struct HuffEncodeContext
+{
+    char            qleapcode[HUFFCODES];
+    unsigned int	count[768];
+    unsigned int	bitnum[HUFFMAXBITS+1];
+    unsigned int	repbits[HUFFREPTBL];
+    unsigned int	repbase[HUFFREPTBL];
+    unsigned int	tree_left[HUFFTREESIZE];
+    unsigned int	tree_right[HUFFTREESIZE];
+    unsigned int	bitsarray[HUFFCODES];
+    unsigned int	patternarray[HUFFCODES];
+    unsigned int	masks[17];
+    unsigned int	packbits;
+    unsigned int	workpattern;
+    unsigned char	*buffer;
+    unsigned char	*bufptr;
+    int			flen;
+    unsigned int	csum;
+    unsigned int	mostbits;
+    unsigned int	codes;
+    unsigned int	chainused;
+    unsigned int	clue;
+    unsigned int	dclue;
+    unsigned int	clues;
+    unsigned int	dclues;
+    int				mindelta;
+    int				maxdelta;
+    unsigned int	plen;
+    unsigned int	ulen;
+    unsigned int	sortptr[HUFFCODES];
+};
+
+static void HUFF_deltabytes(const void *source,void *dest,int len)
+{
+    const unsigned char *s = (const unsigned char *) source;
+    unsigned char *d = (unsigned char *) dest;
+	unsigned char c;
+	unsigned char c1;
+	const unsigned char *send;
+
+	c = '\0';
+	send = s+len;
+	while (s<send)
+	{
+		c1 = *s++;
+		*d++ = (unsigned char)(c1-c);
+		c = c1;
+	}
+}
+
+
+static void HUFF_writebits(struct HuffEncodeContext *EC,
+                    struct HUFFMemStruct *dest,
+                    unsigned int	  bitpattern,
+                    unsigned int	  len)
+{
+	if (len > 16)
+	{
+		HUFF_writebits(EC,dest,(unsigned int) (bitpattern>>16), len-16);
+		HUFF_writebits(EC,dest,(unsigned int) bitpattern, 16);
+	}
+	else
+	{
+		EC->packbits += len;
+		EC->workpattern += (bitpattern & EC->masks[len]) << (24-EC->packbits);
+		while (EC->packbits > 7)
+		{
+			*(dest->ptr+dest->len) = (unsigned char) (EC->workpattern >> 16);
+			++dest->len;
+
+			EC->workpattern = EC->workpattern << 8;
+			EC->packbits -= 8;
+			++EC->plen;
+		}
+	}
+}
+
+static void HUFF_treechase(struct HuffEncodeContext *EC,
+                    unsigned int node,
+                    unsigned int bits)
+{
+	if (node < HUFFCODES)
+		EC->bitsarray[node] = bits;
+	else
+	{	HUFF_treechase(EC,EC->tree_left[node], bits+1);
+		HUFF_treechase(EC,EC->tree_right[node], bits+1);
+	}
+}
+
+static void HUFF_maketree(struct HuffEncodeContext *EC)
+{
+	unsigned int	i, i1;
+	unsigned int	ptr1;
+	unsigned int	val1, val2;
+
+	unsigned int			ptr2, nodes;
+
+	unsigned int			list_count[HUFFCODES+2];
+	unsigned int			list_ptr[HUFFCODES+2];
+
+/* initialize tree */
+
+/* registers vars usage
+    i  - code
+    i1 - code index (number of unjoined codes)
+    i2 -
+    i3 -
+*/
+
+	nodes = HUFFCODES;
+	i1 = 0;
+	list_count[i1++] = 0L;
+	for (i=0; i<HUFFCODES; ++i)
+	{	EC->bitsarray[i] = 99;
+		if (EC->count[i])
+		{	list_count[i1] = (unsigned int) EC->count[i];
+			list_ptr[i1++] = i;
+		}
+	}
+	EC->codes = i1-1;
+
+/* make tree */
+
+/* registers vars usage
+    i  - code index/temp
+    i1 - number of unjoined codes
+    i2 -
+    i3 -
+*/
+
+	if (i1>2)
+	{
+		while (i1>2)
+		{
+			/* get 2 smallest node counts */
+
+			i = i1;
+			val1 = list_count[--i];			/* initialize 2 values */
+			ptr1 = i;
+			val2 = list_count[--i];
+			ptr2 = i;
+			if (val1 < val2)
+			{	val2 = val1;
+				ptr2 = ptr1;
+				val1 = list_count[i];
+				ptr1 = i;
+			}
+
+			while (i)
+			{	--i;
+				while (list_count[i] > val1)
+					--i;
+
+				if (i)
+				{	val1 = list_count[i];
+					ptr1 = i;
+					if (val1 <= val2)
+					{	val1 = val2;
+						ptr1 = ptr2;
+						val2 = list_count[i];
+						ptr2 = i;
+					}
+				}
+			}
+
+			EC->tree_left[nodes] = list_ptr[ptr1];
+			EC->tree_right[nodes] = list_ptr[ptr2];
+			list_count[ptr1] = val1 + val2;
+			list_ptr[ptr1] = nodes;
+			list_count[ptr2] = list_count[--i1];
+			list_ptr[ptr2] = list_ptr[i1];
+			++nodes;
+		}
+
+		/* traverse tree */
+
+		HUFF_treechase(EC,nodes-1, 0);
+	}
+	else
+	{
+		/* traverse tree */
+
+		HUFF_treechase(EC,list_ptr[EC->codes], 1);
+	}
+}
+
+static int HUFF_minrep(struct HuffEncodeContext *EC,
+                unsigned int remaining,
+                unsigned int r)
+{
+	int	min, min1, use, newremaining;
+
+	if (r)
+	{	min = HUFF_minrep(EC,remaining, r-1);
+		if (EC->count[EC->clue+r])
+		{	use = remaining/r;
+			newremaining = remaining-(use*r);
+			min1 = HUFF_minrep(EC,newremaining, r-1)+EC->bitsarray[EC->clue+r]*use;
+			if (min1<min)
+				min = min1;
+		}
+	}
+	else
+	{	min = 0;
+		if (remaining)
+		{	min = 20;
+			if (remaining<HUFFREPTBL)
+				min = EC->bitsarray[EC->clue]+3+EC->repbits[remaining]*2;
+		}
+	}
+	return(min);
+}
+
+static void HUFF_writenum(struct HuffEncodeContext *EC,
+                   struct HUFFMemStruct	*dest,
+                   unsigned int		num)
+{
+	unsigned int	dphuf;
+	unsigned int	dbase;
+
+	if (num<HUFFREPTBL)
+	{	dphuf = EC->repbits[(unsigned int) num];
+		dbase = (unsigned int) EC->repbase[(unsigned int) num];
+	}
+	else
+	{	if (num<508L)
+		{	dphuf = 6;
+			dbase = 252L;
+		}
+		else if (num<1020L)
+		{	dphuf = 7;
+			dbase = 508L;
+		}
+		else if (num<2044L)
+		{	dphuf = 8;
+			dbase = 1020L;
+		}
+		else if (num<4092L)
+		{	dphuf = 9;
+			dbase = 2044L;
+		}
+		else if (num<8188L)
+		{	dphuf = 10;
+			dbase = 4092L;
+		}
+		else if (num<16380L)
+		{	dphuf = 11;
+			dbase = 8188L;
+		}
+		else if (num<32764L)
+		{	dphuf = 12;
+			dbase = 16380L;
+		}
+		else if (num<65532L)
+		{	dphuf = 13;
+			dbase = 32764L;
+		}
+		else if (num<131068L)
+		{	dphuf = 14;
+			dbase = 65532L;
+		}
+		else if (num<262140L)
+		{	dphuf = 15;
+			dbase = 131068L;
+		}
+		else if (num<524288L)
+		{	dphuf = 16;
+			dbase = 262140L;
+		}
+		else if (num<1048576L)
+		{	dphuf = 17;
+			dbase = 524288L;
+		}
+		else
+		{	dphuf = 18;
+			dbase = 1048576L;
+		}
+	}
+	HUFF_writebits(EC,dest,(unsigned int) 0x00000001, dphuf+1);
+	HUFF_writebits(EC,dest,(unsigned int) (num - dbase), dphuf+2);
+}
+
+/* write explicite byte ([clue] 0gn [0] [byte]) */
+
+static void HUFF_writeexp(struct HuffEncodeContext *EC,
+                  struct HUFFMemStruct *dest,
+                  unsigned int code)
+{
+	HUFF_writebits(EC,dest,EC->patternarray[EC->clue], EC->bitsarray[EC->clue]);
+	HUFF_writenum(EC,dest,0L);
+	HUFF_writebits(EC,dest,(unsigned int) code, 9);
+}
+
+static void HUFF_writecode(struct HuffEncodeContext *EC,
+                    struct HUFFMemStruct *dest,
+                    unsigned int code)
+{
+	if (code==EC->clue)
+		HUFF_writeexp(EC,dest,code);
+	else
+		HUFF_writebits(EC,dest,EC->patternarray[code], EC->bitsarray[code]);
+}
+
+static void HUFF_init(struct HuffEncodeContext *EC)
+{
+	unsigned int	i;
+
+/* precalc
