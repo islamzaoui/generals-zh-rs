@@ -12,10 +12,35 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::AudioError;
-use crate::event::{AudioControls, AudioEvent, AudioType, PlayingWhich};
+use crate::event::{AudioControls, AudioEvent, AudioType, PlayingWhich, SoundTypes};
 use crate::manager::{AudioHandle, AudioManager};
 use crate::mixer::{MixSettings, MixerHandle};
-use crate::types::{AudioRequest, length};
+use crate::types::{AudioRequest, VolumeType, length};
+
+/// The volume subsystem a request is billed to (`MilesAudioManager::getEffectiveVolume`):
+/// music to music, streaming and voice to speech, positional effects to 3-D, the rest to sound.
+pub(crate) fn volume_type_for(event: &AudioEvent, positional: bool) -> VolumeType {
+    match event.sound_type {
+        AudioType::Music => VolumeType::Music,
+        AudioType::Streaming => VolumeType::Speech,
+        AudioType::SoundEffect => {
+            if event.sound_types.contains(SoundTypes::VOICE) {
+                VolumeType::Speech
+            } else if positional {
+                VolumeType::Sound3D
+            } else {
+                VolumeType::Sound
+            }
+        }
+    }
+}
+
+/// Whether the request plays positionally in the world (`AudioEventRTS::isPositionalAudio`):
+/// a world position was supplied, or a world-typed event was attributed to an object.
+pub(crate) fn is_positional(event: &AudioEvent, request: &AudioRequest) -> bool {
+    request.position.is_some()
+        || (request.owner.is_some() && event.sound_types.contains(SoundTypes::WORLD))
+}
 
 /// A live sound.
 pub(crate) struct PlayingAudio {
@@ -138,7 +163,7 @@ impl<M: crate::AudioMixer> AudioManager<M> {
             .volume_override
             .unwrap_or_else(|| request.event.base_volume(&mut self.random));
         let mut volume = base * self.attenuation(request, position);
-        volume *= self.group_volume(request.event.sound_type) * self.script_volume;
+        volume *= self.group_volume_for(&request.event, request);
         if position.is_some() {
             volume *= self.zoom_volume;
         }
@@ -189,12 +214,20 @@ impl<M: crate::AudioMixer> AudioManager<M> {
         self.random.range(low, high)
     }
 
-    pub(crate) fn group_volume(&self, category: AudioType) -> f32 {
-        match category {
-            AudioType::Music | AudioType::Streaming => self.volume(crate::VolumeType::Music),
-            AudioType::SoundEffect => self.volume(crate::VolumeType::Sound),
-        }
+    /// Effective group volume for one request: the upstream system volume times the script
+    /// volume layer for the same subsystem (`AudioManager::setVolume` /
+    /// `MilesAudioManager::getEffectiveVolume`). Music uses the music layer, streaming and
+    /// voice use speech, positional sound effects use the 3-D layer, and every other sound
+    /// effect uses the plain sound layer.
+    pub(crate) fn group_volume_for(
+        &self,
+        event: &AudioEvent,
+        request: &AudioRequest,
+    ) -> f32 {
+        let volume_type = volume_type_for(event, is_positional(event, request));
+        self.volume(volume_type) * self.script_volume_for(volume_type)
     }
+
 
     fn attenuation(&self, request: &AudioRequest, position: Option<[f32; 3]>) -> f32 {
         let Some(position) = position else {

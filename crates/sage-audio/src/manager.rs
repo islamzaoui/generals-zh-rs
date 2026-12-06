@@ -36,6 +36,16 @@ pub(crate) fn affect_of(event: &AudioEvent) -> AudioAffect {
     }
 }
 
+/// Slot of a [`VolumeType`] in the per-subsystem script-volume layers.
+pub(crate) fn volume_index(which: VolumeType) -> usize {
+    match which {
+        VolumeType::Music => 0,
+        VolumeType::Sound => 1,
+        VolumeType::Sound3D => 2,
+        VolumeType::Speech => 3,
+    }
+}
+
 /// Handle of a playing or queued sound, allocated like the upstream `AudioHandle` pool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AudioHandle(pub u32);
@@ -54,7 +64,7 @@ pub struct AudioManager<M: AudioMixer> {
     sound_volume: f32,
     sound_3d_volume: f32,
     speech_volume: f32,
-    pub(crate) script_volume: f32,
+    pub(crate) script_volumes: [f32; 4],
     pub(crate) zoom_volume: f32,
     mute_reasons: MuteReasons,
     pub(crate) music_tracks: Vec<String>,
@@ -84,7 +94,7 @@ impl<M: AudioMixer> AudioManager<M> {
             sound_volume: 0.75,
             sound_3d_volume: 0.75,
             speech_volume: 1.0,
-            script_volume: 1.0,
+            script_volumes: [1.0; 4],
             zoom_volume: 1.0,
             mute_reasons: MuteReasons::empty(),
             music_tracks: Vec::new(),
@@ -196,9 +206,22 @@ impl<M: AudioMixer> AudioManager<M> {
         }
     }
 
-    /// Script-controlled volume multiplier (`m_scriptVolume`), clamped to `0.0..=1.0`.
+    /// Script-controlled volume multiplier for every subsystem, clamped to `0.0..=1.0`
+    /// (`m_scriptVolume`; upstream keeps one per subsystem, see [`Self::set_script_volume_for`]).
     pub fn set_script_volume(&mut self, volume: f32) {
-        self.script_volume = volume.clamp(0.0, 1.0);
+        let volume = volume.clamp(0.0, 1.0);
+        self.script_volumes = [volume; 4];
+    }
+
+    /// Script volume layer for one subsystem (`m_scriptMusicVolume` and its siblings).
+    pub fn set_script_volume_for(&mut self, which: VolumeType, volume: f32) {
+        self.script_volumes[volume_index(which)] = volume.clamp(0.0, 1.0);
+    }
+
+    /// Script volume layer currently in effect for one subsystem.
+    #[must_use]
+    pub fn script_volume_for(&self, which: VolumeType) -> f32 {
+        self.script_volumes[volume_index(which)]
     }
 
     /// Zoom volume used to scale 3-D sounds (`set3DVolumeAdjustment`), clamped to `0.0..=1.0`.

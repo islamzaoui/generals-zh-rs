@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use crate::event::{AudioType, PlayingWhich, SoundTypes};
+use crate::event::{PlayingWhich, SoundTypes};
 use crate::manager::{AudioHandle, AudioManager, affect_of};
 use crate::mixer::{AudioMixer, MixerHandle};
 use crate::types::{AudioAffect, AudioRequest};
@@ -104,14 +104,24 @@ impl<M: AudioMixer> AudioManager<M> {
 
     /// Changes the volume of every live instance of `name` (`adjustVolumeOfPlayingAudio`).
     pub fn adjust_volume_of_playing(&mut self, name: &str, volume: f32) {
-        let entries: Vec<(MixerHandle, AudioType)> = self
-            .playing
-            .values()
-            .filter(|playing| playing.event.name == name)
-            .map(|playing| (playing.mixer, playing.event.sound_type))
-            .collect();
-        for (handle, category) in entries {
-            let scaled = volume.clamp(0.0, 1.0) * self.group_volume(category) * self.script_volume;
+        let entries: Vec<(MixerHandle, Arc<crate::event::AudioEvent>, Option<[f32; 3]>, Option<u32>)> =
+            self.playing
+                .values()
+                .filter(|playing| playing.event.name == name)
+                .map(|playing| {
+                    (
+                        playing.mixer,
+                        Arc::clone(&playing.event),
+                        playing.position,
+                        playing.owner,
+                    )
+                })
+                .collect();
+        for (handle, event, position, owner) in entries {
+            let mut request = AudioRequest::new(Arc::clone(&event));
+            request.position = position;
+            request.owner = owner;
+            let scaled = volume.clamp(0.0, 1.0) * self.group_volume_for(&event, &request);
             self.mixer.set_volume(handle, scaled);
         }
     }

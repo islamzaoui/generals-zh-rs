@@ -15,10 +15,12 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use game_client::UiTransitionEvent;
+use game_logic::launch::OptionPreferences;
 use sage_audio::ini::AudioEventInfo;
 use sage_audio::{
     Affiliation, AudioClip, AudioControls, AudioEvent, AudioListener, AudioManager, AudioMixer,
     AudioPriority, AudioRequest, AudioType, KiraMixer, MuteReasons, RecordingMixer, SoundTypes,
+    VolumeType,
 };
 use sage_ini::parse_document;
 use sage_vfs::VirtualFileSystem;
@@ -86,6 +88,7 @@ trait AudioRuntime {
     fn register_event(&mut self, event: AudioEvent);
     fn register_clip(&mut self, clip: AudioClip);
     fn update(&mut self, elapsed: Duration);
+    fn set_volume(&mut self, which: VolumeType, volume: f32);
     fn set_listener(&mut self, listener: AudioListener);
     fn set_muted(&mut self, muted: bool);
     fn pause_all(&mut self);
@@ -108,6 +111,10 @@ impl<M: AudioMixer> AudioRuntime for AudioManager<M> {
 
     fn update(&mut self, elapsed: Duration) {
         AudioManager::update(self, elapsed);
+    }
+
+    fn set_volume(&mut self, which: VolumeType, volume: f32) {
+        AudioManager::set_volume(self, which, volume);
     }
 
     fn set_listener(&mut self, listener: AudioListener) {
@@ -182,6 +189,29 @@ impl LauncherAudio {
     /// runs and the launcher keeps exactly one code path.
     #[must_use]
     pub fn start(enabled: bool, vfs: &VirtualFileSystem) -> Self {
+        Self::start_with_preferences(enabled, vfs, None)
+    }
+
+    /// Applies the `Options.ini` subsystem volumes (`MusicVolume`, `SFXVolume`, `SFX3DVolume`,
+    /// `VoiceVolume`), mirroring how the video volume follows the same preferences file. Values
+    /// the file does not set keep the manager defaults.
+    ///
+    /// The `media.rs` startup call site (outside this file's ownership) should prefer
+    /// [`Self::start_with_preferences`]; this entry point stays for preference changes at runtime.
+    #[allow(dead_code)]
+    pub fn apply_preferences(&mut self, preferences: &OptionPreferences) {
+        apply_preferences_to(&mut *self.manager, preferences);
+    }
+
+    /// Builds the audio subsystem and applies the launch preferences before the first cue,
+    /// the audio half of upstream `parseAudioSettingsDefinition` overriding the
+    /// `AudioSettings.ini` defaults from `Options.ini`.
+    #[must_use]
+    pub fn start_with_preferences(
+        enabled: bool,
+        vfs: &VirtualFileSystem,
+        preferences: Option<&OptionPreferences>,
+    ) -> Self {
         let (mut manager, device_backed): (Box<dyn AudioRuntime>, bool) = if enabled {
             match KiraMixer::new() {
                 Ok(mixer) => (Box::new(AudioManager::new(mixer)), true),
@@ -229,6 +259,10 @@ impl LauncherAudio {
                 manager.register_clip(AudioClip::new(sound, bytes));
                 mounted += 1;
             }
+        }
+
+        if let Some(preferences) = preferences {
+            apply_preferences_to(&mut *manager, preferences);
         }
 
         let registries = (manager.event_count(), manager.clip_count());
@@ -355,6 +389,35 @@ fn sound_files(event: &AudioEvent) -> Vec<String> {
         files.push(event.filename.clone());
     }
     files
+}
+
+/// Applies the `Options.ini` subsystem volumes to one runtime. `game-logic` exposes no 3-D
+/// accessor, so `SFX3DVolume` (upstream `OptionPreferences::get3DSoundVolume`) is read from the
+/// preference file directly, with the same clamp as the typed accessors.
+fn apply_preferences_to(manager: &mut dyn AudioRuntime, preferences: &OptionPreferences) {
+    if let Some(volume) = preferences.music_volume() {
+        manager.set_volume(VolumeType::Music, volume);
+    }
+    if let Some(volume) = preferences.sound_volume() {
+        manager.set_volume(VolumeType::Sound, volume);
+    }
+    if let Some(volume) = sound_3d_volume(preferences) {
+        manager.set_volume(VolumeType::Sound3D, volume);
+    }
+    if let Some(volume) = preferences.voice_volume() {
+        manager.set_volume(VolumeType::Speech, volume);
+    }
+}
+
+/// `Options.ini` `SFX3DVolume`, clamped to `0.0..=1.0`.
+fn sound_3d_volume(preferences: &OptionPreferences) -> Option<f32> {
+    preferences
+        .file
+        .get("Options", "SFX3DVolume")?
+        .value
+        .parse::<f32>()
+        .ok()
+        .map(|volume| volume.clamp(0.0, 1.0))
 }
 
 /// Reads a sound file, trying the bare name and then the audio directories.

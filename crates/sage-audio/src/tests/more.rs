@@ -257,6 +257,50 @@ fn volume_setters_clamp_and_report() {
 }
 
 #[test]
+fn positional_voice_and_streaming_events_route_to_their_volume_layers() {
+    // Distinct layer volumes so the recorded mix volume identifies the route taken.
+    let mut boom = event("Explosion", "boom.wav");
+    boom.min_distance = 10.0;
+    boom.max_distance = 100.0;
+    boom.sound_types = SoundTypes::WORLD;
+    let mut voice = event("AllyVoice", "ally.wav");
+    voice.sound_types = SoundTypes::VOICE | SoundTypes::PLAYER;
+    let mut dialog = event("DialogLine", "line.wav");
+    dialog.sound_type = AudioType::Streaming;
+    let mut plain = event("UiClick", "click.wav");
+    plain.sound_types = SoundTypes::UI;
+    let mut manager = manager_with(vec![boom, voice, dialog, plain]);
+    manager.set_volume(VolumeType::Sound, 0.1);
+    manager.set_volume(VolumeType::Sound3D, 0.5);
+    manager.set_volume(VolumeType::Speech, 0.9);
+    manager.set_volume(VolumeType::Music, 0.3);
+
+    let play = |manager: &mut AudioManager<RecordingMixer>, name: &str, position: Option<[f32; 3]>| {
+        let event = Arc::clone(manager.event(name).unwrap());
+        let mut request = AudioRequest::new(event);
+        if let Some(position) = position {
+            request = request.at_position(position);
+        }
+        let handle = manager.play(request).unwrap().expect("plays");
+        manager.playing_settings(handle).unwrap().0
+    };
+
+    assert!((play(&mut manager, "Explosion", Some([1.0, 0.0, 0.0])) - 0.5).abs() < 1e-6, "positional uses Sound3D");
+    assert!((play(&mut manager, "AllyVoice", None) - 0.9).abs() < 1e-6, "voice uses Speech");
+    assert!((play(&mut manager, "DialogLine", None) - 0.9).abs() < 1e-6, "streaming uses Speech");
+    assert!((play(&mut manager, "UiClick", None) - 0.1).abs() < 1e-6, "plain effects use Sound");
+
+    // The script layer is per subsystem as well.
+    manager.set_script_volume_for(VolumeType::Sound3D, 0.5);
+    let event = Arc::clone(manager.event("Explosion").unwrap());
+    let handle = manager
+        .play(AudioRequest::new(event).at_position([1.0, 0.0, 0.0]).from_owner(9, Affiliation::Local))
+        .unwrap()
+        .expect("plays");
+    assert!((manager.playing_settings(handle).unwrap().0 - 0.25).abs() < 1e-6, "0.5 system * 0.5 script");
+}
+
+#[test]
 fn mixer_settings_carry_the_event_category() {
     let mut music = event("MenuMusic", "menu.mp3");
     music.sound_type = AudioType::Music;
