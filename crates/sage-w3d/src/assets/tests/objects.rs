@@ -254,6 +254,49 @@ fn aggregate_rejects_subobject_count_mismatch() {
 }
 
 #[test]
+fn collection_decodes_names_placeholder_transform_and_points() {
+    let mut header = vec![0; 32];
+    header[0..4].copy_from_slice(&0x0004_0002_u32.to_le_bytes());
+    header[4..8].copy_from_slice(b"Base");
+    header[20..24].copy_from_slice(&2_u32.to_le_bytes());
+
+    let placed = |label: &[u8], tx: f32| {
+        let mut data = vec![0; 56 + label.len()];
+        data[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());
+        data[4..8].copy_from_slice(&tx.to_le_bytes());
+        data[52..56].copy_from_slice(&u32::try_from(label.len()).unwrap().to_le_bytes());
+        data[56..].copy_from_slice(label);
+        data
+    };
+    let mut points = Vec::new();
+    for value in [1.0_f32, 2.0, 3.0] {
+        points.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let root = container(
+        0x420,
+        vec![
+            leaf(0x421, header),
+            leaf(0x422, b"Base.Body\0".to_vec()),
+            leaf(0x422, b"Base.Turret\0".to_vec()),
+            leaf(0x423, placed(b"ProxyOne", 9.0)),
+            leaf(0x424, placed(b"other.w3d", 5.0)),
+            leaf(0x440, points),
+        ],
+    );
+    let W3dAsset::Collection(collection) = decode_asset(&root).unwrap() else {
+        panic!("collection expected")
+    };
+    assert_eq!(collection.name, "Base");
+    assert_eq!(collection.render_object_count, 2);
+    assert_eq!(collection.object_names, ["Base.Body", "Base.Turret"]);
+    assert_eq!(collection.placeholders[0].name, "ProxyOne");
+    assert_eq!(collection.placeholders[0].transform[0][0], 9.0);
+    assert_eq!(collection.transforms[0].name, "other.w3d");
+    assert_eq!(collection.points, [[1.0, 2.0, 3.0]]);
+}
+
+#[test]
 fn box_and_emitter_headers_decode() {
     let mut b = vec![0; 76];
     b[8..12].copy_from_slice(b"Box1");

@@ -344,3 +344,37 @@ pub struct W3dAggregate {
     /// Original aggregate child chunks.
     pub chunks: Vec<W3dChunk>,
 }
+
+/// A collection placeholder or transform node: a versioned 4x3 transform
+/// followed by a name (`W3dPlaceholderStruct` / `W3dTransformNodeStruct`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dCollectionPlacedObject {
+    /// Record format version.
+    pub version: u32,
+    /// Direct dump of a MAX 3x4 matrix, retained row-major as stored.
+    pub transform: [[f32; 3]; 4],
+    /// Referenced object or file name.
+    pub name: String,
+}
+
+/// Collection of render-object names generated from a multi-mesh export
+/// (`collect.cpp` `CollectionDefClass`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dCollection {
+    /// File format version.
+    pub version: u32,
+    /// Collection name.
+    pub name: String,
+    /// Declared render-object count from the header.
+    pub render_object_count: u32,
+    /// Object-name strings in file order.
+    pub object_names: Vec<String>,
+    /// Placeholder (proxy) records in file order.
+    pub placeholders: Vec<W3dCollectionPlacedObject>,
+    /// Transform-node records in file order.
+    pub transforms: Vec<W3dCollectionPlacedObject>,
+    /// Optional snap points (`W3D_CHUNK_POINTS`) attached to the collection.
+    pub points: Vec<[f32; 3]>,
+    /// Original collection child chunks.
+    pub chunks: Vec<W3dChunk>,
+}

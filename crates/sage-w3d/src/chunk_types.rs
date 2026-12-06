@@ -173,6 +173,16 @@ pub enum W3dChunkType {
     TextureReplacerInfo = 0x603,
     /// Aggregate class/misc info.
     AggregateClassInfo = 0x604,
+    /// Collection root chunk.
+    Collection = 0x420,
+    /// Collection header.
+    CollectionHeader = 0x421,
+    /// Collection object-name string.
+    CollectionObjName = 0x422,
+    /// Collection placeholder (proxy instance) record.
+    Placeholder = 0x423,
+    /// Collection transform-node record.
+    TransformNode = 0x424,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose

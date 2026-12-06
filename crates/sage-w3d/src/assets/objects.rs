@@ -1,13 +1,17 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp`, `boxrobj.cpp`,
-//! `agg_def.cpp` and `w3d_file.h`.
+//! `agg_def.cpp`, `collect.cpp` and `w3d_file.h`.
 //! W3D HLOD, collision box, and aggregate decoder.
 
 use crate::{W3dChunk, W3dError};
 
 use super::{
-    W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dHlod, W3dHlodLevel,
-    W3dHlodSubObject, W3dTextureParams, W3dTextureReplacer,
-    common::{child, ensure, f32_at, invalid_array, name, optional_child, u16_at, u32_at, vec3},
+    W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dCollection,
+    W3dCollectionPlacedObject, W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dTextureParams,
+    W3dTextureReplacer,
+    common::{
+        child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
+        u32_at, vec3,
+    },
 };
 
 fn decode_hlod_subobjects(array: &W3dChunk) -> Result<(f32, Vec<W3dHlodSubObject>), W3dError> {
@@ -194,6 +198,64 @@ pub(super) fn decode_aggregate(root: &W3dChunk) -> Result<W3dAggregate, W3dError
         subobjects,
         texture_replacers,
         class_info,
+        chunks: root.children.clone(),
+    })
+}
+
+fn decode_placed_object(
+    data: &[u8],
+    parent: u32,
+    child_kind: u32,
+) -> Result<W3dCollectionPlacedObject, W3dError> {
+    ensure(data, 56, parent, child_kind)?;
+    let name_len = u32_at(data, 52) as usize;
+    let expected = 56usize
+        .checked_add(name_len)
+        .ok_or_else(|| invalid_array(parent, child_kind, 1, data.len()))?;
+    if data.len() < expected {
+        return Err(invalid_array(parent, child_kind, expected, data.len()));
+    }
+    let mut transform = [[0.0; 3]; 4];
+    for (row, values) in transform.iter_mut().enumerate() {
+        *values = vec3(data, 4 + row * 12);
+    }
+    Ok(W3dCollectionPlacedObject {
+        version: u32_at(data, 0),
+        transform,
+        name: name(&data[56..56 + name_len]),
+    })
+}
+
+/// Decodes a collection (`collect.cpp` `CollectionDefClass::Load`).
+pub(super) fn decode_collection(root: &W3dChunk) -> Result<W3dCollection, W3dError> {
+    let header = child(root, 0x421)?;
+    ensure(header, 32, 0x420, 0x421)?;
+    let mut object_names = Vec::new();
+    let mut placeholders = Vec::new();
+    let mut transforms = Vec::new();
+    let mut points = Vec::new();
+    for chunk in &root.children {
+        match chunk.header.chunk_type {
+            0x422 => object_names.push(name(&chunk.data)),
+            0x423 => placeholders.push(decode_placed_object(&chunk.data, 0x420, 0x423)?),
+            0x424 => transforms.push(decode_placed_object(&chunk.data, 0x420, 0x424)?),
+            0x440 => {
+                points = decode_vec3_array(&chunk.data, 0x420, 0x440)?
+                    .into_iter()
+                    .map(|vertex| vertex.value)
+                    .collect();
+            }
+            _ => {}
+        }
+    }
+    Ok(W3dCollection {
+        version: u32_at(header, 0),
+        name: name(&header[4..20]),
+        render_object_count: u32_at(header, 20),
+        object_names,
+        placeholders,
+        transforms,
+        points,
         chunks: root.children.clone(),
     })
 }
