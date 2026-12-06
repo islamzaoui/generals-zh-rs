@@ -74,6 +74,7 @@ pub struct UiShellCallbacks {
     quit_requested: bool,
     main_menu_root: Option<WindowId>,
     pushed_layouts: Vec<sage_ui::WindowLayoutId>,
+    tooltip_callbacks: BTreeMap<String, String>,
 }
 
 impl UiShellCallbacks {
@@ -91,6 +92,18 @@ impl UiShellCallbacks {
     #[must_use]
     pub const fn quit_requested(&self) -> bool {
         self.quit_requested
+    }
+
+    /// Registers the display text returned by a named WND TOOLTIPCALLBACK.
+    ///
+    /// The callback key is matched case-insensitively; an empty value suppresses the tooltip.
+    pub fn register_tooltip_callback(
+        &mut self,
+        callback: impl Into<String>,
+        display_text: impl Into<String>,
+    ) {
+        self.tooltip_callbacks
+            .insert(callback.into().to_ascii_lowercase(), display_text.into());
     }
 
     fn enqueue_hover_transition(&mut self, window: WindowId, message: WindowSystemMessage) {
@@ -173,6 +186,18 @@ impl WindowCallbackDispatcher for UiShellCallbacks {
         _event: WindowInputEvent,
     ) -> WindowCallbackResult {
         WindowCallbackResult::Handled
+    }
+
+    fn tooltip(
+        &mut self,
+        _window: WindowId,
+        callback: &str,
+        label: &str,
+    ) -> Option<String> {
+        self.tooltip_callbacks
+            .get(&callback.to_ascii_lowercase())
+            .cloned()
+            .or_else(|| (!label.is_empty()).then(|| label.to_owned()))
     }
 
     fn layout(&mut self, _layout: sage_ui::WindowLayoutId, callback: &str, phase: LayoutCallbackPhase) {
