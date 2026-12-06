@@ -7,8 +7,9 @@ use sage_ui::{WindowId, WindowManager};
 use super::GameClientUi;
 
 mod style;
+mod effects;
 pub use style::{
-    UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
+    UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
     UiTransitionWindowDefinition,
 };
 
@@ -33,6 +34,7 @@ struct TransitionGroupState {
     current_frame: f32,
     direction: i8,
     visibility_changes: Vec<(WindowId, bool)>,
+    events: Vec<UiTransitionEvent>,
 }
 
 impl TransitionGroupState {
@@ -189,6 +191,14 @@ impl TransitionGroupState {
                         );
                     }
                 }
+                if let Some(event) = effects::event_for_frame(
+                    window.style,
+                    self.direction,
+                    local_frame,
+                    window.frame_length,
+                ) {
+                    self.events.push(event);
+                }
                 if window.style == UiTransitionStyle::TextOnFrame
                     && ((self.direction > 0 && local >= length)
                         || (self.direction < 0 && local <= 0))
@@ -230,13 +240,6 @@ impl TransitionGroupState {
         }
     }
 
-    fn screen_fade_alpha(&self) -> f32 {
-        self.windows
-            .iter()
-            .filter(|window| window.started && window.style == UiTransitionStyle::ScreenFade)
-            .map(|window| window.visual.screen_fade_alpha)
-            .fold(0.0, f32::max)
-    }
 }
 
 #[derive(Debug, Default)]
@@ -248,6 +251,7 @@ pub(super) struct TransitionHandler {
     draw_secondary: Option<TransitionGroupState>,
     visuals: BTreeMap<WindowId, UiTransitionVisual>,
     visibility_changes: Vec<(WindowId, bool)>,
+    events: Vec<UiTransitionEvent>,
 }
 
 impl TransitionHandler {
@@ -366,6 +370,7 @@ impl TransitionHandler {
         let finished_fire_once = if let Some(current) = self.current.as_mut() {
             current.update(delta_frames);
             self.visibility_changes.append(&mut current.visibility_changes);
+            self.events.append(&mut current.events);
             current.is_finished() && current.fire_once
         } else {
             false
@@ -395,17 +400,6 @@ impl TransitionHandler {
         self.rebuild_visuals();
     }
 
-    fn screen_fade_alpha(&self) -> f32 {
-        [
-            self.draw_secondary.as_ref(),
-            self.draw_current.as_ref(),
-            self.current.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        .map(TransitionGroupState::screen_fade_alpha)
-        .fold(0.0, f32::max)
-    }
 
     fn rebuild_visuals(&mut self) {
         self.visuals.clear();
@@ -478,9 +472,6 @@ impl GameClientUi {
 
     /// Returns the active full-screen fade alpha in the inclusive range 0..=1.
     #[must_use]
-    pub fn screen_fade_alpha(&self) -> f32 {
-        self.transitions.screen_fade_alpha()
-    }
 
     /// Returns the number of registered transition groups.
     #[must_use]
