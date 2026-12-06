@@ -69,6 +69,15 @@ impl GameClientUi {
         self.transitions.visuals.get(&window).copied()
     }
 
+    /// Returns windows with a transition overlay that must draw even while the WND is hidden.
+    pub(crate) fn transition_overlay_windows(&self) -> Vec<WindowId> {
+        self.transitions
+            .visuals
+            .iter()
+            .filter_map(|(window, visual)| visual.main_menu_grow.map(|_| *window))
+            .collect()
+    }
+
     /// Returns the number of registered transition groups.
     #[must_use]
     pub fn transition_group_count(&self) -> usize {
