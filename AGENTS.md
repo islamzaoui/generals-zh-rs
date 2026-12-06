@@ -9,7 +9,7 @@ This document defines mandatory rules for AI agents and human contributors worki
 1. **Online multiplayer** is remade on top of the Steam network (Steamworks lobbies + Steam Networking Sockets) instead of GameSpy/WOL.
 2. **Asset loading** is standalone: the game is its own executable and imports assets from a user's existing **Generals** and **Zero Hour** installs (see §5).
 
-Everything else (simulation, AI, scripting, UI, rendering behavior, LAN/Network mode) must match the upstream source at the pinned revision. If upstream does something, the port does it the same way, unless a rule below says otherwise.
+Everything else (simulation, AI, scripting, UI, rendering behavior, LAN/Network mode) must match the upstream source at the pinned revision. If upstream does something, the port does it the same way, unless a rule below says otherwise. Device-layer replacements sanctioned by §1 are not counted among those two deviations: Miles is replaced by `kira`, Bink by the video adapter (including upstream's FFmpeg backend), DirectX 8 by `wgpu`, and the Win32 platform layer by `winit`.
 
 **This is NOT a retail-compatible build.** It is an *enhanced* version of the original game:
 
