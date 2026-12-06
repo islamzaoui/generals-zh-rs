@@ -43,6 +43,7 @@ pub struct GameClientUi {
     tooltip_hover_frames: BTreeMap<WindowId, u32>,
     tooltip_overrides: BTreeMap<WindowId, Option<String>>,
     draw_callbacks: BTreeMap<String, Vec<DrawData>>,
+    transition_draw_overrides: BTreeMap<WindowId, DrawData>,
     transitions: TransitionHandler,
 }
 
