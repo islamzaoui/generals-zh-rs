@@ -6,6 +6,7 @@ use sage_ui::{WindowBounds, WindowId, WindowManager};
 
 use super::GameClientUi;
 
+mod api;
 mod style;
 mod effects;
 pub use style::{
@@ -484,66 +485,3 @@ impl TransitionHandler {
     }
 }
 
-impl GameClientUi {
-    /// Registers a reusable WND transition group.
-    pub fn register_transition_group(&mut self, definition: UiTransitionGroupDefinition) {
-        self.transitions
-            .definitions
-            .insert(definition.name.to_ascii_lowercase(), definition);
-    }
-
-    fn apply_transition_visibility_changes(&mut self) {
-        for (window, hidden) in self.transitions.take_visibility_changes() {
-            if let Err(failure) = self.windows.set_hidden(window, hidden) {
-                tracing::warn!(window = window.get(), %failure, "Could not apply transition window visibility");
-            }
-        }
-    }
-
-    /// Starts a named group or queues it behind the active group.
-    pub fn set_transition_group(&mut self, name: &str, immediate: bool) {
-        self.transitions.set_group(name, immediate, &self.windows);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Reverses the active group, cancels a pending group, or replays a group in reverse.
-    pub fn reverse_transition_group(&mut self, name: &str) {
-        self.transitions.reverse_group(name, &self.windows);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Removes a current or pending transition group.
-    pub fn remove_transition_group(&mut self, name: &str, skip_pending: bool) {
-        self.transitions.remove_group(name, skip_pending);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Advances active transitions by a count of 30-Hz logical UI frames.
-    pub fn advance_transitions(&mut self, delta_frames: f32) {
-        self.transitions.update(delta_frames);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Returns the active transition visual for a window, if one is running.
-    #[must_use]
-    pub fn transition_visual(&self, window: WindowId) -> Option<UiTransitionVisual> {
-        self.transitions.visuals.get(&window).copied()
-    }
-
-    /// Returns the active full-screen fade alpha in the inclusive range 0..=1.
-    #[must_use]
-
-    /// Returns the number of registered transition groups.
-    #[must_use]
-    pub fn transition_group_count(&self) -> usize {
-        self.transitions.definitions.len()
-    }
-
-    /// Returns whether a named transition group was registered from the mounted INI assets.
-    #[must_use]
-    pub fn has_transition_group(&self, name: &str) -> bool {
-        self.transitions
-            .definitions
-            .contains_key(&name.to_ascii_lowercase())
-    }
-}
