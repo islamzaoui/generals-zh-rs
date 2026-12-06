@@ -8,6 +8,7 @@ use super::GameClientUi;
 
 mod api;
 mod effects;
+mod main_menu;
 mod style;
 pub use style::{
     MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
@@ -22,7 +23,7 @@ struct WindowTransitionState {
     frame_length: u32,
     count_up_target: Option<u32>,
     count_up_step: u32,
-    main_menu_grow_marker: Option<(WindowId, WindowBounds)>,
+    main_menu_grow_target: Option<(WindowId, WindowBounds)>,
     main_menu_grow_source: Option<WindowBounds>,
     visual: UiTransitionVisual,
     started: bool,
@@ -88,21 +89,15 @@ impl TransitionGroupState {
                             }
                             _ => (definition.style.frame_length(), None, 1, true),
                         };
-                    let main_menu_grow_marker = if definition.style == UiTransitionStyle::MainMenuScaleUp {
-                        manager
-                            .find_window("MainMenu.wnd:WinGrowMarker")
-                            .and_then(|marker| manager.bounds(marker).map(|bounds| (marker, bounds)))
-                    } else {
-                        None
-                    };
-                    let main_menu_grow_source = if definition.style == UiTransitionStyle::MainMenuScaleUp {
-                        manager.bounds(window)
-                    } else {
-                        None
-                    };
-                    let valid = valid
-                        && (definition.style != UiTransitionStyle::MainMenuScaleUp
-                            || main_menu_grow_marker.is_some() && main_menu_grow_source.is_some());
+                    let (main_menu_grow_target, main_menu_grow_source, grow_valid) =
+                        main_menu::resolve(
+                            definition.style,
+                            &definition.window_name,
+                            window,
+                            manager,
+                            &mut visibility_changes,
+                        );
+                    let valid = valid && grow_valid;
                     WindowTransitionState {
                         window,
                         style: definition.style,
@@ -110,7 +105,7 @@ impl TransitionGroupState {
                         frame_length,
                         count_up_target,
                         count_up_step,
-                        main_menu_grow_marker,
+                        main_menu_grow_target,
                         main_menu_grow_source,
                         visual: if definition.frame_delay == 0 && valid {
                             definition.style.visual(0)
@@ -167,16 +162,7 @@ impl TransitionGroupState {
             {
                 self.visibility_changes.push((window.window, self.direction < 0));
             }
-            if window.style == UiTransitionStyle::MainMenuScaleUp {
-                if let Some((marker, _)) = window.main_menu_grow_marker {
-                    if self.direction > 0 {
-                        self.visibility_changes.push((window.window, true));
-                        self.visibility_changes.push((marker, false));
-                    } else {
-                        self.visibility_changes.push((marker, true));
-                    }
-                }
-            }
+            main_menu::skip(window, self.direction, &mut self.visibility_changes);
             window.visual = if self.direction > 0 {
                 window.style.visual(window.frame_length)
             } else {
@@ -223,35 +209,14 @@ impl TransitionGroupState {
                         );
                     }
                 }
-                if window.style == UiTransitionStyle::MainMenuScaleUp {
-                    if let (Some((marker, target_bounds)), Some(source_bounds)) =
-                        (window.main_menu_grow_marker, window.main_menu_grow_source)
-                    {
-                        if self.direction > 0 && local == 1 {
-                            self.visibility_changes.push((window.window, true));
-                            self.visibility_changes.push((marker, true));
-                        } else if self.direction > 0 && local == length {
-                            self.visibility_changes.push((window.window, true));
-                            self.visibility_changes.push((marker, false));
-                        } else if self.direction < 0 && local == length - 1 {
-                            self.visibility_changes.push((window.window, true));
-                            self.visibility_changes.push((marker, true));
-                        } else if self.direction < 0 && local <= 0 {
-                            self.visibility_changes.push((marker, true));
-                        }
-                        if local > 0 && local < length {
-                            window.visual.main_menu_grow = Some(
-                                super::MainMenuGrowVisual {
-                                    source_bounds,
-                                    target_bounds,
-                                    progress: local_frame as f32 / length as f32,
-                                },
-                            );
-                        } else {
-                            window.visual.main_menu_grow = None;
-                        }
-                    }
-                }
+                main_menu::update(
+                    window,
+                    local,
+                    length,
+                    local_frame,
+                    self.direction,
+                    &mut self.visibility_changes,
+                );
                 if let Some(event) = effects::event_for_frame(
                     window.style,
                     self.direction,
