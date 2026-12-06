@@ -7,8 +7,9 @@
 
 mod ui;
 pub use ui::{
-    GameClientUi, GameClientUiDispatcher, UiSpriteBatch, UiTransitionGroupDefinition,
-    UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition, font_texture_key,
+    GameClientUi, GameClientUiDispatcher, UiSpriteBatch, UiTransitionEvent,
+    UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
+    UiTransitionWindowDefinition, font_texture_key,
 };
 
 use std::{collections::HashMap, sync::Arc};
