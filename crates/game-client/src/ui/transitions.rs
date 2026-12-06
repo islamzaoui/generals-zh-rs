@@ -89,7 +89,7 @@ impl TransitionGroupState {
                     let main_menu_grow_marker = if definition.style == UiTransitionStyle::MainMenuScaleUp {
                         manager
                             .find_window("MainMenu.wnd:WinGrowMarker")
-                            .and_then(|marker| Some((marker, manager.bounds(marker)?)))
+                            .and_then(|marker| manager.bounds(marker).map(|bounds| (marker, bounds)))
                     } else {
                         None
                     };
