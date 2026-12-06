@@ -196,3 +196,40 @@ fn finished_handles_leave_the_playing_set_on_update() {
     assert!(!manager.is_currently_playing(handle));
     assert_eq!(manager.playing_count(), 0);
 }
+
+#[test]
+fn level_specific_cleanup_removes_only_level_events_and_stops_them() {
+    let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
+    manager.register_clip(clip("ambience.wav"));
+    manager.register_level_specific_event(event("LevelAmbience", "ambience.wav"));
+    assert!(manager.is_level_specific("LevelAmbience"));
+    assert!(!manager.is_level_specific("TankFire"));
+    assert!(!manager.is_level_specific("Missing"));
+
+    let ambience = Arc::clone(manager.event("LevelAmbience").unwrap());
+    let handle = manager.play(AudioRequest::new(ambience)).unwrap().unwrap();
+    assert!(manager.is_currently_playing(handle));
+    manager.set_audio_event_volume_override("LevelAmbience", 0.5);
+
+    assert_eq!(manager.remove_level_specific_events(), 1);
+    assert_eq!(manager.event_count(), 1, "only the level event is gone");
+    assert!(!manager.is_level_specific("LevelAmbience"));
+    assert_eq!(manager.audio_event_volume_override("LevelAmbience"), None);
+    assert!(!manager.is_currently_playing(handle), "live instance stopped");
+    assert_eq!(manager.playing_count(), 0);
+
+    let tank = Arc::clone(manager.event("TankFire").unwrap());
+    assert!(manager.play(AudioRequest::new(tank)).unwrap().is_some(), "global events survive");
+}
+
+#[test]
+fn reregistering_without_the_level_flag_clears_it() {
+    let mut manager = manager_with(vec![]);
+    manager.register_level_specific_event(event("Cue", "cue.wav"));
+    assert!(manager.is_level_specific("Cue"));
+
+    manager.register_event(event("Cue", "cue.wav"));
+    assert!(!manager.is_level_specific("Cue"));
+    assert_eq!(manager.remove_level_specific_events(), 0);
+    assert_eq!(manager.event_count(), 1);
+}

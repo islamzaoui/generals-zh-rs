@@ -251,6 +251,8 @@ pub struct AudioEvent {
     pub max_distance: f32,
     /// Sound category.
     pub sound_type: AudioType,
+    /// Defined only for the current level (`DynamicAudioEventInfo`); deleted with the level.
+    pub level_specific: bool,
 }
 
 impl AudioEvent {
@@ -282,7 +284,15 @@ impl AudioEvent {
             min_distance: 0.0,
             max_distance: 0.0,
             sound_type: AudioType::SoundEffect,
+            level_specific: false,
         }
+    }
+
+    /// `AudioEventInfo::isLevelSpecific`: the event exists only on the current level and is
+    /// removed when the level ends (`AudioManager::removeLevelSpecificAudioEventInfos`).
+    #[must_use]
+    pub fn is_level_specific(&self) -> bool {
+        self.level_specific
     }
 
     /// `AudioEventInfo::isPermanentSound`: a looping event that never ends on its own.
