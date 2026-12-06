@@ -318,3 +318,43 @@ fn screen_fade_remains_viewport_sized_after_window_transition_finishes() {
     ui.advance_transitions(15.0);
     assert!((ui.screen_fade_alpha() - 15.0 / 29.0).abs() < 0.001);
 }
+
+
+#[test]
+fn transition_audio_side_effects_are_emitted_on_the_authored_frames() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let mut score = window("Score", WindowType::StaticText, "2500", "", "");
+    score.text_label = "2500".to_owned();
+    let layout_id = ui.load_layout(
+        &layout(vec![
+            score,
+            window("Reverse", WindowType::User, "", "", ""),
+        ]),
+        &mut recorder,
+    );
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "ScoreTick".to_owned(),
+        fire_once: true,
+        windows: vec![transition("Score", UiTransitionStyle::CountUp, 0)],
+    });
+    ui.set_transition_group("ScoreTick", true);
+    ui.advance_transitions(1.0);
+    assert_eq!(
+        ui.take_transition_events(),
+        vec![UiTransitionEvent::PlaySound("GUIScoreScreenTick")]
+    );
+
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "ReverseSound".to_owned(),
+        fire_once: false,
+        windows: vec![transition("Reverse", UiTransitionStyle::ReverseSound, 0)],
+    });
+    ui.set_transition_group("ReverseSound", true);
+    ui.reverse_transition_group("ReverseSound");
+    ui.advance_transitions(1.0);
+    assert_eq!(
+        ui.take_transition_events(),
+        vec![UiTransitionEvent::PlaySound("GUITransitionFade")]
+    );
+}
