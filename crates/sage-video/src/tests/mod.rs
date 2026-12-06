@@ -1,5 +1,6 @@
 //! Behavioural tests for the container probing, stream adapters, and player.
 
+mod parity;
 mod paths;
 
 use std::time::Duration;

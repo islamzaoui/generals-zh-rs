@@ -364,6 +364,9 @@ pub trait VideoStream {
         1.0
     }
 
+    /// Suspends or resumes this stream's audio output (the provider-notification path).
+    fn set_audio_suspended(&mut self, _suspended: bool) {}
+
     /// Closes the stream (`VideoStreamInterface::close`): no more frames or audio.
     fn close(&mut self) {}
 

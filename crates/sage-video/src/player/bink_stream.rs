@@ -40,6 +40,8 @@ pub struct BinkVideoStream {
     pending_audio: Vec<DecodedAudio>,
     /// Linear gain applied to handed-out samples (upstream `BinkSetVolume` scaling).
     audio_gain: f32,
+    /// Whether audio output is suspended (no valid audio provider right now).
+    audio_suspended: bool,
     /// Set when the stream was closed or the audio provider went away.
     closed: bool,
 }
@@ -86,6 +88,7 @@ impl BinkVideoStream {
             decoded: None,
             pending_audio: Vec::new(),
             audio_gain: 1.0,
+            audio_suspended: false,
             closed: false,
         })
     }
@@ -251,7 +254,7 @@ impl VideoStream for BinkVideoStream {
     }
 
     fn take_audio(&mut self) -> Vec<DecodedAudio> {
-        if self.closed {
+        if self.closed || self.audio_suspended {
             self.pending_audio.clear();
             return Vec::new();
         }
@@ -278,6 +281,13 @@ impl VideoStream for BinkVideoStream {
 
     fn audio_volume(&self) -> f32 {
         self.audio_gain
+    }
+
+    fn set_audio_suspended(&mut self, suspended: bool) {
+        self.audio_suspended = suspended;
+        if suspended {
+            self.pending_audio.clear();
+        }
     }
 
     fn close(&mut self) {

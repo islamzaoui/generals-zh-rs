@@ -44,6 +44,19 @@
 //!   native `FFmpeg` libraries linked (a heavy MSVC CI burden through `ffmpeg-sys-next`) and its
 //!   FFI is `unsafe`, which `sage-video` may not use (`AGENTS.md` §3 restricts `unsafe` to
 //!   `sage-platform`/`sage-render`/`sage-audio`/`game-network`; this crate forbids it).
+//!
+//! ## Surface parity notes
+//!
+//! Implemented consumers: per-stream `close()` (upstream `VideoStreamInterface::close`),
+//! list navigation (`stream_at`/`next_stream`, upstream's `next()` walk), `load()` (upstream's
+//! `load` shares `open`'s body with `BINKPRELOADALL`; here the stream retains the movie bytes),
+//! and `notify_video_player_of_new_provider` (losing the provider suspends stream audio instead
+//! of releasing a Miles handle — the `kira` mediation lives in `generals-zh`).
+//!
+//! Deferred: video inside `.wnd` windows (upstream `WindowVideoManager.cpp` has no port yet;
+//! the shell's animated-window follow-on owns it), and the Miles-specific
+//! `BinkSetSoundTrack`/`initializeBinkWithMiles` calls, which have no equivalent in the
+//! pure-Rust decoder path.
 
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]

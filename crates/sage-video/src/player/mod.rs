@@ -33,6 +33,7 @@ pub struct VideoPlayer {
     initialized: bool,
     language: String,
     mod_dir: Option<String>,
+    audio_provider_valid: bool,
 }
 
 impl Default for VideoPlayer {
@@ -54,6 +55,7 @@ impl VideoPlayer {
             initialized: true,
             language: "english".to_owned(),
             mod_dir: None,
+            audio_provider_valid: true,
         }
     }
 
@@ -234,6 +236,46 @@ impl VideoPlayer {
         self.streams.first_mut()
     }
 
+    /// The stream at `index` in open order (the list `next()` walks upstream).
+    pub fn stream_at(&mut self, index: usize) -> Option<&mut Box<dyn VideoStream>> {
+        self.streams.get_mut(index)
+    }
+
+    /// The stream after `index`, upstream's `next()` step.
+    pub fn next_stream(&mut self, index: usize) -> Option<&mut Box<dyn VideoStream>> {
+        self.streams.get_mut(index + 1)
+    }
+
+    /// Closes and removes the stream at `index`; returns whether one was there.
+    pub fn close_stream(&mut self, index: usize) -> bool {
+        if let Some(stream) = self.streams.get_mut(index) {
+            stream.close();
+        }
+        if index < self.streams.len() {
+            self.streams.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Notifies the player that the audio provider appeared or went away
+    /// (`notifyVideoPlayerOfNewProvider`): losing the provider suspends every
+    /// stream's audio (upstream releases the Miles handle and clears the Bink
+    /// sound track); regaining it resumes output at the stored volume.
+    pub fn notify_video_player_of_new_provider(&mut self, now_has_valid: bool) {
+        self.audio_provider_valid = now_has_valid;
+        for stream in &mut self.streams {
+            stream.set_audio_suspended(!now_has_valid);
+        }
+    }
+
+    /// Whether movie audio currently has a provider to play through.
+    #[must_use]
+    pub fn audio_provider_valid(&self) -> bool {
+        self.audio_provider_valid
+    }
+
     /// Closes every open stream (`closeAllStreams`).
     pub fn close_all_streams(&mut self) {
         self.streams.clear();
@@ -270,9 +312,25 @@ impl VideoPlayer {
         };
         // Upstream applies the current speech volume when a stream is created.
         stream.set_audio_volume(self.volume);
+        stream.set_audio_suspended(!self.audio_provider_valid);
         self.streams.push(stream);
         let last = self.streams.len() - 1;
         Ok(self.streams[last].as_mut())
+    }
+
+    /// Loads a movie for playback (`load`). Upstream's `load` and `open` share one body
+    /// (both pass `BINKPRELOADALL`); here the movie bytes are retained in memory by the
+    /// stream either way, so loading is opening.
+    ///
+    /// # Errors
+    ///
+    /// Propagates the [`Self::open`] errors.
+    pub fn load(
+        &mut self,
+        source: &dyn VideoSource,
+        internal_name: &str,
+    ) -> Result<&mut (dyn VideoStream + '_), VideoError> {
+        self.open(source, internal_name)
     }
 
     /// Whether a movie can be presented right now: registered, readable, and probed.
