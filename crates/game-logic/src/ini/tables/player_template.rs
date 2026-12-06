@@ -11,7 +11,7 @@
 
 use sage_ini::{IniBlock, IniDocument};
 
-use crate::ini::block::{ParseError, UnknownField, parse_block_lenient};
+use crate::ini::block::{IniBlockDef, ParseError, UnknownField, parse_block_lenient};
 
 crate::ini_block! {
     /// Typed subset of one upstream player/faction template.
