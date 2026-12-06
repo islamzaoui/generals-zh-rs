@@ -105,6 +105,23 @@ pub enum TextureError {
     /// The GPU does not support BC block compression.
     #[error("the adapter does not support BC texture compression")]
     CompressionUnavailable,
+    /// The texture is not a single-level RGBA8 image.
+    #[error("dynamic updates require a single-level RGBA8 texture")]
+    UnsupportedDynamicUpdate,
+    /// A streamed frame does not match the allocated texture dimensions.
+    #[error(
+        "dynamic frame is {width}x{height}, but the texture is {texture_width}x{texture_height}"
+    )]
+    DynamicUpdateSizeMismatch {
+        /// Incoming frame width.
+        width: u32,
+        /// Incoming frame height.
+        height: u32,
+        /// Allocated texture width.
+        texture_width: u32,
+        /// Allocated texture height.
+        texture_height: u32,
+    },
 }
 pub(super) fn pixel_bytes(width: u32, height: u32, channels: usize) -> Result<usize, TextureError> {
     if width == 0 || height == 0 {

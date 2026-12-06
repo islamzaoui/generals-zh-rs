@@ -206,6 +206,13 @@ fn sage_stream_decodes_and_presents_frames() {
     let mut buffer = VideoBuffer::new(PixelFormat::X8R8G8B8, 2, 2).unwrap();
     stream.frame_render(&mut buffer).unwrap();
     assert_eq!(buffer.pixel(1, 1), Some([0, 255, 0]));
+    assert_eq!(
+        buffer.bytes(),
+        &[
+            0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255,
+        ],
+        "X8R8G8B8 frames retain RGBA channel order and an opaque alpha byte",
+    );
     assert!(!stream.is_finished(), "the last frame is still on screen");
     stream.frame_next();
     assert!(stream.is_finished());

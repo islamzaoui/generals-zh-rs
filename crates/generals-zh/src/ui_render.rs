@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use game_client::{GameClientRenderer, GameClientUi, PreparedMeshSubmission, UiSpriteBatch};
 use sage_render::{
-    GpuMesh, MeshDraw, RenderLighting, RenderPassKind, RenderScene, W3dAnimationRef,
-    evaluate_pose,
+    GpuMesh, MeshDraw, RenderLighting, RenderPassKind, RenderScene, SpriteBatch, SpriteQuad,
+    W3dAnimationRef, evaluate_pose,
 };
 use tracing::error;
 use winit::dpi::PhysicalSize;
@@ -169,6 +169,77 @@ pub(super) fn render_empty_scene(
         },
     ) {
         error!(%failure, "Empty game-client frame submission failed");
+        failed.store(true, Ordering::Release);
+    }
+}
+
+/// Reserved texture key for the current decoded movie frame.
+pub(crate) const VIDEO_FRAME_TEXTURE_KEY: &str = "__ui/video-frame";
+
+/// Presents a decoded movie frame as a letterboxed full-screen sprite.
+pub(super) fn render_video_frame(
+    renderer: &mut GameClientRenderer,
+    size: PhysicalSize<u32>,
+    elapsed: f32,
+    frame: &sage_video::VideoFrame,
+    assets: &UiImageAssets,
+    failed: &AtomicBool,
+) {
+    let Some(texture) = assets.texture(VIDEO_FRAME_TEXTURE_KEY) else {
+        return;
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let (viewport_width, viewport_height) = (size.width.max(1) as f32, size.height.max(1) as f32);
+    #[allow(clippy::cast_precision_loss)]
+    let (frame_width, frame_height) = (frame.width.max(1) as f32, frame.height.max(1) as f32);
+    let scale = (viewport_width / frame_width).min(viewport_height / frame_height);
+    let draw_width = frame_width * scale;
+    let draw_height = frame_height * scale;
+    let position = [
+        (viewport_width - draw_width) * 0.5,
+        (viewport_height - draw_height) * 0.5,
+    ];
+
+    let mut batch = SpriteBatch::default();
+    if let Err(failure) = batch.push(SpriteQuad {
+        position,
+        size: [draw_width, draw_height],
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        color: [1.0, 1.0, 1.0, 1.0],
+    }) {
+        error!(%failure, "Could not build the movie presentation quad");
+        failed.store(true, Ordering::Release);
+        return;
+    }
+    let mesh = match batch.upload(renderer.renderer(), viewport_width, viewport_height) {
+        Ok(mesh) => mesh,
+        Err(failure) => {
+            error!(%failure, "Could not upload the movie presentation quad");
+            failed.store(true, Ordering::Release);
+            return;
+        }
+    };
+    let sprites = [MeshDraw {
+        mesh: &mesh,
+        texture: Some(texture),
+        texture_set: None,
+        shader: None,
+        stage_count: 0,
+    }];
+    if let Err(failure) = renderer.render(
+        [0.0, 0.0, 0.0, 1.0],
+        &RenderScene {
+            opaque: &[],
+            terrain: &[],
+            shadows: &[],
+            water: &[],
+            sprites: &sprites,
+            time_seconds: elapsed,
+            lighting: RenderLighting::default(),
+        },
+    ) {
+        error!(%failure, "Movie frame presentation failed");
         failed.store(true, Ordering::Release);
     }
 }

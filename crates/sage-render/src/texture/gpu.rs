@@ -240,6 +240,64 @@ impl GpuTexture {
             bind_group,
         })
     }
+    /// Replaces the pixels of an existing single-level RGBA8 texture.
+    ///
+    /// The texture allocation and bind group remain stable, so frame streaming does not
+    /// allocate a new GPU texture for every decoded image.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the texture format, dimensions, or pixel byte count do not match.
+    pub fn update_rgba8(
+        &self,
+        queue: &wgpu::Queue,
+        width: u32,
+        height: u32,
+        pixels: &[u8],
+    ) -> Result<(), TextureError> {
+        if self.texture.format() != wgpu::TextureFormat::Rgba8UnormSrgb
+            || self.texture.mip_level_count() != 1
+        {
+            return Err(TextureError::UnsupportedDynamicUpdate);
+        }
+        let size = self.texture.size();
+        if width != size.width || height != size.height {
+            return Err(TextureError::DynamicUpdateSizeMismatch {
+                width,
+                height,
+                texture_width: size.width,
+                texture_height: size.height,
+            });
+        }
+        let expected = pixel_bytes(width, height, 4)?;
+        if pixels.len() != expected {
+            return Err(TextureError::InvalidDataLength {
+                expected,
+                actual: pixels.len(),
+            });
+        }
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        Ok(())
+    }
+
     /// Returns the underlying wgpu texture.
     #[must_use]
     pub fn texture(&self) -> &wgpu::Texture {
