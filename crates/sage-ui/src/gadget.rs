@@ -15,7 +15,7 @@ pub use combo_box::{ComboBoxConfig, ComboBoxItem};
 pub use entry_field::{EntryFieldConfig, EntryFilter};
 pub use tab_control::{MAX_TAB_PANES, TabControlConfig, TabEdge, TabOrientation};
 pub use input::{GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage};
-pub use list_box::ListBoxConfig;
+pub use list_box::{ListBoxCell, ListBoxConfig};
 
 use combo_box::ComboBoxState;
 use entry_field::EntryFieldState;
