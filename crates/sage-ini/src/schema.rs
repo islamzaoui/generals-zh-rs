@@ -242,6 +242,11 @@ macro_rules! field_table {
     };
 }
 
+const CONTROL_BAR_SCHEME_FIELDS: &[FieldParse] = field_table! {
+    Text: "Side", "GenArrow";
+    Coord2: "ScreenCreationRes";
+};
+
 const WATER_SET_FIELDS: &[FieldParse] = field_table! {
     Text: "SkyTexture", "WaterTexture";
     Rgba:
@@ -364,6 +369,13 @@ const BLOCK_SCHEMAS: &[BlockSchema] = &[
         token: "Rank",
         fields: RANK_FIELDS,
         allow_unknown_fields: false,
+    },
+    BlockSchema {
+        // The full upstream scheme contains image-part and animation declarations. These three
+        // fields drive scheme selection and ControlBarArrow; retain the other fields losslessly.
+        token: "ControlBarScheme",
+        fields: CONTROL_BAR_SCHEME_FIELDS,
+        allow_unknown_fields: true,
     },
     // These top-level parser callbacks are game/domain specific; retain entries losslessly until
     // their full model objects and callback handlers are ported.
