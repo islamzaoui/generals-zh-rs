@@ -309,7 +309,7 @@ impl PlatformEventHandler for ClientApplication {
         self.focused = focused;
         self.audio.set_focused(focused);
         if focused {
-            self.video.regain_focus();
+            self.video.player_mut().regain_focus();
         } else {
             self.video.player_mut().lose_focus();
         }
