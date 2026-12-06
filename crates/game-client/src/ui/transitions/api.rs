@@ -2,10 +2,7 @@
 
 use sage_ui::WindowId;
 
-use super::{
-    TransitionHandler, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
-    UiTransitionVisual,
-};
+use super::{UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual};
 use super::super::GameClientUi;
 
 impl GameClientUi {
