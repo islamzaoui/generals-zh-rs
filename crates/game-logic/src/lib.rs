@@ -8,6 +8,7 @@ pub mod data_chunk;
 pub mod dict;
 pub mod ini;
 pub mod player;
+pub mod sides_list;
 pub mod launch;
 pub mod xfer;
 
@@ -19,6 +20,7 @@ pub use dict::{DICT_MAX_LEN, Dict, DictDataType, DictError, DictValue};
 pub use ini::tables::player_template::{
     PlayerTemplateDefinition, PlayerTemplateError, PlayerTemplateRecord, PlayerTemplateStore,
 };
+pub use sides_list::{SideInfo, SidesList, SidesListError, SidesListKeys, TeamInfo};
 pub use player::{MAX_PLAYER_COUNT, PlayerIdentity, PlayerIndex, PlayerRoster, PlayerRosterError, PlayerType};
 pub use launch::{
     CommandLine, CommandLineError, GameData, GlobalData, LaunchOverrides, OptionPreferences,
