@@ -46,7 +46,10 @@ fn upload_ui_meshes(
         if batch.quad_count() == 0 {
             continue;
         }
-        if texture.as_deref().is_some_and(|path| assets.texture(path).is_none()) {
+        if texture
+            .as_deref()
+            .is_some_and(|path| assets.texture(path).is_none())
+        {
             continue;
         }
         uploaded.push(UploadedUiBatch {
@@ -57,15 +60,15 @@ fn upload_ui_meshes(
     Ok(uploaded)
 }
 
-fn mesh_draws<'a>(
-    batches: &'a [UploadedUiBatch],
-    assets: &'a UiImageAssets,
-) -> Vec<MeshDraw<'a>> {
+fn mesh_draws<'a>(batches: &'a [UploadedUiBatch], assets: &'a UiImageAssets) -> Vec<MeshDraw<'a>> {
     batches
         .iter()
         .map(|batch| MeshDraw {
             mesh: &batch.mesh,
-            texture: batch.texture.as_deref().and_then(|path| assets.texture(path)),
+            texture: batch
+                .texture
+                .as_deref()
+                .and_then(|path| assets.texture(path)),
             texture_set: None,
             shader: None,
             stage_count: 0,

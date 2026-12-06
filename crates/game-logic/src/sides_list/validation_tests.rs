@@ -43,9 +43,7 @@ fn team(name: &str, owner: &str, singleton: bool, keys: SidesListKeys) -> Dict {
 fn validation_adds_neutral_side_and_default_singleton_teams() {
     let keys = keys();
     let mut sides = SidesList::new();
-    sides
-        .add_side(&side("PlyrAmerica", "", "", keys))
-        .unwrap();
+    sides.add_side(&side("PlyrAmerica", "", "", keys)).unwrap();
 
     assert!(sides.validate_sides(keys).unwrap());
     assert_eq!(sides.sides().len(), 2);
@@ -76,17 +74,11 @@ fn validation_repairs_allies_enemies_default_teams_and_invalid_team_owners() {
     let keys = keys();
     let mut sides = SidesList::new();
     sides
-        .add_side(&side(
-            "Alice",
-            "Alice Bob Missing",
-            "Ghost Bob",
-            keys,
-        ))
+        .add_side(&side("Alice", "Alice Bob Missing", "Ghost Bob", keys))
         .unwrap();
     sides.add_side(&side("Bob", "", "", keys)).unwrap();
 
-    sides
-        .add_team(&team("teamAlice", "WrongOwner", false, keys));
+    sides.add_team(&team("teamAlice", "WrongOwner", false, keys));
     sides.add_team(&team("Bob", "Alice", true, keys));
     sides.add_team(&team("orphan", "Ghost", false, keys));
 
@@ -116,9 +108,11 @@ fn validation_repairs_allies_enemies_default_teams_and_invalid_team_owners() {
             .to_string(),
         "Alice"
     );
-    assert!(sides.teams()[default_team]
-        .dict()
-        .get_bool(keys.team_is_singleton));
+    assert!(
+        sides.teams()[default_team]
+            .dict()
+            .get_bool(keys.team_is_singleton)
+    );
     let orphan = sides.find_team_index("orphan", keys.team_name).unwrap();
     assert_eq!(
         sides.teams()[orphan]

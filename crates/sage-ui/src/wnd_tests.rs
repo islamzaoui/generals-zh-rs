@@ -45,7 +45,10 @@ fn version_two_without_layout_block_keeps_first_window() {
     assert!(layout.windows[0].status.contains(WindowStatus::ACTIVE));
     assert_eq!(layout.defaults.enabled_color, WindowColor::Rgb(40, 50, 60));
     assert_eq!(
-        layout.windows[0].font.as_ref().map(|font| font.name.as_str()),
+        layout.windows[0]
+            .font
+            .as_ref()
+            .map(|font| font.name.as_str()),
         Some("Arial")
     );
 }
@@ -54,7 +57,10 @@ fn version_two_without_layout_block_keeps_first_window() {
 fn nested_child_blocks_preserve_grandchildren_and_later_siblings() {
     let layout = parse_layout(NESTED_LAYOUT, 1600, 1200).expect("valid layout");
     let root = &layout.windows[0];
-    assert_eq!((root.rect.x, root.rect.y, root.rect.width, root.rect.height), (20, 40, 200, 200));
+    assert_eq!(
+        (root.rect.x, root.rect.y, root.rect.width, root.rect.height),
+        (20, 40, 200, 200)
+    );
     assert_eq!(root.children.len(), 2);
 
     let first = &root.children[0];
@@ -137,12 +143,24 @@ fn wnd_color_and_draw_data_fields_accept_tabs_and_newlines() {
     let layout = parse_layout(source, 20, 20).expect("tab-separated attributes");
     let window = &layout.windows[0];
     let text = window.text_colors.expect("text colors");
-    assert_eq!(text.enabled, crate::window_style::ColorRgba::new(1, 2, 3, 4));
-    assert_eq!(text.hilite_border, crate::window_style::ColorRgba::new(21, 22, 23, 24));
+    assert_eq!(
+        text.enabled,
+        crate::window_style::ColorRgba::new(1, 2, 3, 4)
+    );
+    assert_eq!(
+        text.hilite_border,
+        crate::window_style::ColorRgba::new(21, 22, 23, 24)
+    );
     assert_eq!(window.enabled_draw.len(), 1);
     assert_eq!(window.enabled_draw[0].image, "NoImage");
-    assert_eq!(window.enabled_draw[0].color, crate::window_style::ColorRgba::new(10, 20, 30, 40));
-    assert_eq!(window.enabled_draw[0].border_color, crate::window_style::ColorRgba::new(50, 60, 70, 80));
+    assert_eq!(
+        window.enabled_draw[0].color,
+        crate::window_style::ColorRgba::new(10, 20, 30, 40)
+    );
+    assert_eq!(
+        window.enabled_draw[0].border_color,
+        crate::window_style::ColorRgba::new(50, 60, 70, 80)
+    );
 }
 
 #[test]

@@ -53,9 +53,7 @@ impl WindowMsgHandledType {
 impl From<WindowCallbackResult> for WindowMsgHandledType {
     fn from(result: WindowCallbackResult) -> Self {
         match result {
-            WindowCallbackResult::Handled | WindowCallbackResult::WantsFocus(true) => {
-                Self::Handled
-            }
+            WindowCallbackResult::Handled | WindowCallbackResult::WantsFocus(true) => Self::Handled,
             WindowCallbackResult::Ignored | WindowCallbackResult::WantsFocus(false) => {
                 Self::Ignored
             }

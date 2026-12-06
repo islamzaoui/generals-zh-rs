@@ -22,14 +22,14 @@ pub use dict::{DICT_MAX_LEN, Dict, DictDataType, DictError, DictValue};
 pub use ini::tables::player_template::{
     PlayerTemplateDefinition, PlayerTemplateError, PlayerTemplateRecord, PlayerTemplateStore,
 };
-pub use player::{
-    MAX_PLAYER_COUNT, PlayerIdentity, PlayerIndex, PlayerRoster, PlayerRosterError, PlayerType,
-};
-pub use sides_list::{SideInfo, SidesList, SidesListError, SidesListKeys, TeamInfo};
 pub use launch::{
     CommandLine, CommandLineError, GameData, GlobalData, LaunchOverrides, OptionPreferences,
     PreferenceFile, PreferencesError, Resolution, UserPreferences,
 };
+pub use player::{
+    MAX_PLAYER_COUNT, PlayerIdentity, PlayerIndex, PlayerRoster, PlayerRosterError, PlayerType,
+};
+pub use sides_list::{SideInfo, SidesList, SidesListError, SidesListKeys, TeamInfo};
 pub use xfer::{
     NameSource, Snapshot, Xfer, XferBlockSize, XferCrc, XferError, XferLoad, XferMode, XferSave,
     XferVersion,

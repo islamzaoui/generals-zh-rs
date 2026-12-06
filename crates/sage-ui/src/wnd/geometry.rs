@@ -1,10 +1,17 @@
 //! Screen-rect parsing and display scaling for `.wnd` files (split out of `wnd.rs`).
 use super::{ScreenRect, WndError};
 
-pub(super) fn parse_screen_rect(value: &str, display_width: i32, display_height: i32) -> Result<ScreenRect, WndError> {
+pub(super) fn parse_screen_rect(
+    value: &str,
+    display_width: i32,
+    display_height: i32,
+) -> Result<ScreenRect, WndError> {
     let mut numbers: Vec<i32> = Vec::new();
     let mut labels: Vec<String> = Vec::new();
-    for piece in value.split([',', ':', ' ', '\t', '\n', '\r', '=']).filter(|piece| !piece.is_empty()) {
+    for piece in value
+        .split([',', ':', ' ', '\t', '\n', '\r', '='])
+        .filter(|piece| !piece.is_empty())
+    {
         if let Ok(number) = piece.parse::<i32>() {
             numbers.push(number);
         } else {
@@ -45,4 +52,3 @@ pub(super) fn scale(value: i32, display: i32, creation: i32) -> i32 {
     let scaled = i64::from(value) * i64::from(display) / i64::from(creation);
     i32::try_from(scaled).unwrap_or(if scaled < 0 { i32::MIN } else { i32::MAX })
 }
-

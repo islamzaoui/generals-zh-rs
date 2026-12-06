@@ -142,11 +142,15 @@ impl PlayerTemplateStore {
     pub fn from_document(document: &IniDocument) -> Result<Self, PlayerTemplateError> {
         let mut store = Self::default();
         for block in document.blocks_of_kind(PlayerTemplateDefinition::BLOCK) {
-            let name = block.name.clone().ok_or_else(|| PlayerTemplateError::MissingName {
-                path: block.source.clone(),
-                line: block.line,
-            })?;
-            let (definition, unknown_fields) = parse_block_lenient::<PlayerTemplateDefinition>(block)?;
+            let name = block
+                .name
+                .clone()
+                .ok_or_else(|| PlayerTemplateError::MissingName {
+                    path: block.source.clone(),
+                    line: block.line,
+                })?;
+            let (definition, unknown_fields) =
+                parse_block_lenient::<PlayerTemplateDefinition>(block)?;
             let record = PlayerTemplateRecord {
                 name: name.clone(),
                 definition,

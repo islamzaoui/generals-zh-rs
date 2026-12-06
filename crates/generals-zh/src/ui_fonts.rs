@@ -8,11 +8,9 @@ use std::{
 
 use game_client::GameClientUi;
 use sage_ini::{IniPreprocessor, parse_document, parse_preprocessed};
-use sage_ui::ini::language::GlobalLanguage;
 use sage_platform::PlatformFontRasterizer;
-use sage_ui::{
-    FontConfiguration, FontKey, FontLibrary, FontSpec, ResolutionFontSizeMethod,
-};
+use sage_ui::ini::language::GlobalLanguage;
+use sage_ui::{FontConfiguration, FontKey, FontLibrary, FontSpec, ResolutionFontSizeMethod};
 use sage_vfs::VirtualFileSystem;
 use tracing::{debug, warn};
 
@@ -84,15 +82,11 @@ impl UiFontAssets {
             characters.extend(label.chars());
             characters.extend(window.definition().tooltip_label.chars());
 
-            let spec = window
-                .definition()
-                .font
-                .as_ref()
-                .or_else(|| {
-                    ui.window_manager()
-                        .layout_defaults(window.layout())
-                        .and_then(|defaults| defaults.font.as_ref())
-                });
+            let spec = window.definition().font.as_ref().or_else(|| {
+                ui.window_manager()
+                    .layout_defaults(window.layout())
+                    .and_then(|defaults| defaults.font.as_ref())
+            });
             if let Some(spec) = spec {
                 if let Some(key) = resolve_font_key(spec, &configuration, size) {
                     required.insert(key);
@@ -110,26 +104,21 @@ impl UiFontAssets {
             let registration = (key.face.clone(), key.bold);
             if !registered.contains(&registration) {
                 let Some(bytes) = find_font_bytes(vfs, &key.face, key.bold, &configuration) else {
-                    warn!(face = key.face, bold = key.bold, "No font file found for UI face");
+                    warn!(
+                        face = key.face,
+                        bold = key.bold,
+                        "No font file found for UI face"
+                    );
                     continue;
                 };
-                if let Err(failure) =
-                    rasterizer.register_font_bytes(&key.face, key.bold, bytes)
-                {
+                if let Err(failure) = rasterizer.register_font_bytes(&key.face, key.bold, bytes) {
                     warn!(face = key.face, %failure, "Could not register UI font face");
                     continue;
                 }
                 registered.insert(registration);
             }
 
-            match library.load(
-                key.clone(),
-                &characters,
-                &mut rasterizer,
-                2048,
-                2048,
-                1,
-            ) {
+            match library.load(key.clone(), &characters, &mut rasterizer, 2048, 2048, 1) {
                 Ok(_) => loaded.push(key),
                 Err(failure) => {
                     warn!(face = key.face, size = key.point_size, %failure, "Could not build UI glyph atlas");
@@ -162,7 +151,11 @@ impl UiFontAssets {
     }
 
     /// Uploads all prepared font atlases for the current renderer/device.
-    pub fn upload_gpu(&self, renderer: &game_client::GameClientRenderer, images: &mut UiImageAssets) {
+    pub fn upload_gpu(
+        &self,
+        renderer: &game_client::GameClientRenderer,
+        images: &mut UiImageAssets,
+    ) {
         for key in &self.keys {
             let Some(atlas) = self.library.get(key) else {
                 continue;
@@ -248,9 +241,7 @@ fn find_matching_vfs_font(vfs: &VirtualFileSystem, face: &str, bold: bool) -> Op
     let wanted = normalize_face(face);
     let mut candidates = vfs
         .virtual_paths()
-        .filter(|path| {
-            path.ends_with(".ttf") || path.ends_with(".otf") || path.ends_with(".ttc")
-        })
+        .filter(|path| path.ends_with(".ttf") || path.ends_with(".otf") || path.ends_with(".ttc"))
         .collect::<Vec<_>>();
     candidates.sort_by_key(|path| {
         let filename = Path::new(path)
@@ -290,14 +281,18 @@ fn system_font_candidates(face: &str, bold: bool) -> Vec<PathBuf> {
         } else {
             "/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf"
         }));
-        paths.push(PathBuf::from("/System/Library/Fonts/Supplemental/Times New Roman.ttf"));
+        paths.push(PathBuf::from(
+            "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+        ));
     } else if name.contains("arial") || name.contains("helvetica") {
         paths.push(PathBuf::from(if bold {
             "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"
         } else {
             "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"
         }));
-        paths.push(PathBuf::from("/System/Library/Fonts/Supplemental/Arial.ttf"));
+        paths.push(PathBuf::from(
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+        ));
     }
     paths.push(PathBuf::from(if bold {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"

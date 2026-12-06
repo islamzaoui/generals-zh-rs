@@ -1,7 +1,10 @@
 //! Focus, modal ownership, hit-testing, and input routing for the retained window tree.
 
+use super::{
+    GwmMessage, WindowCallbackDispatcher, WindowCallbackResult, WindowId, WindowManager,
+    WindowManagerError, WindowStatus, WindowSystemMessage,
+};
 use gwm::gwm_message_data;
-use super::{WindowManager, WindowId, WindowStatus, WindowCallbackDispatcher, WindowManagerError, WindowSystemMessage, GwmMessage, WindowCallbackResult};
 
 mod event;
 mod gwm;
@@ -32,7 +35,10 @@ impl WindowManager {
     /// Returns [`WindowManagerError::UnknownWindow`] if `id` is not owned by this
     /// manager, or [`WindowManagerError::ModalWindowMustBeRoot`] if it has a parent.
     pub fn set_modal(&mut self, id: WindowId) -> Result<(), WindowManagerError> {
-        let window = self.windows.get(&id).ok_or(WindowManagerError::UnknownWindow(id))?;
+        let window = self
+            .windows
+            .get(&id)
+            .ok_or(WindowManagerError::UnknownWindow(id))?;
         if window.parent.is_some() {
             return Err(WindowManagerError::ModalWindowMustBeRoot(id));
         }
@@ -102,7 +108,10 @@ impl WindowManager {
         dispatcher: &mut D,
     ) -> Result<bool, WindowManagerError> {
         if let Some(id) = target {
-            let window = self.windows.get(&id).ok_or(WindowManagerError::UnknownWindow(id))?;
+            let window = self
+                .windows
+                .get(&id)
+                .ok_or(WindowManagerError::UnknownWindow(id))?;
             if window.definition.status.contains(WindowStatus::NOFOCUS) {
                 return Ok(false);
             }
@@ -120,10 +129,12 @@ impl WindowManager {
             if let Some(window) = self.windows.get_mut(&previous) {
                 window.definition.status.remove(WindowStatus::ACTIVE);
             }
-            let callback = self.windows.get(&previous).map_or_else(
-                String::new,
-                |window| window.definition.callbacks.system.clone(),
-            );
+            let callback = self
+                .windows
+                .get(&previous)
+                .map_or_else(String::new, |window| {
+                    window.definition.callbacks.system.clone()
+                });
             self.dispatch_system(
                 previous,
                 &callback,
@@ -141,11 +152,16 @@ impl WindowManager {
         let mut accepted = false;
         let mut accepted_window = id;
         while let Some(window_id) = current {
-            let parent = self.windows.get(&window_id).and_then(|window| window.parent);
-            let callback = self.windows.get(&window_id).map_or_else(
-                String::new,
-                |window| window.definition.callbacks.system.clone(),
-            );
+            let parent = self
+                .windows
+                .get(&window_id)
+                .and_then(|window| window.parent);
+            let callback = self
+                .windows
+                .get(&window_id)
+                .map_or_else(String::new, |window| {
+                    window.definition.callbacks.system.clone()
+                });
             let legacy = self.dispatch_system(
                 window_id,
                 &callback,
@@ -258,7 +274,9 @@ impl WindowManager {
             if !status_matches(status, required, forbidden)
                 || self.is_hidden(*root)
                 || !self.is_enabled(*root)
-                || !self.bounds(*root).is_some_and(|bounds| bounds.contains(point))
+                || !self
+                    .bounds(*root)
+                    .is_some_and(|bounds| bounds.contains(point))
             {
                 continue;
             }
@@ -293,7 +311,9 @@ impl WindowManager {
         if !status_matches(window.definition.status, required, forbidden)
             || self.is_hidden(root)
             || !self.is_enabled(root)
-            || !self.bounds(root).is_some_and(|bounds| bounds.contains(point))
+            || !self
+                .bounds(root)
+                .is_some_and(|bounds| bounds.contains(point))
         {
             return None;
         }
@@ -308,7 +328,9 @@ impl WindowManager {
         for child in &window.children {
             if self.is_hidden(*child)
                 || !self.is_enabled(*child)
-                || !self.bounds(*child).is_some_and(|bounds| bounds.contains(point))
+                || !self
+                    .bounds(*child)
+                    .is_some_and(|bounds| bounds.contains(point))
             {
                 continue;
             }
@@ -362,10 +384,12 @@ impl WindowManager {
             return;
         }
         if let Some(previous) = self.mouse_region {
-            let callback = self.windows.get(&previous).map_or_else(
-                String::new,
-                |window| window.definition.callbacks.system.clone(),
-            );
+            let callback = self
+                .windows
+                .get(&previous)
+                .map_or_else(String::new, |window| {
+                    window.definition.callbacks.system.clone()
+                });
             self.dispatch_system(
                 previous,
                 &callback,
@@ -377,10 +401,12 @@ impl WindowManager {
         }
         self.mouse_region = target;
         if let Some(current) = target {
-            let callback = self.windows.get(&current).map_or_else(
-                String::new,
-                |window| window.definition.callbacks.system.clone(),
-            );
+            let callback = self
+                .windows
+                .get(&current)
+                .map_or_else(String::new, |window| {
+                    window.definition.callbacks.system.clone()
+                });
             self.dispatch_system(
                 current,
                 &callback,

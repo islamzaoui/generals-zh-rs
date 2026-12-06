@@ -16,11 +16,11 @@ use std::time::Duration;
 
 use game_client::UiTransitionEvent;
 use sage_audio::ini::AudioEventInfo;
-use sage_ini::parse_document;
 use sage_audio::{
     Affiliation, AudioClip, AudioControls, AudioEvent, AudioListener, AudioManager, AudioMixer,
     AudioPriority, AudioRequest, AudioType, KiraMixer, MuteReasons, RecordingMixer, SoundTypes,
 };
+use sage_ini::parse_document;
 use sage_vfs::VirtualFileSystem;
 use tracing::{info, warn};
 
@@ -305,15 +305,15 @@ impl LauncherAudio {
     }
 
     /// Plays sound effects emitted by the WND transition scheduler.
-    pub fn play_transition_events(
-        &mut self,
-        events: impl IntoIterator<Item = UiTransitionEvent>,
-    ) {
+    pub fn play_transition_events(&mut self, events: impl IntoIterator<Item = UiTransitionEvent>) {
         for event in events {
             match event {
                 UiTransitionEvent::PlaySound(name) => {
                     if !self.play_named(name) {
-                        tracing::debug!(event = name, "WND transition sound event has no playable clip");
+                        tracing::debug!(
+                            event = name,
+                            "WND transition sound event has no playable clip"
+                        );
                     }
                 }
             }

@@ -1,7 +1,7 @@
 use super::super::*;
 use crate::{
-    window_style::ColorRgba,
     window_manager::{WindowBounds, WindowPoint},
+    window_style::ColorRgba,
     window_style::{WindowCallbacks, WindowStatus, WindowStyle, WindowType},
     wnd::{ScreenRect, WindowDefinition},
 };
@@ -53,13 +53,16 @@ fn list_box_add_remove_clear_and_capacity_are_checked() {
     gadget.set_list_box_config(config(2, 2)).expect("config");
     assert_eq!(gadget.add_list_box_item("one"), Ok(0));
     assert_eq!(gadget.add_list_box_item("two"), Ok(1));
-    assert_eq!(gadget.add_list_box_item("three"), Err(GadgetError::ListBoxFull));
     assert_eq!(
-        gadget.remove_list_box_item(0),
-        Ok("one".to_owned())
+        gadget.add_list_box_item("three"),
+        Err(GadgetError::ListBoxFull)
     );
+    assert_eq!(gadget.remove_list_box_item(0), Ok("one".to_owned()));
     assert_eq!(gadget.list_box_items(), Some(&["two".to_owned()][..]));
-    assert_eq!(gadget.remove_list_box_item(8), Err(GadgetError::InvalidListBoxIndex(8)));
+    assert_eq!(
+        gadget.remove_list_box_item(8),
+        Err(GadgetError::InvalidListBoxIndex(8))
+    );
     gadget.clear_list_box().expect("clear");
     assert_eq!(gadget.list_box_items(), Some(&[][..]));
 }
@@ -67,19 +70,23 @@ fn list_box_add_remove_clear_and_capacity_are_checked() {
 #[test]
 fn list_box_auto_purge_preserves_selection_and_scroll_indices() {
     let mut gadget = list_box();
-    gadget.set_list_box_config(ListBoxConfig {
-        max_entries: 2,
-        visible_rows: 1,
-        row_height: 10,
-        auto_scroll: true,
-        auto_purge: true,
-        multi_select: false,
-        force_select: false,
-    }).expect("purge config");
+    gadget
+        .set_list_box_config(ListBoxConfig {
+            max_entries: 2,
+            visible_rows: 1,
+            row_height: 10,
+            auto_scroll: true,
+            auto_purge: true,
+            multi_select: false,
+            force_select: false,
+        })
+        .expect("purge config");
     gadget.add_list_box_item("one").expect("one");
     gadget.add_list_box_item("two").expect("two");
     assert_eq!(gadget.list_box_scroll_offset(), Some(1));
-    gadget.select_list_box_item(Some(1), false).expect("select second");
+    gadget
+        .select_list_box_item(Some(1), false)
+        .expect("select second");
     gadget.add_list_box_item("three").expect("three");
     assert_eq!(
         gadget.list_box_items(),
@@ -92,24 +99,34 @@ fn list_box_auto_purge_preserves_selection_and_scroll_indices() {
 #[test]
 fn list_box_multi_selection_and_force_select_are_enforced() {
     let mut gadget = list_box();
-    gadget.set_list_box_config(ListBoxConfig {
-        max_entries: 4,
-        visible_rows: 4,
-        row_height: 10,
-        auto_scroll: false,
-        auto_purge: false,
-        multi_select: true,
-        force_select: true,
-    }).expect("multi-select config");
+    gadget
+        .set_list_box_config(ListBoxConfig {
+            max_entries: 4,
+            visible_rows: 4,
+            row_height: 10,
+            auto_scroll: false,
+            auto_purge: false,
+            multi_select: true,
+            force_select: true,
+        })
+        .expect("multi-select config");
     for item in ["one", "two", "three"] {
         gadget.add_list_box_item(item).expect("append");
     }
-    gadget.select_list_box_item(Some(0), false).expect("select zero");
-    gadget.select_list_box_item(Some(1), true).expect("select one");
+    gadget
+        .select_list_box_item(Some(0), false)
+        .expect("select zero");
+    gadget
+        .select_list_box_item(Some(1), true)
+        .expect("select one");
     assert_eq!(gadget.list_box_selection(), Some(vec![0, 1]));
-    gadget.select_list_box_item(Some(1), true).expect("toggle one");
+    gadget
+        .select_list_box_item(Some(1), true)
+        .expect("toggle one");
     assert_eq!(gadget.list_box_selection(), Some(vec![0]));
-    gadget.select_list_box_item(None, false).expect("force selected");
+    gadget
+        .select_list_box_item(None, false)
+        .expect("force selected");
     assert_eq!(gadget.list_box_selection(), Some(vec![0]));
 }
 
@@ -212,16 +229,13 @@ fn list_box_rejects_invalid_geometry_and_selection_indices() {
 #[test]
 fn list_box_supports_percentage_columns_colored_cells_and_row_reindexing() {
     let mut gadget = list_box();
-    gadget.set_list_box_column_widths(&[35, 65]).expect("two columns");
+    gadget
+        .set_list_box_column_widths(&[35, 65])
+        .expect("two columns");
     gadget.add_list_box_item("player one").expect("first row");
     gadget.add_list_box_item("player two").expect("second row");
     gadget
-        .set_list_box_cell_text(
-            0,
-            1,
-            "USA",
-            Some(ColorRgba::new(120, 200, 255, 255)),
-        )
+        .set_list_box_cell_text(0, 1, "USA", Some(ColorRgba::new(120, 200, 255, 255)))
         .expect("write second column");
     assert_eq!(gadget.list_box_column_widths(), Some(&[35, 65][..]));
     assert_eq!(gadget.list_box_cell(0, 0).unwrap().text, "player one");

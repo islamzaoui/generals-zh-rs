@@ -14,12 +14,10 @@ pub fn load_and_register(vfs: &VirtualFileSystem, ui: &mut GameClientUi) -> usiz
         .virtual_paths()
         .filter(|path| {
             path.ends_with(".ini")
-                && path
-                    .split('/')
-                    .any(|component| {
-                        component.eq_ignore_ascii_case("windowtransitions")
-                            || component.eq_ignore_ascii_case("windowtransitions.ini")
-                    })
+                && path.split('/').any(|component| {
+                    component.eq_ignore_ascii_case("windowtransitions")
+                        || component.eq_ignore_ascii_case("windowtransitions.ini")
+                })
         })
         .map(str::to_owned)
         .collect::<Vec<_>>();
@@ -34,21 +32,18 @@ pub fn load_and_register(vfs: &VirtualFileSystem, ui: &mut GameClientUi) -> usiz
             }
         };
         let source = String::from_utf8_lossy(&bytes);
-        let expanded = match IniPreprocessor::default().preprocess_with_loader(
-            &path,
-            &source,
-            |include| {
+        let expanded =
+            match IniPreprocessor::default().preprocess_with_loader(&path, &source, |include| {
                 vfs.read(include)
                     .map(|bytes| bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
                     .map_err(|failure| failure.to_string())
-            },
-        ) {
-            Ok(expanded) => expanded,
-            Err(failure) => {
-                warn!(path, %failure, "Could not preprocess WindowTransitions INI");
-                continue;
-            }
-        };
+            }) {
+                Ok(expanded) => expanded,
+                Err(failure) => {
+                    warn!(path, %failure, "Could not preprocess WindowTransitions INI");
+                    continue;
+                }
+            };
         let roots = match parse_nested(&expanded.source) {
             Ok(roots) => roots,
             Err(failure) => {
@@ -61,7 +56,11 @@ pub fn load_and_register(vfs: &VirtualFileSystem, ui: &mut GameClientUi) -> usiz
                 continue;
             }
             let Some(name) = root.name.as_ref() else {
-                warn!(path, line = root.line, "Skipping unnamed WindowTransitions group");
+                warn!(
+                    path,
+                    line = root.line,
+                    "Skipping unnamed WindowTransitions group"
+                );
                 continue;
             };
             match parse_group(name.clone(), &root) {
@@ -84,9 +83,7 @@ fn parse_group(name: String, root: &NestedBlock) -> Result<UiTransitionGroupDefi
         .entry("FireOnce")
         .and_then(|entry| entry.values.first())
         .is_some_and(|value| {
-            value.eq_ignore_ascii_case("yes")
-                || value.eq_ignore_ascii_case("true")
-                || value == "1"
+            value.eq_ignore_ascii_case("yes") || value.eq_ignore_ascii_case("true") || value == "1"
         });
     let mut windows = Vec::new();
     for child in &root.children {
@@ -95,17 +92,18 @@ fn parse_group(name: String, root: &NestedBlock) -> Result<UiTransitionGroupDefi
         }
         let window_name = field(child, "WinName")
             .ok_or_else(|| format!("Window block at line {} has no WinName", child.line))?;
-        let style_name = field(child, "Style")
-            .ok_or_else(|| format!("Window {window_name:?} has no Style"))?;
-        let style = UiTransitionStyle::from_name(&style_name)
-            .ok_or_else(|| format!("Window {window_name:?} uses unknown transition style {style_name:?}"))?;
+        let style_name =
+            field(child, "Style").ok_or_else(|| format!("Window {window_name:?} has no Style"))?;
+        let style = UiTransitionStyle::from_name(&style_name).ok_or_else(|| {
+            format!("Window {window_name:?} uses unknown transition style {style_name:?}")
+        })?;
         let frame_delay = field(child, "FrameDelay").map_or(Ok(0), |value| {
-        let delay = value
-            .parse::<i32>()
-            .map_err(|failure| format!("Window {window_name:?} has invalid FrameDelay {value:?}: {failure}"))?;
-        u32::try_from(delay.max(0))
-            .map_err(|_| format!("Window {window_name:?} has invalid FrameDelay {value:?}"))
-    })?;
+            let delay = value.parse::<i32>().map_err(|failure| {
+                format!("Window {window_name:?} has invalid FrameDelay {value:?}: {failure}")
+            })?;
+            u32::try_from(delay.max(0))
+                .map_err(|_| format!("Window {window_name:?} has invalid FrameDelay {value:?}"))
+        })?;
         windows.push(UiTransitionWindowDefinition {
             window_name,
             style,
@@ -133,12 +131,10 @@ mod tests {
     #[test]
     fn window_transition_filename_component_is_matched_case_insensitively() {
         let path = "data/ini/WindowTransitions.ini";
-        assert!(
-            path.split('/').any(|component| {
-                component.eq_ignore_ascii_case("windowtransitions")
-                    || component.eq_ignore_ascii_case("windowtransitions.ini")
-            })
-        );
+        assert!(path.split('/').any(|component| {
+            component.eq_ignore_ascii_case("windowtransitions")
+                || component.eq_ignore_ascii_case("windowtransitions.ini")
+        }));
     }
 
     #[test]

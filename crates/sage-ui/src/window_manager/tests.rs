@@ -32,9 +32,7 @@ impl WindowCallbackDispatcher for Recorder {
             return WindowCallbackResult::Ignored;
         }
         self.events.push(Event::System(window, message));
-        if message == WindowSystemMessage::FocusChanged(true)
-            && self.focus_accept == Some(window)
-        {
+        if message == WindowSystemMessage::FocusChanged(true) && self.focus_accept == Some(window) {
             WindowCallbackResult::WantsFocus(true)
         } else {
             WindowCallbackResult::Ignored
@@ -159,7 +157,10 @@ fn loading_layout_builds_owned_tree_and_runs_init_after_create() {
     let (manager, id, root_id) = load_one(root, &mut recorder);
     let child_id = manager.window(root_id).expect("root").children()[0];
 
-    assert_eq!(manager.window(child_id).expect("child").parent(), Some(root_id));
+    assert_eq!(
+        manager.window(child_id).expect("child").parent(),
+        Some(root_id)
+    );
     assert_eq!(manager.window(child_id).expect("child").layout(), id);
     assert_eq!(manager.find_window("root:child"), Some(child_id));
     assert_eq!(
@@ -182,7 +183,12 @@ fn bounds_accumulate_parent_relative_coordinates() {
 
     assert_eq!(
         manager.bounds(child_id),
-        Some(WindowBounds { x: 110, y: 70, width: 30, height: 40 })
+        Some(WindowBounds {
+            x: 110,
+            y: 70,
+            width: 30,
+            height: 40
+        })
     );
     assert!(!manager.is_hidden(root_id));
     assert!(manager.is_enabled(child_id));
@@ -199,18 +205,30 @@ fn hit_testing_prefers_frontmost_child_and_respects_ancestor_state() {
     let topmost = children[0];
 
     assert_eq!(
-        manager.hit_test(WindowPoint::new(20, 20), WindowStatus::empty(), WindowStatus::empty()),
+        manager.hit_test(
+            WindowPoint::new(20, 20),
+            WindowStatus::empty(),
+            WindowStatus::empty()
+        ),
         Some(topmost)
     );
     manager.set_hidden(root_id, true).expect("hide root");
     assert_eq!(
-        manager.hit_test(WindowPoint::new(20, 20), WindowStatus::empty(), WindowStatus::empty()),
+        manager.hit_test(
+            WindowPoint::new(20, 20),
+            WindowStatus::empty(),
+            WindowStatus::empty()
+        ),
         None
     );
     manager.set_hidden(root_id, false).expect("show root");
     manager.set_enabled(root_id, false).expect("disable root");
     assert_eq!(
-        manager.hit_test(WindowPoint::new(20, 20), WindowStatus::empty(), WindowStatus::empty()),
+        manager.hit_test(
+            WindowPoint::new(20, 20),
+            WindowStatus::empty(),
+            WindowStatus::empty()
+        ),
         None
     );
 }
@@ -230,7 +248,12 @@ fn draw_order_groups_roots_and_reverses_siblings() {
         "draw",
     );
     let below = with_callbacks(
-        definition("Below", (0, 0, 20, 20), enabled() | WindowStatus::BELOW, vec![]),
+        definition(
+            "Below",
+            (0, 0, 20, 20),
+            enabled() | WindowStatus::BELOW,
+            vec![],
+        ),
         "",
         "",
         "draw",
@@ -247,7 +270,12 @@ fn draw_order_groups_roots_and_reverses_siblings() {
         "draw",
     );
     let above = with_callbacks(
-        definition("Above", (0, 0, 20, 20), enabled() | WindowStatus::ABOVE, vec![]),
+        definition(
+            "Above",
+            (0, 0, 20, 20),
+            enabled() | WindowStatus::ABOVE,
+            vec![],
+        ),
         "",
         "",
         "draw",
@@ -258,14 +286,38 @@ fn draw_order_groups_roots_and_reverses_siblings() {
     let order = manager.draw_order();
 
     assert_eq!(order.len(), 4);
-    assert_eq!(manager.window(order[0]).expect("below").definition().name, "Below");
-    assert_eq!(manager.window(order[1]).expect("first child").definition().name, "FirstChild");
-    assert_eq!(manager.window(order[2]).expect("second child").definition().name, "SecondChild");
-    assert_eq!(manager.window(order[3]).expect("above").definition().name, "Above");
+    assert_eq!(
+        manager.window(order[0]).expect("below").definition().name,
+        "Below"
+    );
+    assert_eq!(
+        manager
+            .window(order[1])
+            .expect("first child")
+            .definition()
+            .name,
+        "FirstChild"
+    );
+    assert_eq!(
+        manager
+            .window(order[2])
+            .expect("second child")
+            .definition()
+            .name,
+        "SecondChild"
+    );
+    assert_eq!(
+        manager.window(order[3]).expect("above").definition().name,
+        "Above"
+    );
     recorder.events.clear();
     manager.draw(&mut recorder);
     assert_eq!(
-        recorder.events.iter().filter(|event| matches!(event, Event::Draw(_))).count(),
+        recorder
+            .events
+            .iter()
+            .filter(|event| matches!(event, Event::Draw(_)))
+            .count(),
         4
     );
 }
@@ -355,7 +407,9 @@ fn unloading_layout_runs_shutdown_then_releases_all_windows() {
     let (mut manager, layout_id, root_id) = load_one(root, &mut recorder);
     recorder.events.clear();
 
-    manager.destroy_layout(layout_id, &mut recorder).expect("unload layout");
+    manager
+        .destroy_layout(layout_id, &mut recorder)
+        .expect("unload layout");
     assert!(manager.window(root_id).is_some());
     manager.update(&mut recorder);
     assert!(manager.window(root_id).is_none());

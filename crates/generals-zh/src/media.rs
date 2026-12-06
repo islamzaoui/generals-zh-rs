@@ -13,8 +13,8 @@
 //! Audio startup lives in [`crate::media_audio`]; [`start_media`] starts both from one call site so
 //! the process entry point runs the real subsystems.
 
-use sage_ini::parse_document;
 use game_logic::launch::{CommandLine, OptionPreferences};
+use sage_ini::parse_document;
 use sage_vfs::VirtualFileSystem;
 use sage_video::ini::Video as VideoRecord;
 use sage_video::{ClipKind, VideoEntry, VideoPlayer, VideoSource};
@@ -250,9 +250,8 @@ mod tests {
         let (path, text) = first_existing(&vfs, &crate::media_audio::AUDIO_INI_CANDIDATES)
             .expect("mounted sound-effect table");
         let document = sage_ini::parse_ini(&text, &path).expect("tokenize sound effects");
-        let records =
-            parse_document::<sage_audio::ini::AudioEventInfo>(&document)
-                .expect("parse sound effects");
+        let records = parse_document::<sage_audio::ini::AudioEventInfo>(&document)
+            .expect("parse sound effects");
         assert_eq!(records.len(), 1);
         assert!((records[0].value.volume - 0.8).abs() < 1e-6);
 

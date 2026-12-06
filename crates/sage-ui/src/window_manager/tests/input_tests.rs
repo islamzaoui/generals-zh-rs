@@ -29,7 +29,9 @@ fn input_bubbles_from_child_to_parent_until_handled() {
     recorder.input_handled = Some(root_id);
 
     assert!(manager.process_mouse(
-        MouseEvent::Moved { position: WindowPoint::new(10, 10) },
+        MouseEvent::Moved {
+            position: WindowPoint::new(10, 10)
+        },
         &mut recorder
     ));
     let inputs: Vec<_> = recorder
@@ -70,7 +72,11 @@ fn focus_negotiates_through_parent_and_rejects_nofocus_windows() {
     recorder.focus_accept = Some(root_id);
     recorder.events.clear();
 
-    assert!(manager.set_focus(Some(child_id), &mut recorder).expect("focus request"));
+    assert!(
+        manager
+            .set_focus(Some(child_id), &mut recorder)
+            .expect("focus request")
+    );
     assert_eq!(manager.keyboard_focus(), Some(child_id));
     assert_eq!(
         manager.set_focus(Some(no_focus_id), &mut recorder),
@@ -109,12 +115,16 @@ fn mouse_capture_routes_outside_bounds_and_rejects_a_second_owner() {
     );
     recorder.input_handled = Some(captured);
     assert!(manager.process_mouse(
-        MouseEvent::Moved { position: WindowPoint::new(300, 300) },
+        MouseEvent::Moved {
+            position: WindowPoint::new(300, 300)
+        },
         &mut recorder
     ));
     assert_eq!(manager.release_mouse(captured), Ok(true));
     assert!(!manager.process_mouse(
-        MouseEvent::Moved { position: WindowPoint::new(300, 300) },
+        MouseEvent::Moved {
+            position: WindowPoint::new(300, 300)
+        },
         &mut recorder
     ));
 }
@@ -133,7 +143,11 @@ fn modal_stack_restricts_hit_testing_and_deduplicates_entries() {
     manager.set_modal(modal).expect("re-promote modal root");
     assert_eq!(manager.modal_window(), Some(modal));
     assert_eq!(
-        manager.hit_test(WindowPoint::new(10, 10), WindowStatus::empty(), WindowStatus::empty()),
+        manager.hit_test(
+            WindowPoint::new(10, 10),
+            WindowStatus::empty(),
+            WindowStatus::empty()
+        ),
         Some(modal)
     );
     assert_eq!(manager.unset_modal(modal), Ok(true));
@@ -161,17 +175,31 @@ fn tab_navigation_wraps_and_modal_state_suspends_traversal() {
     let mut recorder = Recorder::default();
     let (mut manager, _, root_id) = load_one(root, &mut recorder);
     let children = manager.window(root_id).expect("root").children().to_vec();
-    manager.register_tab_order(&[children[2], children[1], children[0]]).expect("tab order");
+    manager
+        .register_tab_order(&[children[2], children[1], children[0]])
+        .expect("tab order");
     recorder.focus_accept = Some(root_id);
 
     assert!(manager.focus_next(false, &mut recorder).expect("first tab"));
     assert_eq!(manager.keyboard_focus(), Some(children[2]));
-    assert!(manager.focus_next(false, &mut recorder).expect("second tab"));
+    assert!(
+        manager
+            .focus_next(false, &mut recorder)
+            .expect("second tab")
+    );
     assert_eq!(manager.keyboard_focus(), Some(children[1]));
-    assert!(manager.focus_next(true, &mut recorder).expect("previous tab"));
+    assert!(
+        manager
+            .focus_next(true, &mut recorder)
+            .expect("previous tab")
+    );
     assert_eq!(manager.keyboard_focus(), Some(children[2]));
     manager.set_modal(root_id).expect("modal root");
-    assert!(!manager.focus_next(false, &mut recorder).expect("modal tab suppression"));
+    assert!(
+        !manager
+            .focus_next(false, &mut recorder)
+            .expect("modal tab suppression")
+    );
 }
 
 #[test]
@@ -197,7 +225,11 @@ fn modal_window_must_be_a_root_and_focus_keys_bubble() {
         Err(WindowManagerError::ModalWindowMustBeRoot(child_id))
     );
     recorder.focus_accept = Some(root_id);
-    assert!(manager.set_focus(Some(child_id), &mut recorder).expect("focus"));
+    assert!(
+        manager
+            .set_focus(Some(child_id), &mut recorder)
+            .expect("focus")
+    );
     recorder.input_handled = Some(root_id);
     recorder.events.clear();
     assert!(manager.process_key(65, 1, &mut recorder));
@@ -212,4 +244,3 @@ fn modal_window_must_be_a_root_and_focus_keys_bubble() {
         .collect();
     assert_eq!(input_ids, vec![child_id, root_id]);
 }
-

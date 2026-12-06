@@ -4,7 +4,7 @@
 //! `ControlBarScheme::init` in the pinned upstream `GameClient` implementation. Image-part and
 //! animation sub-blocks remain in their parsed fields until their rendering consumers are ported.
 
-use crate::{IniError, IniDocument, IniValue, ParsedField, ParsedIniBlock, SchemaRegistry};
+use crate::{IniDocument, IniError, IniValue, ParsedField, ParsedIniBlock, SchemaRegistry};
 
 /// Control-bar artwork and dimensions selected for a player side.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,16 +71,17 @@ impl ControlBarSchemeDefinition {
     /// # Errors
     ///
     /// Returns an error for the wrong block type, missing name, or malformed typed fields.
-    pub fn from_parsed_block(
-        block: &ParsedIniBlock,
-    ) -> Result<Self, ControlBarSchemeError> {
+    pub fn from_parsed_block(block: &ParsedIniBlock) -> Result<Self, ControlBarSchemeError> {
         if block.kind != "ControlBarScheme" {
             return Err(ControlBarSchemeError::WrongBlock(block.kind.clone()));
         }
-        let name = block.name.clone().ok_or_else(|| ControlBarSchemeError::MissingName {
-            path: block.source.clone(),
-            line: block.line,
-        })?;
+        let name = block
+            .name
+            .clone()
+            .ok_or_else(|| ControlBarSchemeError::MissingName {
+                path: block.source.clone(),
+                line: block.line,
+            })?;
         let mut side = String::new();
         let mut screen_creation_resolution = None;
         let mut gen_arrow = None;
@@ -100,7 +101,9 @@ impl ControlBarSchemeDefinition {
                 },
                 "ScreenCreationRes" => match &field.value {
                     IniValue::Coord2(value)
-                        if value.iter().all(|dimension| dimension.is_finite() && *dimension > 0.0) =>
+                        if value
+                            .iter()
+                            .all(|dimension| dimension.is_finite() && *dimension > 0.0) =>
                     {
                         screen_creation_resolution = Some(*value);
                     }
@@ -272,6 +275,9 @@ mod tests {
             "ControlBarScheme.ini",
         )
         .unwrap_err();
-        assert!(matches!(error, ControlBarSchemeError::InvalidResolution { .. }));
+        assert!(matches!(
+            error,
+            ControlBarSchemeError::InvalidResolution { .. }
+        ));
     }
 }

@@ -31,15 +31,19 @@ impl TransitionHandler {
     ) -> Option<TransitionGroupState> {
         self.definitions
             .get(&name.to_ascii_lowercase())
-            .map(|definition| TransitionGroupState::new(definition, manager, control_bar_arrow_image))
+            .map(|definition| {
+                TransitionGroupState::new(definition, manager, control_bar_arrow_image)
+            })
     }
 
     fn collect_visibility_changes(&mut self) {
         if let Some(current) = self.current.as_mut() {
-            self.visibility_changes.append(&mut current.visibility_changes);
+            self.visibility_changes
+                .append(&mut current.visibility_changes);
         }
         if let Some(pending) = self.pending.as_mut() {
-            self.visibility_changes.append(&mut pending.visibility_changes);
+            self.visibility_changes
+                .append(&mut pending.visibility_changes);
         }
     }
 
@@ -169,7 +173,8 @@ impl TransitionHandler {
         self.draw_current = self.current.clone();
         let finished_fire_once = if let Some(current) = self.current.as_mut() {
             current.update(delta_frames);
-            self.visibility_changes.append(&mut current.visibility_changes);
+            self.visibility_changes
+                .append(&mut current.visibility_changes);
             self.events.append(&mut current.events);
             current.is_finished() && current.fire_once
         } else {
@@ -184,7 +189,10 @@ impl TransitionHandler {
         if finished_fire_once {
             self.current = None;
         }
-        if self.current.as_ref().is_some_and(TransitionGroupState::is_finished)
+        if self
+            .current
+            .as_ref()
+            .is_some_and(TransitionGroupState::is_finished)
             && self.pending.is_some()
         {
             self.current = self.pending.take();
@@ -211,9 +219,7 @@ impl TransitionHandler {
             .draw_current
             .as_ref()
             .zip(self.draw_secondary.as_ref())
-            .is_some_and(|(current, secondary)| {
-                current.name.eq_ignore_ascii_case(&secondary.name)
-            });
+            .is_some_and(|(current, secondary)| current.name.eq_ignore_ascii_case(&secondary.name));
         if !secondary_is_same_group {
             if let Some(group) = self.draw_secondary.as_ref() {
                 group.append_visuals(&mut self.visuals);

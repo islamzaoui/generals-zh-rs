@@ -6,10 +6,7 @@ use game_client::GameClientRenderer;
 use sage_video::{PixelFormat, VideoBuffer, VideoError, VideoFrame, VideoPlayer};
 use tracing::warn;
 
-use crate::{
-    ui_assets::UiImageAssets,
-    ui_render::VIDEO_FRAME_TEXTURE_KEY,
-};
+use crate::{ui_assets::UiImageAssets, ui_render::VIDEO_FRAME_TEXTURE_KEY};
 
 /// Owns the open movie and the last decoded frame shown by the shell.
 pub(crate) struct VideoPresentation {
@@ -104,9 +101,7 @@ impl VideoPresentation {
         }
     }
 
-    fn decode_ready_frame(
-        &mut self,
-    ) -> Result<Option<(String, VideoFrame)>, (String, VideoError)> {
+    fn decode_ready_frame(&mut self) -> Result<Option<(String, VideoFrame)>, (String, VideoError)> {
         let Some(stream) = self.player.first_stream() else {
             return Ok(None);
         };

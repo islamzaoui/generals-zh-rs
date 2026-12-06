@@ -1,7 +1,7 @@
 //! Main Menu WND loading, dropdown routing, and destination layout stack.
 
 use game_client::GameClientUi;
-use sage_ui::{GameText, WindowStatus, WindowStyle, WindowLayoutId};
+use sage_ui::{GameText, WindowLayoutId, WindowStatus, WindowStyle};
 use sage_vfs::VirtualFileSystem;
 use winit::dpi::PhysicalSize;
 
@@ -29,7 +29,10 @@ pub fn load_main_menu_layout(
         return;
     };
     let transition_groups = crate::ui_transitions::load_and_register(vfs, ui);
-    tracing::info!(transition_groups, "Registered WindowTransitions for the Main Menu");
+    tracing::info!(
+        transition_groups,
+        "Registered WindowTransitions for the Main Menu"
+    );
     transition_set(ui, "MainMenuDefaultMenuLogoFade", true);
     transition_set(ui, "MainMenuDefaultMenu", false);
     callbacks.main_menu_root = ui
@@ -118,48 +121,41 @@ pub fn apply_main_menu_commands(
             MainMenuCommand::SelectNetwork => {
                 transition_reverse(ui, "MainMenuMultiPlayerMenuTransitionToNext");
                 push_destination_layout(
-                "Menus/LanLobbyMenu.wnd",
-                vfs,
-                ui,
-                callbacks,
-                size,
-                game_text,
+                    "Menus/LanLobbyMenu.wnd",
+                    vfs,
+                    ui,
+                    callbacks,
+                    size,
+                    game_text,
                 );
-            },
+            }
             MainMenuCommand::SelectSkirmish => {
                 transition_remove(ui, "MainMenuFactionSkirmish");
                 transition_reverse(ui, "MainMenuSinglePlayerMenuBackSkirmish");
                 push_destination_layout(
-                "Menus/SkirmishGameOptionsMenu.wnd",
-                vfs,
-                ui,
-                callbacks,
-                size,
-                game_text,
+                    "Menus/SkirmishGameOptionsMenu.wnd",
+                    vfs,
+                    ui,
+                    callbacks,
+                    size,
+                    game_text,
                 );
-            },
+            }
             MainMenuCommand::SelectReplay => {
                 transition_reverse(ui, "MainMenuLoadReplayMenuBackTransition");
                 push_destination_layout(
-                "Menus/ReplayMenu.wnd",
-                vfs,
-                ui,
-                callbacks,
-                size,
-                game_text,
+                    "Menus/ReplayMenu.wnd",
+                    vfs,
+                    ui,
+                    callbacks,
+                    size,
+                    game_text,
                 );
-            },
+            }
             MainMenuCommand::SelectLoadGame => {
                 transition_reverse(ui, "MainMenuLoadReplayMenuBackTransition");
-                push_destination_layout(
-                "Menus/SaveLoad.wnd",
-                vfs,
-                ui,
-                callbacks,
-                size,
-                game_text,
-                );
-            },
+                push_destination_layout("Menus/SaveLoad.wnd", vfs, ui, callbacks, size, game_text);
+            }
             MainMenuCommand::SelectCredits => {
                 transition_reverse(ui, "MainMenuDefaultMenu");
                 push_destination_layout(
@@ -259,7 +255,10 @@ fn push_destination_layout(
         refresh_tab_order(ui, callbacks);
         tracing::info!(path, "Opened destination WND layout");
     } else {
-        tracing::warn!(path, "Destination WND layout is absent or invalid in the mounted assets");
+        tracing::warn!(
+            path,
+            "Destination WND layout is absent or invalid in the mounted assets"
+        );
     }
 }
 

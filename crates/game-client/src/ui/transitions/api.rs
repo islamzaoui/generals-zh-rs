@@ -2,8 +2,10 @@
 
 use sage_ui::WindowId;
 
-use super::{ControlBarArrowImage, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual};
 use super::super::GameClientUi;
+use super::{
+    ControlBarArrowImage, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
+};
 
 impl GameClientUi {
     /// Sets or clears the mapped GenArrow image from the active ControlBarScheme.
@@ -67,13 +69,19 @@ impl GameClientUi {
                 }
             }
         }
-        self.transitions.set_group(name, immediate, &self.windows, self.control_bar_arrow_image.as_ref());
+        self.transitions.set_group(
+            name,
+            immediate,
+            &self.windows,
+            self.control_bar_arrow_image.as_ref(),
+        );
         self.apply_transition_visibility_changes();
     }
 
     /// Reverses the active group, cancels a pending group, or replays a group in reverse.
     pub fn reverse_transition_group(&mut self, name: &str) {
-        self.transitions.reverse_group(name, &self.windows, self.control_bar_arrow_image.as_ref());
+        self.transitions
+            .reverse_group(name, &self.windows, self.control_bar_arrow_image.as_ref());
         self.apply_transition_visibility_changes();
     }
 
@@ -100,12 +108,9 @@ impl GameClientUi {
         self.transitions
             .visuals
             .iter()
-            .filter_map(|(window, visual)| {
-                visual.main_menu_grow.map(|_| *window)
-            })
+            .filter_map(|(window, visual)| visual.main_menu_grow.map(|_| *window))
             .collect()
     }
-
 
     /// Returns windows that own an active full-screen ControlBarArrow overlay.
     pub(crate) fn control_bar_arrow_windows(&self) -> Vec<WindowId> {

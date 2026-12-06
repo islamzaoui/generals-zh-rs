@@ -75,10 +75,7 @@ impl PlayerIdentity {
     /// copies Side and BaseSide, copies its observer flag, and marks observers dead at start,
     /// matching Player::init.
     #[must_use]
-    pub fn from_template(
-        index: PlayerIndex,
-        template: Option<&PlayerTemplateRecord>,
-    ) -> Self {
+    pub fn from_template(index: PlayerIndex, template: Option<&PlayerTemplateRecord>) -> Self {
         match template {
             Some(template) => {
                 let observer = template.definition.observer;
@@ -166,11 +163,10 @@ impl PlayerRoster {
         index: usize,
         template: Option<&PlayerTemplateRecord>,
     ) -> Result<(), PlayerRosterError> {
-        let player_index =
-            PlayerIndex::new(index).ok_or(PlayerRosterError::IndexOutOfRange {
-                index,
-                max: MAX_PLAYER_COUNT,
-            })?;
+        let player_index = PlayerIndex::new(index).ok_or(PlayerRosterError::IndexOutOfRange {
+            index,
+            max: MAX_PLAYER_COUNT,
+        })?;
         self.slots[index] = Some(PlayerIdentity::from_template(player_index, template));
         Ok(())
     }
@@ -281,7 +277,10 @@ mod tests {
         assert_eq!(roster.get(1).unwrap().side, "China");
         assert_eq!(roster.get(4).unwrap().side, "America");
         assert_eq!(
-            roster.iter().map(|player| player.index.get()).collect::<Vec<_>>(),
+            roster
+                .iter()
+                .map(|player| player.index.get())
+                .collect::<Vec<_>>(),
             [1, 4]
         );
 

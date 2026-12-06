@@ -272,7 +272,8 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             WindowEvent::RedrawRequested => self.handler.redraw_requested(window),
             _ => {}
         }
-        self.handler.window_event_with_loop(event_loop, window, &event);
+        self.handler
+            .window_event_with_loop(event_loop, window, &event);
         if matches!(event, WindowEvent::CloseRequested) {
             event_loop.exit();
         }

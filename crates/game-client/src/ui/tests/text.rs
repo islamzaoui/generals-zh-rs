@@ -42,10 +42,11 @@ fn WND_labels_are_batched_from_registered_glyph_atlases() {
         )
         .expect("build text batches");
     assert_eq!(batches.len(), 1);
-    assert!(batches[0]
-        .texture
-        .as_deref()
-        .is_some_and(|texture| texture.starts_with("__ui_fonts/")));
+    assert!(
+        batches[0]
+            .texture
+            .as_deref()
+            .is_some_and(|texture| texture.starts_with("__ui_fonts/"))
+    );
     assert_eq!(batches[0].batch.quad_count(), 5);
 }
-

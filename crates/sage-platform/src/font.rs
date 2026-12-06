@@ -70,11 +70,7 @@ impl PlatformFontRasterizer {
 }
 
 impl GlyphRasterizer for PlatformFontRasterizer {
-    fn rasterize(
-        &mut self,
-        key: &FontKey,
-        characters: &[char],
-    ) -> Result<RasterizedFont, String> {
+    fn rasterize(&mut self, key: &FontKey, characters: &[char]) -> Result<RasterizedFont, String> {
         let face = normalize_face(&key.face);
         let font = self
             .faces
@@ -151,8 +147,16 @@ mod tests {
     #[test]
     fn registry_rejects_empty_face_and_invalid_font_bytes() {
         let mut rasterizer = PlatformFontRasterizer::new();
-        assert!(rasterizer.register_font_bytes("  ", false, vec![1, 2, 3]).is_err());
-        assert!(rasterizer.register_font_bytes("Example", false, vec![1, 2, 3]).is_err());
+        assert!(
+            rasterizer
+                .register_font_bytes("  ", false, vec![1, 2, 3])
+                .is_err()
+        );
+        assert!(
+            rasterizer
+                .register_font_bytes("Example", false, vec![1, 2, 3])
+                .is_err()
+        );
         assert!(rasterizer.is_empty());
     }
 

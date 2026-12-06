@@ -52,7 +52,6 @@ fn sprite_batch_emits_six_indices_per_quad() {
     assert_eq!(batch.indices.len(), 6);
 }
 
-
 #[test]
 fn sprite_batch_accepts_rotated_atlas_uvs() {
     let mut batch = SpriteBatch::default();
@@ -86,7 +85,9 @@ fn sprite_batch_rejects_non_finite_corner_uvs() {
         uv_max: [1.0, 1.0],
         color: [1.0; 4],
     };
-    assert!(batch
-        .push_with_uvs(quad, [[0.0, 0.0], [f32::NAN, 0.0], [0.0, 1.0], [1.0, 1.0]])
-        .is_err());
+    assert!(
+        batch
+            .push_with_uvs(quad, [[0.0, 0.0], [f32::NAN, 0.0], [0.0, 1.0], [1.0, 1.0]])
+            .is_err()
+    );
 }

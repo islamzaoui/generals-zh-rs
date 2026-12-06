@@ -17,9 +17,15 @@ pub mod window_transition;
 mod tests;
 
 pub use anim2d::{Anim2DMode, Anim2DTemplateDefinition};
-pub use challenge_generals::{ChallengeGenerals, GeneralPersonaDefinition, parse_challenge_generals};
+pub use challenge_generals::{
+    ChallengeGenerals, GeneralPersonaDefinition, parse_challenge_generals,
+};
 pub use header_template::HeaderTemplateDefinition;
 pub use language::GlobalLanguage;
 pub use mapped_image::MappedImageDefinition;
-pub use shell_menu_scheme::{ShellMenuScheme, ShellMenuSchemeImage, ShellMenuSchemeLine, parse_shell_menu_schemes};
-pub use window_transition::{TransitionWindowDefinition, WindowTransitionGroup, parse_window_transitions};
+pub use shell_menu_scheme::{
+    ShellMenuScheme, ShellMenuSchemeImage, ShellMenuSchemeLine, parse_shell_menu_schemes,
+};
+pub use window_transition::{
+    TransitionWindowDefinition, WindowTransitionGroup, parse_window_transitions,
+};

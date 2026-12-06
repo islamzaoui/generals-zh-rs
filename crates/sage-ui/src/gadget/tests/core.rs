@@ -58,14 +58,15 @@ fn push_button_selects_on_release_by_default_and_on_down_when_configured() {
         enabled(),
         WindowStyle::empty(),
     ));
-    assert_eq!(button
-        .handle_input(
+    assert_eq!(
+        button.handle_input(
             GadgetInput::LeftButtonDown {
                 position: WindowPoint::new(20, 20),
             },
             bounds,
-        )
-        , Vec::<GadgetMessage>::new());
+        ),
+        Vec::<GadgetMessage>::new()
+    );
     assert_eq!(
         button.handle_input(
             GadgetInput::LeftButtonUp {
@@ -90,14 +91,15 @@ fn push_button_selects_on_release_by_default_and_on_down_when_configured() {
         ),
         vec![GadgetMessage::Selected]
     );
-    assert_eq!(on_down
-        .handle_input(
+    assert_eq!(
+        on_down.handle_input(
             GadgetInput::LeftButtonUp {
                 position: WindowPoint::new(20, 20),
             },
             bounds,
-        )
-        , Vec::<GadgetMessage>::new());
+        ),
+        Vec::<GadgetMessage>::new()
+    );
 }
 
 #[test]
@@ -193,14 +195,15 @@ fn radio_button_selects_once_and_requires_explicit_group_for_exclusivity() {
         vec![GadgetMessage::Selected]
     );
     assert_eq!(gadget.is_radio_selected(), Some(true));
-    assert_eq!(gadget
-        .handle_input(
+    assert_eq!(
+        gadget.handle_input(
             GadgetInput::LeftButtonUp {
                 position: WindowPoint::new(20, 20),
             },
             bounds,
-        )
-        , Vec::<GadgetMessage>::new());
+        ),
+        Vec::<GadgetMessage>::new()
+    );
 }
 
 #[test]
@@ -277,13 +280,9 @@ fn slider_setters_validate_ranges_and_clamp_positions() {
         gadget.set_slider_range(8, 2),
         Err(GadgetError::InvalidSliderRange { min: 8, max: 2 })
     );
-    gadget
-        .set_slider_range(20, 30)
-        .expect("valid slider range");
+    gadget.set_slider_range(20, 30).expect("valid slider range");
     assert_eq!(gadget.slider_values(), Some((20, 30, 20)));
-    gadget
-        .set_slider_position(99)
-        .expect("set slider position");
+    gadget.set_slider_position(99).expect("set slider position");
     assert_eq!(gadget.slider_values(), Some((20, 30, 30)));
 }
 
@@ -296,8 +295,14 @@ fn progress_bar_accepts_only_upstream_percentage_range() {
     ));
     gadget.set_progress(75).expect("set progress");
     assert_eq!(gadget.progress(), Some(75));
-    assert_eq!(gadget.set_progress(101), Err(GadgetError::InvalidProgress(101)));
-    assert_eq!(gadget.set_progress(-1), Err(GadgetError::InvalidProgress(-1)));
+    assert_eq!(
+        gadget.set_progress(101),
+        Err(GadgetError::InvalidProgress(101))
+    );
+    assert_eq!(
+        gadget.set_progress(-1),
+        Err(GadgetError::InvalidProgress(-1))
+    );
     assert_eq!(gadget.progress(), Some(75));
 }
 
@@ -324,7 +329,10 @@ fn manager_enforces_radio_exclusivity_by_group_and_screen() {
         &layout(vec![first_definition, second_definition]),
         &mut NoopDispatcher,
     );
-    let roots = manager.layout_roots(layout_id).expect("layout roots").to_vec();
+    let roots = manager
+        .layout_roots(layout_id)
+        .expect("layout roots")
+        .to_vec();
     let first = roots[0];
     let second = roots[1];
     manager
@@ -352,8 +360,14 @@ fn manager_enforces_radio_exclusivity_by_group_and_screen() {
         )
         .expect("radio input");
     assert_eq!(messages, vec![GadgetMessage::Selected]);
-    assert_eq!(manager.gadget(first).unwrap().is_radio_selected(), Some(false));
-    assert_eq!(manager.gadget(second).unwrap().is_radio_selected(), Some(true));
+    assert_eq!(
+        manager.gadget(first).unwrap().is_radio_selected(),
+        Some(false)
+    );
+    assert_eq!(
+        manager.gadget(second).unwrap().is_radio_selected(),
+        Some(true)
+    );
 }
 
 #[test]
@@ -367,16 +381,18 @@ fn disabled_windows_ignore_input_but_allow_programmatic_state_updates() {
     let layout_id = manager.load_layout(&layout(vec![window]), &mut NoopDispatcher);
     let id = manager.layout_roots(layout_id).expect("layout roots")[0];
 
-    assert_eq!(manager
-        .process_gadget_input(
-            id,
-            GadgetInput::Key {
-                key: GadgetKey::Activate,
-                state: GadgetKeyState::Down,
-            },
-        )
-        .expect("ignored key")
-        , Vec::<GadgetMessage>::new());
+    assert_eq!(
+        manager
+            .process_gadget_input(
+                id,
+                GadgetInput::Key {
+                    key: GadgetKey::Activate,
+                    state: GadgetKeyState::Down,
+                },
+            )
+            .expect("ignored key"),
+        Vec::<GadgetMessage>::new()
+    );
     manager
         .gadget_mut(id)
         .expect("checkbox")

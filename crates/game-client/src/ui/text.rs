@@ -4,7 +4,10 @@ use std::borrow::Cow;
 
 use super::{GameClientUi, UiSpriteBatch, controls, sprites};
 use sage_render::RenderError;
-use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, MappedImageCollection, TextLayoutOptions, WindowBounds, WindowColor, WindowId, WindowStatus};
+use sage_ui::{
+    ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, MappedImageCollection,
+    TextLayoutOptions, WindowBounds, WindowColor, WindowId, WindowStatus,
+};
 
 impl GameClientUi {
     /// Builds a retained WND batch and appends viewport-sized transition overlays.
@@ -32,10 +35,7 @@ impl GameClientUi {
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [0.0, 0.0],
-                [
-                    display_size[0].max(1) as f32,
-                    display_size[1].max(1) as f32,
-                ],
+                [display_size[0].max(1) as f32, display_size[1].max(1) as f32],
                 ColorRgba::new(0, 0, 0, 255),
                 alpha,
             )?;
@@ -193,21 +193,12 @@ impl GameClientUi {
                 status.contains(WindowStatus::ONE_LINE),
             )?;
         }
-        controls::append_control_visuals(
-            self,
-            &mut batches,
-            fonts,
-            configuration,
-            display_size,
-        )?;
+        controls::append_control_visuals(self, &mut batches, fonts, configuration, display_size)?;
         append_tooltips(self, &mut batches, fonts, configuration, display_size)?;
         self.append_screen_fade_overlay(&mut batches, display_size)?;
         Ok(batches)
     }
-
-
 }
-
 
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn append_tooltips(
@@ -230,11 +221,9 @@ fn append_tooltips(
     for id in ui.windows.draw_order() {
         if !ui.tooltip_ready(
             id,
-            ui.windows
-                .window(id)
-                .map_or(0, |window| {
-                    u32::try_from(window.definition().tooltip_delay.max(0)).unwrap_or(u32::MAX)
-                }),
+            ui.windows.window(id).map_or(0, |window| {
+                u32::try_from(window.definition().tooltip_delay.max(0)).unwrap_or(u32::MAX)
+            }),
         ) {
             continue;
         }
@@ -285,7 +274,13 @@ fn append_tooltips(
             transition.opacity,
         )?;
         let border = ColorRgba::new(150, 164, 176, 255);
-        sprites::push_ui_rect_with_opacity(batches, [x as f32, y as f32], [width as f32, 1.0], border, transition.opacity)?;
+        sprites::push_ui_rect_with_opacity(
+            batches,
+            [x as f32, y as f32],
+            [width as f32, 1.0],
+            border,
+            transition.opacity,
+        )?;
         sprites::push_ui_rect_with_opacity(
             batches,
             [x as f32, (y + height - 1) as f32],
@@ -293,7 +288,13 @@ fn append_tooltips(
             border,
             transition.opacity,
         )?;
-        sprites::push_ui_rect_with_opacity(batches, [x as f32, y as f32], [1.0, height as f32], border, transition.opacity)?;
+        sprites::push_ui_rect_with_opacity(
+            batches,
+            [x as f32, y as f32],
+            [1.0, height as f32],
+            border,
+            transition.opacity,
+        )?;
         sprites::push_ui_rect_with_opacity(
             batches,
             [(x + width - 1) as f32, y as f32],

@@ -5,14 +5,13 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
-mod ui;
 pub mod ini;
+mod ui;
 
 pub use ui::{
     ControlBarArrowImage, ControlBarArrowVisual, GameClientUi, GameClientUiDispatcher,
     MainMenuGrowVisual, UiSpriteBatch, UiTransitionEvent, UiTransitionGroupDefinition,
-    UiTransitionStyle, UiTransitionVisual,
-    UiTransitionWindowDefinition, font_texture_key,
+    UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition, font_texture_key,
 };
 
 use std::{collections::HashMap, sync::Arc};
@@ -256,13 +255,7 @@ impl GameClientRenderer {
         time_seconds: f32,
         lighting: RenderLighting,
     ) -> Result<(), RenderError> {
-        self.render_prepared_scene_with_overlay(
-            clear,
-            submissions,
-            time_seconds,
-            lighting,
-            &[],
-        )
+        self.render_prepared_scene_with_overlay(clear, submissions, time_seconds, lighting, &[])
     }
 
     /// Submits prepared W3D meshes followed by caller-provided 2D overlay sprites.

@@ -33,14 +33,16 @@ pub(super) fn draw_check_box(
         } else {
             ColorRgba::new(217, 221, 224, 255)
         },
-    opacity)?;
+        opacity,
+    )?;
     if checked {
         sprites::push_ui_rect_with_opacity(
             batches,
             [x + 3.0, y + 3.0],
             [edge - 6.0, edge - 6.0],
             ColorRgba::new(35, 68, 96, 255),
-        opacity)?;
+            opacity,
+        )?;
     }
     Ok(())
 }
@@ -66,7 +68,8 @@ pub(super) fn draw_radio_button(
         } else {
             ColorRgba::new(90, 90, 90, 255)
         },
-    opacity)?;
+        opacity,
+    )?;
     sprites::push_ui_rect_with_opacity(
         batches,
         [x + 2.0, y + 2.0],
@@ -76,14 +79,16 @@ pub(super) fn draw_radio_button(
         } else {
             ColorRgba::new(230, 232, 234, 255)
         },
-    opacity)?;
+        opacity,
+    )?;
     if selected {
         sprites::push_ui_rect_with_opacity(
             batches,
             [x + 4.0, y + 4.0],
             [edge - 8.0, edge - 8.0],
             ColorRgba::new(35, 82, 124, 255),
-        opacity)?;
+            opacity,
+        )?;
     }
     Ok(())
 }
@@ -116,39 +121,55 @@ pub(super) fn draw_slider(
             let track_width = (width - 16.0).max(1.0);
             let track_x = x + 8.0;
             let track_y = y + (height - 4.0) * 0.5;
-            sprites::push_ui_rect_with_opacity(batches, [track_x, track_y], [track_width, 4.0], track, opacity)?;
+            sprites::push_ui_rect_with_opacity(
+                batches,
+                [track_x, track_y],
+                [track_width, 4.0],
+                track,
+                opacity,
+            )?;
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [track_x, track_y],
                 [track_width * fraction, 4.0],
                 fill,
-            opacity)?;
+                opacity,
+            )?;
             let thumb_x = track_x + (track_width - 10.0).max(0.0) * fraction;
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [thumb_x, y + (height - 16.0) * 0.5],
                 [10.0, 16.0_f32.min(height)],
                 thumb,
-            opacity)?;
+                opacity,
+            )?;
         }
         GadgetType::VerticalSlider => {
             let track_height = (height - 16.0).max(1.0);
             let track_y = y + 8.0;
             let track_x = x + (width - 4.0) * 0.5;
-            sprites::push_ui_rect_with_opacity(batches, [track_x, track_y], [4.0, track_height], track, opacity)?;
+            sprites::push_ui_rect_with_opacity(
+                batches,
+                [track_x, track_y],
+                [4.0, track_height],
+                track,
+                opacity,
+            )?;
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [track_x, track_y + track_height * (1.0 - fraction)],
                 [4.0, track_height * fraction],
                 fill,
-            opacity)?;
+                opacity,
+            )?;
             let thumb_y = track_y + (track_height - 10.0).max(0.0) * (1.0 - fraction);
             sprites::push_ui_rect_with_opacity(
                 batches,
                 [x + (width - 16.0) * 0.5, thumb_y],
                 [16.0_f32.min(width), 10.0],
                 thumb,
-            opacity)?;
+                opacity,
+            )?;
         }
         _ => {}
     }
@@ -171,13 +192,15 @@ pub(super) fn draw_progress(
         [x + 1.0, y + 1.0],
         [width, height],
         ColorRgba::new(32, 42, 51, 255),
-    opacity)?;
+        opacity,
+    )?;
     sprites::push_ui_rect_with_opacity(
         batches,
         [x + 1.0, y + 1.0],
         [width * f32::from(progress) / 100.0, height],
         ColorRgba::new(72, 132, 166, 255),
-    opacity)
+        opacity,
+    )
 }
 
 #[allow(clippy::cast_precision_loss)]
@@ -201,7 +224,9 @@ pub(super) fn draw_list_box(
     let row_height = config.map_or(20, |value| value.row_height).max(1);
     let available_width = bounds.width.saturating_sub(4).max(1);
     for (visible_row, index) in (offset..items.len()).take(visible_rows).enumerate() {
-        let row_y = bounds.y.saturating_add((visible_row as i32).saturating_mul(row_height));
+        let row_y = bounds
+            .y
+            .saturating_add((visible_row as i32).saturating_mul(row_height));
         if row_y >= bounds.y.saturating_add(bounds.height) {
             break;
         }
@@ -237,7 +262,9 @@ pub(super) fn draw_list_box(
                     width: column_width.saturating_sub(4).max(1),
                     height,
                 };
-                let color = cell.color.map_or(text_color, |value| sprites::with_opacity(value, opacity));
+                let color = cell
+                    .color
+                    .map_or(text_color, |value| sprites::with_opacity(value, opacity));
                 sprites::push_window_text(
                     batches,
                     cell_bounds,
@@ -279,14 +306,17 @@ pub(super) fn draw_combo_box(
         [arrow_x, arrow_y],
         [arrow_width, 5.0],
         ColorRgba::new(93, 105, 116, 255),
-    opacity)?;
+        opacity,
+    )?;
     if !open {
         return Ok(());
     }
     let max_rows = config.map_or(8, |value| value.max_display);
     let row_height = bounds.height.max(18);
     for (row, index) in (0..items.len()).take(max_rows).enumerate() {
-        let row_y = bounds.y.saturating_add(bounds.height)
+        let row_y = bounds
+            .y
+            .saturating_add(bounds.height)
             .saturating_add((row as i32).saturating_mul(row_height));
         let row_bounds = WindowBounds {
             x: bounds.x,
@@ -303,7 +333,8 @@ pub(super) fn draw_combo_box(
             } else {
                 ColorRgba::new(29, 37, 46, 245)
             },
-        opacity)?;
+            opacity,
+        )?;
         if let Some(key) = key {
             sprites::push_window_text(
                 batches,
@@ -355,7 +386,11 @@ pub(super) fn draw_tab_control(
         config.tab_height
     };
     let span = tab_size.saturating_mul(i32::try_from(count).unwrap_or(i32::MAX));
-    let available = if horizontal { bounds.width } else { bounds.height };
+    let available = if horizontal {
+        bounds.width
+    } else {
+        bounds.height
+    };
     let offset = match config.orientation {
         sage_ui::TabOrientation::Center => available.saturating_sub(span) / 2,
         sage_ui::TabOrientation::Leading => 0,
@@ -366,11 +401,17 @@ pub(super) fn draw_tab_control(
         let child = child_id.and_then(|child| ui.window_manager().window(child));
         let position = if horizontal {
             [
-                bounds.x.saturating_add(offset).saturating_add((index as i32).saturating_mul(tab_size)),
+                bounds
+                    .x
+                    .saturating_add(offset)
+                    .saturating_add((index as i32).saturating_mul(tab_size)),
                 if config.edge == sage_ui::TabEdge::Top {
                     bounds.y
                 } else {
-                    bounds.y.saturating_add(bounds.height).saturating_sub(config.tab_height)
+                    bounds
+                        .y
+                        .saturating_add(bounds.height)
+                        .saturating_sub(config.tab_height)
                 },
             ]
         } else {
@@ -378,9 +419,15 @@ pub(super) fn draw_tab_control(
                 if config.edge == sage_ui::TabEdge::Left {
                     bounds.x
                 } else {
-                    bounds.x.saturating_add(bounds.width).saturating_sub(config.tab_width)
+                    bounds
+                        .x
+                        .saturating_add(bounds.width)
+                        .saturating_sub(config.tab_width)
                 },
-                bounds.y.saturating_add(offset).saturating_add((index as i32).saturating_mul(tab_size)),
+                bounds
+                    .y
+                    .saturating_add(offset)
+                    .saturating_add((index as i32).saturating_mul(tab_size)),
             ]
         };
         let size = if horizontal {
@@ -397,7 +444,8 @@ pub(super) fn draw_tab_control(
             } else {
                 ColorRgba::new(36, 47, 58, 255)
             },
-        opacity)?;
+            opacity,
+        )?;
         if let (Some(child), Some(key)) = (child, key) {
             let label = ui
                 .window_manager()

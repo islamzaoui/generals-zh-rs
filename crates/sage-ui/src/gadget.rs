@@ -13,9 +13,9 @@ mod tests;
 
 pub use combo_box::{ComboBoxConfig, ComboBoxItem};
 pub use entry_field::{EntryFieldConfig, EntryFilter};
-pub use tab_control::{MAX_TAB_PANES, TabControlConfig, TabEdge, TabOrientation};
 pub use input::{GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage};
 pub use list_box::{ListBoxCell, ListBoxConfig};
+pub use tab_control::{MAX_TAB_PANES, TabControlConfig, TabEdge, TabOrientation};
 
 use combo_box::ComboBoxState;
 use entry_field::EntryFieldState;
@@ -194,14 +194,14 @@ impl Gadget {
                 thumb_extent: 13,
             },
             Some(WindowType::ProgressBar) => GadgetBehavior::ProgressBar { progress: 0 },
-            Some(WindowType::EntryField) => {
-                GadgetBehavior::EntryField(EntryFieldState::with_text(definition.text_label.clone()))
-            },
+            Some(WindowType::EntryField) => GadgetBehavior::EntryField(EntryFieldState::with_text(
+                definition.text_label.clone(),
+            )),
             Some(WindowType::ScrollListBox) => GadgetBehavior::ListBox(ListBoxState::default()),
             Some(WindowType::ComboBox) => GadgetBehavior::ComboBox(ComboBoxState::default()),
-            Some(WindowType::TabControl) => {
-                GadgetBehavior::TabControl(TabControlState::with_pane_count(definition.children.len()))
-            }
+            Some(WindowType::TabControl) => GadgetBehavior::TabControl(
+                TabControlState::with_pane_count(definition.children.len()),
+            ),
             _ => GadgetBehavior::Unsupported,
         };
 

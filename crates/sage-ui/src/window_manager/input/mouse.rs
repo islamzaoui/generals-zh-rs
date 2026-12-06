@@ -1,6 +1,8 @@
 //! Mouse target selection and routed pointer transitions.
 
-use super::{WindowManager, WindowId, MouseButton, MouseEvent, WindowStatus, WindowCallbackDispatcher};
+use super::{
+    MouseButton, MouseEvent, WindowCallbackDispatcher, WindowId, WindowManager, WindowStatus,
+};
 
 impl WindowManager {
     /// Returns the current mouse-capture window.
@@ -49,12 +51,19 @@ impl WindowManager {
             MouseEvent::ButtonUp { position, .. } => self
                 .grab_window
                 .filter(|id| {
-                    self.bounds(*id).is_some_and(|bounds| bounds.contains(position))
+                    self.bounds(*id)
+                        .is_some_and(|bounds| bounds.contains(position))
                         || self.windows.get(id).is_some_and(|window| {
                             window.definition.status.contains(WindowStatus::DRAGABLE)
                         })
                 })
-                .or_else(|| if self.grab_window.is_none() { target } else { None }),
+                .or_else(|| {
+                    if self.grab_window.is_none() {
+                        target
+                    } else {
+                        None
+                    }
+                }),
             _ => target,
         }
     }
@@ -103,5 +112,4 @@ impl WindowManager {
             _ => target.is_some_and(|id| self.dispatch_input_bubble(id, event.into(), dispatcher)),
         }
     }
-
 }

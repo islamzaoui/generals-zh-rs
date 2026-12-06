@@ -235,7 +235,11 @@ fn mod_loose_file_overrides_mod_archive_with_same_path() {
     let (root, locations) = asset_roots("rule-mod-loose");
     fs::create_dir_all(locations.mods_dir.join("Data")).unwrap();
     fs::write(locations.mods_dir.join("Data/rule.txt"), b"loose").unwrap();
-    write_big_archive(&locations.mods_dir.join("m.big"), "Data/rule.txt", b"archive");
+    write_big_archive(
+        &locations.mods_dir.join("m.big"),
+        "Data/rule.txt",
+        b"archive",
+    );
 
     let vfs = mount(&locations);
     assert_eq!(vfs.read("data/rule.txt").unwrap(), Some(b"loose".to_vec()));

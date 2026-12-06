@@ -1,9 +1,7 @@
 //! Retained-window integration for typed gadget state.
 
 use super::{GameWindow, WindowId, WindowManager, WindowManagerError, WindowStatus};
-use crate::gadget::{
-    ComboBoxConfig, Gadget, GadgetInput, GadgetMessage, TabControlConfig,
-};
+use crate::gadget::{ComboBoxConfig, Gadget, GadgetInput, GadgetMessage, TabControlConfig};
 
 impl GameWindow {
     /// Returns the typed runtime gadget state owned by this window.
@@ -87,11 +85,7 @@ impl WindowManager {
     ///
     /// Returns `UnknownWindow` for an unknown window or a gadget error for an invalid
     /// tab index or a window that is not a tab control.
-    pub fn select_tab(
-        &mut self,
-        id: WindowId,
-        index: usize,
-    ) -> Result<bool, WindowManagerError> {
+    pub fn select_tab(&mut self, id: WindowId, index: usize) -> Result<bool, WindowManagerError> {
         let changed = self.gadget_mut(id)?.select_tab(index)?;
         self.update_tab_pane_visibility(id)?;
         Ok(changed)

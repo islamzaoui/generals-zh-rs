@@ -89,9 +89,9 @@ fn is_authored_image(draw: &DrawData) -> bool {
 }
 
 fn has_authored_image(draws: &[DrawData]) -> bool {
-    draws.iter().any(|draw| {
-        is_authored_image(draw) && sprites::cached_image(&draw.image).is_some()
-    })
+    draws
+        .iter()
+        .any(|draw| is_authored_image(draw) && sprites::cached_image(&draw.image).is_some())
 }
 
 fn push_entry(
@@ -256,14 +256,7 @@ fn draw_three_piece(
     };
     let right_start = x + width - right_width;
     if right_start <= x + left_width || center_width <= 0.0 {
-        let _ = push_entry(
-            batches,
-            draws,
-            base,
-            [x, y],
-            [width * 0.5, height],
-            opacity,
-        )?;
+        let _ = push_entry(batches, draws, base, [x, y], [width * 0.5, height], opacity)?;
         let _ = push_entry(
             batches,
             draws,
@@ -286,14 +279,7 @@ fn draw_three_piece(
         )?;
         piece_x += center_width;
     }
-    let _ = push_entry(
-        batches,
-        draws,
-        base,
-        [x, y],
-        [left_width, height],
-        opacity,
-    )?;
+    let _ = push_entry(batches, draws, base, [x, y], [left_width, height], opacity)?;
     let _ = push_entry(
         batches,
         draws,
@@ -322,11 +308,9 @@ pub(super) fn draw_progress(
     opacity: f32,
 ) -> Result<bool, RenderError> {
     let state = state_draw(definition, enabled, hovered);
-    let (Some(left), Some(right), Some(center)) = (
-        state.draws.first(),
-        state.draws.get(1),
-        state.draws.get(2),
-    ) else {
+    let (Some(left), Some(right), Some(center)) =
+        (state.draws.first(), state.draws.get(1), state.draws.get(2))
+    else {
         return Ok(false);
     };
     let (Some(left_width), Some(right_width), Some(center_width)) = (
@@ -355,13 +339,8 @@ pub(super) fn draw_progress(
             piece_x += center_width;
         }
     }
-    let _ = sprites::push_cached_image(
-        batches,
-        &left.image,
-        [x, y],
-        [left_width, height],
-        opacity,
-    )?;
+    let _ =
+        sprites::push_cached_image(batches, &left.image, [x, y], [left_width, height], opacity)?;
     let _ = sprites::push_cached_image(
         batches,
         &right.image,

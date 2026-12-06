@@ -101,7 +101,10 @@ fn group(block: &NestedBlock, file: &str) -> Result<WindowTransitionGroup, Defin
     let fields: GroupFields = parse_nested_fields(block, file)?;
     let mut windows = Vec::with_capacity(block.children.len());
     for child in &block.children {
-        if !child.kind.eq_ignore_ascii_case(TransitionWindowDefinition::BLOCK) {
+        if !child
+            .kind
+            .eq_ignore_ascii_case(TransitionWindowDefinition::BLOCK)
+        {
             return Err(ParseError::UnknownField {
                 block: GroupFields::BLOCK.to_owned(),
                 field: child.kind.clone(),
@@ -133,7 +136,10 @@ mod tests {
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].name, "MainMenuFade");
         assert!(groups[0].fire_once);
-        assert_eq!(groups[0].windows[0].win_name, "MainMenu.wnd:ButtonSinglePlayer");
+        assert_eq!(
+            groups[0].windows[0].win_name,
+            "MainMenu.wnd:ButtonSinglePlayer"
+        );
         assert_eq!(groups[0].windows[0].style, "WINFADE");
         assert_eq!(groups[0].windows[0].frame_delay, 2);
     }

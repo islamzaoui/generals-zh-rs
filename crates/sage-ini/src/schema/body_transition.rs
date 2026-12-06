@@ -46,9 +46,14 @@ impl BodyDamageState {
         let index = BODY_DAMAGE_STATE_NAMES
             .iter()
             .position(|candidate| candidate.eq_ignore_ascii_case(name))?;
-        [Self::Pristine, Self::Damaged, Self::ReallyDamaged, Self::Rubble]
-            .get(index)
-            .copied()
+        [
+            Self::Pristine,
+            Self::Damaged,
+            Self::ReallyDamaged,
+            Self::Rubble,
+        ]
+        .get(index)
+        .copied()
     }
 }
 

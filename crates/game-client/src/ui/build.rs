@@ -50,11 +50,7 @@ impl GameClientUi {
                             grow.progress,
                         )
                     } else {
-                        interpolate_bounds(
-                            grow.source_bounds,
-                            grow.target_bounds,
-                            grow.progress,
-                        )
+                        interpolate_bounds(grow.source_bounds, grow.target_bounds, grow.progress)
                     };
                     sprites::push_window_draw_data(
                         &mut batches,
@@ -112,7 +108,14 @@ impl GameClientUi {
                     transition.opacity,
                 )?;
             }
-            draw_callbacks::append_window(&self.draw_callbacks, window.definition().callbacks.draw.as_str(), &mut batches, bounds, images, transition.opacity)?;
+            draw_callbacks::append_window(
+                &self.draw_callbacks,
+                window.definition().callbacks.draw.as_str(),
+                &mut batches,
+                bounds,
+                images,
+                transition.opacity,
+            )?;
             sprites::push_transition_flash(
                 &mut batches,
                 bounds,
@@ -213,4 +216,3 @@ fn interpolate_bounds(
         height: interpolate(source.height, target.height).max(1),
     }
 }
-

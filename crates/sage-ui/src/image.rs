@@ -192,7 +192,9 @@ impl MappedImage {
     pub fn draw_command(&self, x: f32, y: f32, color: [f32; 4]) -> ImageDrawCommand {
         let [left, top] = self.uv_min;
         let [right, bottom] = self.uv_max;
-        let rotated = self.status.contains(MappedImageStatus::ROTATED_90_CLOCKWISE);
+        let rotated = self
+            .status
+            .contains(MappedImageStatus::ROTATED_90_CLOCKWISE);
         let uv_corners = if rotated {
             [[right, top], [right, bottom], [left, top], [left, bottom]]
         } else {

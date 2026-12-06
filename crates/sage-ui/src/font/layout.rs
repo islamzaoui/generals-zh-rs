@@ -6,8 +6,7 @@
 use super::{FontError, GlyphAtlas, GlyphMetric};
 
 /// Layout options corresponding to `DisplayString`'s word-wrap flags.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct TextLayoutOptions {
     /// Maximum line width in display pixels; None disables wrapping.
     pub max_width: Option<f32>,
@@ -16,7 +15,6 @@ pub struct TextLayoutOptions {
     /// Break tokens longer than `max_width` at scalar boundaries.
     pub hard_wrap: bool,
 }
-
 
 /// One line in a laid-out display string.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,7 +77,10 @@ impl GlyphAtlas {
         text: &str,
         options: TextLayoutOptions,
     ) -> Result<TextLayout, FontError> {
-        if options.max_width.is_some_and(|width| !width.is_finite() || width <= 0.0) {
+        if options
+            .max_width
+            .is_some_and(|width| !width.is_finite() || width <= 0.0)
+        {
             return Err(FontError::InvalidWrapWidth);
         }
         if text.is_empty() {
@@ -165,11 +166,7 @@ impl GlyphAtlas {
             .sum()
     }
 
-    fn wrap_paragraph(
-        &self,
-        paragraph: &str,
-        options: TextLayoutOptions,
-    ) -> Vec<Vec<char>> {
+    fn wrap_paragraph(&self, paragraph: &str, options: TextLayoutOptions) -> Vec<Vec<char>> {
         let Some(max_width) = options.max_width else {
             return vec![expand_tabs(paragraph)];
         };
@@ -195,7 +192,9 @@ impl GlyphAtlas {
                     line_width = 0.0;
                 }
                 for character in word.chars() {
-                    let advance = self.glyph(character).map_or(0.0, |(_, metric)| metric.advance);
+                    let advance = self
+                        .glyph(character)
+                        .map_or(0.0, |(_, metric)| metric.advance);
                     if !line.is_empty() && line_width + advance > max_width {
                         result.push(std::mem::take(&mut line));
                         line_width = 0.0;
@@ -231,10 +230,7 @@ fn position_glyph(
     PositionedGlyph {
         character,
         raster_character,
-        position: [
-            pen_x + metric.bearing_x,
-            line_y + ascent - metric.bearing_y,
-        ],
+        position: [pen_x + metric.bearing_x, line_y + ascent - metric.bearing_y],
         size: [metric.width as f32, metric.height as f32],
         uv_min: metric.uv_min,
         uv_max: metric.uv_max,

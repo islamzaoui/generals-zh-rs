@@ -160,7 +160,12 @@ pub(super) fn push_window_draw_data(
             push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], border)?;
         }
         if height > 2.0 {
-            push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], border)?;
+            push_solid_quad(
+                batch,
+                [x, y + 1.0],
+                [1.0_f32.min(width), height - 2.0],
+                border,
+            )?;
             if width > 1.0 {
                 push_solid_quad(
                     batch,
@@ -232,7 +237,12 @@ pub(super) fn push_transition_flash(
             push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], color)?;
         }
         if height > 2.0 {
-            push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], color)?;
+            push_solid_quad(
+                batch,
+                [x, y + 1.0],
+                [1.0_f32.min(width), height - 2.0],
+                color,
+            )?;
             if width > 1.0 {
                 push_solid_quad(
                     batch,
@@ -268,9 +278,19 @@ pub(super) fn push_transition_full_fade(
         push_solid_quad(batch, [x, y + height - 1.0], [width, 1.0], outline)?;
     }
     if height > 2.0 {
-        push_solid_quad(batch, [x, y + 1.0], [1.0_f32.min(width), height - 2.0], outline)?;
+        push_solid_quad(
+            batch,
+            [x, y + 1.0],
+            [1.0_f32.min(width), height - 2.0],
+            outline,
+        )?;
         if width > 1.0 {
-            push_solid_quad(batch, [x + width - 1.0, y + 1.0], [1.0, height - 2.0], outline)?;
+            push_solid_quad(
+                batch,
+                [x + width - 1.0, y + 1.0],
+                [1.0, height - 2.0],
+                outline,
+            )?;
         }
     }
     Ok(())
@@ -383,10 +403,7 @@ pub(super) fn push_window_text(
             continue;
         }
         batch.push(SpriteQuad {
-            position: [
-                origin_x + glyph.position[0],
-                origin_y + glyph.position[1],
-            ],
+            position: [origin_x + glyph.position[0], origin_y + glyph.position[1]],
             size: glyph.size,
             uv_min: glyph.uv_min,
             uv_max: glyph.uv_max,
@@ -395,4 +412,3 @@ pub(super) fn push_window_text(
     }
     Ok(())
 }
-

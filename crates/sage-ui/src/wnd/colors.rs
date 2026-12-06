@@ -1,5 +1,5 @@
 //! Color and draw-data parsing for `.wnd` files (split out of `wnd.rs`).
-use super::{WindowColor, TextColors, ColorRgba, DrawData, MAX_DRAW_DATA};
+use super::{ColorRgba, DrawData, MAX_DRAW_DATA, TextColors, WindowColor};
 
 /// `parseDefaultColor`: `TRANSPARENT` or three channel numbers.
 pub(super) fn parse_color_value(value: &str) -> WindowColor {
@@ -29,7 +29,14 @@ pub(super) fn parse_text_colors(value: &str) -> Option<TextColors> {
     if numbers.len() < 24 {
         return None;
     }
-    let color = |start: usize| ColorRgba::new(numbers[start], numbers[start + 1], numbers[start + 2], numbers[start + 3]);
+    let color = |start: usize| {
+        ColorRgba::new(
+            numbers[start],
+            numbers[start + 1],
+            numbers[start + 2],
+            numbers[start + 3],
+        )
+    };
     Some(TextColors {
         enabled: color(0),
         enabled_border: color(4),
@@ -59,7 +66,10 @@ pub(super) fn parse_draw_data(value: &str) -> Vec<DrawData> {
         }
         index += 1;
         let color = read_rgba(&pieces, &mut index);
-        if !pieces.get(index).is_some_and(|piece| piece.eq_ignore_ascii_case("BORDERCOLOR")) {
+        if !pieces
+            .get(index)
+            .is_some_and(|piece| piece.eq_ignore_ascii_case("BORDERCOLOR"))
+        {
             break;
         }
         index += 1;
@@ -83,4 +93,3 @@ pub(super) fn read_rgba(pieces: &[&str], index: &mut usize) -> ColorRgba {
     }
     ColorRgba::new(channels[0], channels[1], channels[2], channels[3])
 }
-

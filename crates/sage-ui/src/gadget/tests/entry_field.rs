@@ -41,11 +41,13 @@ fn entry_field_with_label(label: &str) -> Gadget {
 #[test]
 fn entry_field_applies_filter_limit_and_secret_display() {
     let mut gadget = entry_field();
-    gadget.set_entry_field_config(EntryFieldConfig {
-        max_chars: 4,
-        secret: true,
-        filter: EntryFilter::Digits,
-    }).expect("entry config");
+    gadget
+        .set_entry_field_config(EntryFieldConfig {
+            max_chars: 4,
+            secret: true,
+            filter: EntryFilter::Digits,
+        })
+        .expect("entry config");
 
     let mut accepted = 0;
     for character in ['1', 'x', '2', '3', '4', '5'] {
@@ -86,20 +88,24 @@ fn entry_field_backspace_and_commit_emit_distinct_messages() {
 #[test]
 fn entry_field_supports_unicode_alphanumeric_and_ascii_only_filters() {
     let mut gadget = entry_field();
-    gadget.set_entry_field_config(EntryFieldConfig {
-        max_chars: 10,
-        secret: false,
-        filter: EntryFilter::AlphaNumeric,
-    }).expect("alphanumeric config");
+    gadget
+        .set_entry_field_config(EntryFieldConfig {
+            max_chars: 10,
+            secret: false,
+            filter: EntryFilter::AlphaNumeric,
+        })
+        .expect("alphanumeric config");
     assert_eq!(
         gadget.handle_input(GadgetInput::Character('é'), WindowBounds::default()),
         vec![GadgetMessage::TextChanged]
     );
-    gadget.set_entry_field_config(EntryFieldConfig {
-        max_chars: 10,
-        secret: false,
-        filter: EntryFilter::Ascii,
-    }).expect("ASCII config");
+    gadget
+        .set_entry_field_config(EntryFieldConfig {
+            max_chars: 10,
+            secret: false,
+            filter: EntryFilter::Ascii,
+        })
+        .expect("ASCII config");
     assert_eq!(
         gadget.handle_input(GadgetInput::Character('é'), WindowBounds::default()),
         Vec::<GadgetMessage>::new()
@@ -115,12 +121,16 @@ fn entry_field_supports_unicode_alphanumeric_and_ascii_only_filters() {
 fn entry_field_initial_text_comes_from_wnd_label_and_limits_only_typed_input() {
     let mut gadget = entry_field_with_label("Initial label");
     assert_eq!(gadget.entry_text(), Some("Initial label"));
-    gadget.set_entry_field_config(EntryFieldConfig {
-        max_chars: 1,
-        secret: false,
-        filter: EntryFilter::Any,
-    }).expect("short config");
-    gadget.set_entry_text("existing text").expect("programmatic text");
+    gadget
+        .set_entry_field_config(EntryFieldConfig {
+            max_chars: 1,
+            secret: false,
+            filter: EntryFilter::Any,
+        })
+        .expect("short config");
+    gadget
+        .set_entry_text("existing text")
+        .expect("programmatic text");
     assert_eq!(gadget.entry_text(), Some("existing text"));
     assert_eq!(
         gadget.handle_input(GadgetInput::Character('!'), WindowBounds::default()),
@@ -156,5 +166,8 @@ fn entry_field_methods_reject_other_gadget_types() {
         children: Vec::new(),
     };
     let mut gadget = Gadget::from_definition(&definition);
-    assert_eq!(gadget.set_entry_text("wrong type"), Err(GadgetError::WrongType));
+    assert_eq!(
+        gadget.set_entry_text("wrong type"),
+        Err(GadgetError::WrongType)
+    );
 }

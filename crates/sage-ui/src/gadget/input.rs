@@ -372,15 +372,11 @@ fn left_button_up(
                 messages.push(GadgetMessage::Selected);
             }
         }
-        GadgetBehavior::CheckBox { checked }
-            if gadget.hovered && bounds.contains(position) =>
-        {
+        GadgetBehavior::CheckBox { checked } if gadget.hovered && bounds.contains(position) => {
             *checked = !*checked;
             messages.push(GadgetMessage::Selected);
         }
-        GadgetBehavior::RadioButton { selected, .. }
-            if !*selected && bounds.contains(position) =>
-        {
+        GadgetBehavior::RadioButton { selected, .. } if !*selected && bounds.contains(position) => {
             *selected = true;
             messages.push(GadgetMessage::Selected);
         }
@@ -403,9 +399,7 @@ fn right_button_up(gadget: &mut Gadget) -> Vec<GadgetMessage> {
         return Vec::new();
     }
     match &mut gadget.behavior {
-        GadgetBehavior::PushButton {
-            right_pressed, ..
-        } if *right_pressed => {
+        GadgetBehavior::PushButton { right_pressed, .. } if *right_pressed => {
             *right_pressed = false;
             vec![GadgetMessage::SelectedRight]
         }
@@ -416,7 +410,6 @@ fn right_button_up(gadget: &mut Gadget) -> Vec<GadgetMessage> {
         _ => Vec::new(),
     }
 }
-
 
 fn push_slider_track(
     behavior: &mut GadgetBehavior,
@@ -442,11 +435,7 @@ fn push_slider_track(
     }
 }
 
-fn update_slider_position(
-    behavior: &mut GadgetBehavior,
-    point: WindowPoint,
-    bounds: WindowBounds,
-) {
+fn update_slider_position(behavior: &mut GadgetBehavior, point: WindowPoint, bounds: WindowBounds) {
     let GadgetBehavior::Slider {
         axis,
         min,
@@ -474,9 +463,10 @@ fn update_slider_position(
     }
 
     let offset = match axis {
-        SliderAxis::Horizontal => {
-            point.x.saturating_sub(bounds.x).saturating_sub(*thumb_extent / 2)
-        }
+        SliderAxis::Horizontal => point
+            .x
+            .saturating_sub(bounds.x)
+            .saturating_sub(*thumb_extent / 2),
         SliderAxis::Vertical => bounds
             .height
             .saturating_sub(point.y.saturating_sub(bounds.y))

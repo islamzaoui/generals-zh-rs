@@ -1,6 +1,11 @@
 //! Tree construction, layout lifetimes, destruction, and rendering traversal.
 
-use super::{WindowManager, WindowCallbackDispatcher, LayoutScript, WindowLayoutId, WindowLayout, LayoutCallbackPhase, LayoutDefaults, WindowId, GameWindow, WindowBounds, WindowManagerError, WindowStatus, WindowSystemMessage, GwmMessage, WindowDefinition, Gadget, WindowCallbackResult};
+use super::{
+    Gadget, GameWindow, GwmMessage, LayoutCallbackPhase, LayoutDefaults, LayoutScript,
+    WindowBounds, WindowCallbackDispatcher, WindowCallbackResult, WindowDefinition, WindowId,
+    WindowLayout, WindowLayoutId, WindowManager, WindowManagerError, WindowStatus,
+    WindowSystemMessage,
+};
 
 impl WindowManager {
     /// Loads one parsed layout and creates all of its windows.
@@ -32,7 +37,12 @@ impl WindowManager {
             layout.roots = roots;
         }
 
-        Self::dispatch_layout(layout_id, &script.init, LayoutCallbackPhase::Initialize, dispatcher);
+        Self::dispatch_layout(
+            layout_id,
+            &script.init,
+            LayoutCallbackPhase::Initialize,
+            dispatcher,
+        );
         layout_id
     }
 
@@ -45,7 +55,9 @@ impl WindowManager {
     /// Returns the root windows in file order for a loaded layout.
     #[must_use]
     pub fn layout_roots(&self, layout: WindowLayoutId) -> Option<&[WindowId]> {
-        self.layouts.get(&layout).map(|entry| entry.roots.as_slice())
+        self.layouts
+            .get(&layout)
+            .map(|entry| entry.roots.as_slice())
     }
 
     /// Returns a live window by identity.
@@ -160,9 +172,11 @@ impl WindowManager {
             let Some(window) = self.windows.get(&window_id) else {
                 return true;
             };
-            if window.definition.status.intersects(
-                WindowStatus::HIDDEN | WindowStatus::DESTROYED,
-            ) {
+            if window
+                .definition
+                .status
+                .intersects(WindowStatus::HIDDEN | WindowStatus::DESTROYED)
+            {
                 return true;
             }
             current = window.parent;
@@ -218,7 +232,12 @@ impl WindowManager {
     pub fn destroy_all<D: WindowCallbackDispatcher>(&mut self, dispatcher: &mut D) {
         let layouts = std::mem::take(&mut self.layouts);
         for (id, layout) in layouts {
-            Self::dispatch_layout(id, &layout.shutdown, LayoutCallbackPhase::Shutdown, dispatcher);
+            Self::dispatch_layout(
+                id,
+                &layout.shutdown,
+                LayoutCallbackPhase::Shutdown,
+                dispatcher,
+            );
         }
         let roots = self.roots.clone();
         for root in roots {
@@ -234,12 +253,7 @@ impl WindowManager {
         while let Some(id) = self.destroy_queue.pop_front() {
             if let Some(window) = self.windows.get(&id) {
                 let callback = window.definition.callbacks.system.clone();
-                self.dispatch_system(
-                    id,
-                    &callback,
-                    WindowSystemMessage::Destroying,
-                    dispatcher,
-                );
+                self.dispatch_system(id, &callback, WindowSystemMessage::Destroying, dispatcher);
                 // Upstream `processDestroyList`: send GWM_DESTROY before freeing.
                 self.send_system_message(id, GwmMessage::Destroy, 0, 0, dispatcher);
             }
@@ -296,12 +310,18 @@ impl WindowManager {
     }
 
     fn allocate_window_id(&mut self) -> WindowId {
-        self.next_window_id = self.next_window_id.checked_add(1).expect("window id overflow");
+        self.next_window_id = self
+            .next_window_id
+            .checked_add(1)
+            .expect("window id overflow");
         WindowId(self.next_window_id)
     }
 
     fn allocate_layout_id(&mut self) -> WindowLayoutId {
-        self.next_layout_id = self.next_layout_id.checked_add(1).expect("layout id overflow");
+        self.next_layout_id = self
+            .next_layout_id
+            .checked_add(1)
+            .expect("layout id overflow");
         WindowLayoutId(self.next_layout_id)
     }
 
@@ -461,7 +481,11 @@ impl WindowManager {
         let Some(window) = self.windows.get(&id) else {
             return;
         };
-        if window.definition.status.intersects(WindowStatus::HIDDEN | WindowStatus::DESTROYED) {
+        if window
+            .definition
+            .status
+            .intersects(WindowStatus::HIDDEN | WindowStatus::DESTROYED)
+        {
             return;
         }
         if !window.definition.status.contains(WindowStatus::SEE_THRU) {

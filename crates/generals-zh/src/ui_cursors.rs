@@ -51,21 +51,18 @@ impl UiCursorAssets {
             return Self::default();
         };
         let source = String::from_utf8_lossy(&bytes);
-        let expanded = match IniPreprocessor::default().preprocess_with_loader(
-            path,
-            &source,
-            |include| {
+        let expanded =
+            match IniPreprocessor::default().preprocess_with_loader(path, &source, |include| {
                 vfs.read(include)
                     .map(|bytes| bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
                     .map_err(|failure| failure.to_string())
-            },
-        ) {
-            Ok(expanded) => expanded,
-            Err(failure) => {
-                warn!(path, %failure, "Could not preprocess Mouse.ini");
-                return Self::default();
-            }
-        };
+            }) {
+                Ok(expanded) => expanded,
+                Err(failure) => {
+                    warn!(path, %failure, "Could not preprocess Mouse.ini");
+                    return Self::default();
+                }
+            };
         let document = match parse_preprocessed(&expanded) {
             Ok(document) => document,
             Err(failure) => {
@@ -129,8 +126,7 @@ impl UiCursorAssets {
                 let Some(mip) = decoded.mips.first() else {
                     continue;
                 };
-                let (Ok(width), Ok(height)) =
-                    (u16::try_from(mip.width), u16::try_from(mip.height))
+                let (Ok(width), Ok(height)) = (u16::try_from(mip.width), u16::try_from(mip.height))
                 else {
                     continue;
                 };
@@ -187,12 +183,7 @@ impl UiCursorAssets {
     }
 
     /// Applies the current animated frame using Winit's active event-loop cursor API.
-    pub fn apply(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        window: &Window,
-        elapsed: Duration,
-    ) {
+    pub fn apply(&mut self, event_loop: &ActiveEventLoop, window: &Window, elapsed: Duration) {
         let Some(name) = self.active.clone() else {
             return;
         };
@@ -229,7 +220,8 @@ impl UiCursorAssets {
                     return;
                 }
             };
-            self.native.insert(key.clone(), event_loop.create_custom_cursor(source));
+            self.native
+                .insert(key.clone(), event_loop.create_custom_cursor(source));
         }
         if let Some(cursor) = self.native.get(&key) {
             window.set_cursor(cursor.clone());

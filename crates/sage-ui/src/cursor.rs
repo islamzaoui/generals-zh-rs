@@ -147,8 +147,7 @@ impl CursorAnimation {
         let frame = if self.definition.frames == 1 || self.definition.fps == 0.0 {
             0
         } else {
-            let elapsed_frames =
-                (elapsed.as_secs_f64() * f64::from(self.definition.fps)).floor();
+            let elapsed_frames = (elapsed.as_secs_f64() * f64::from(self.definition.fps)).floor();
             let whole_frames = if elapsed_frames >= usize::MAX as f64 {
                 usize::MAX
             } else {

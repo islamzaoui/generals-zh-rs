@@ -165,7 +165,11 @@ impl GlyphAtlasBuilder {
     /// Creates an atlas builder with fixed dimensions and inter-glyph padding.
     #[must_use]
     pub const fn new(width: u32, height: u32, padding: u32) -> Self {
-        Self { width, height, padding }
+        Self {
+            width,
+            height,
+            padding,
+        }
     }
 
     /// Packs glyphs in input order and copies their coverage into a zero-filled atlas.

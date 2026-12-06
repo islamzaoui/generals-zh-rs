@@ -136,7 +136,9 @@ impl ListBoxState {
         }
         let next = match self.selected_index() {
             None => 0,
-            Some(current) => current.saturating_add_signed(delta).min(self.items.len() - 1),
+            Some(current) => current
+                .saturating_add_signed(delta)
+                .min(self.items.len() - 1),
         };
         self.select(Some(next), false)
     }
@@ -215,7 +217,10 @@ impl Gadget {
         let item = item.into();
         state.items.push(item.clone());
         let mut cells = vec![None; state.column_width_percentages.len()];
-        cells[0] = Some(ListBoxCell { text: item, color: None });
+        cells[0] = Some(ListBoxCell {
+            text: item,
+            color: None,
+        });
         state.cells.push(cells);
         let index = state.items.len() - 1;
         if state.config.auto_scroll {
@@ -242,12 +247,10 @@ impl Gadget {
         state.selected = state
             .selected
             .iter()
-            .filter_map(|selected| {
-                match selected.cmp(&index) {
-                    std::cmp::Ordering::Equal => None,
-                    std::cmp::Ordering::Greater => Some(selected - 1),
-                    std::cmp::Ordering::Less => Some(*selected),
-                }
+            .filter_map(|selected| match selected.cmp(&index) {
+                std::cmp::Ordering::Equal => None,
+                std::cmp::Ordering::Greater => Some(selected - 1),
+                std::cmp::Ordering::Less => Some(*selected),
             })
             .collect();
         state.scroll_offset = state.scroll_offset.min(state.items.len().saturating_sub(1));
@@ -329,9 +332,8 @@ impl Gadget {
     pub fn set_list_box_scroll_offset(&mut self, offset: usize) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ListBox(state) => {
-                state.scroll_offset = offset.min(
-                    state.items.len().saturating_sub(state.config.visible_rows),
-                );
+                state.scroll_offset =
+                    offset.min(state.items.len().saturating_sub(state.config.visible_rows));
                 Ok(())
             }
             _ => Err(GadgetError::WrongType),

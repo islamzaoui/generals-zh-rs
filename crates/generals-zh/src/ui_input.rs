@@ -8,12 +8,14 @@ pub use menus::{apply_main_menu_commands, load_main_menu_layout};
 use game_client::{GameClientUi, GameClientUiDispatcher};
 use sage_ui::GadgetMessage;
 use sage_ui::{
-    GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, MouseEvent, WindowCallbackDispatcher,
-    WindowCallbackResult, WindowId, WindowInputEvent, WindowPoint, WindowSystemMessage,
-    WindowManagerError,
+    GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, MouseEvent,
+    WindowCallbackDispatcher, WindowCallbackResult, WindowId, WindowInputEvent, WindowManagerError,
+    WindowPoint, WindowSystemMessage,
 };
 use winit::{
-    event::{ElementState, KeyEvent, MouseButton as WinitMouseButton, MouseScrollDelta, WindowEvent},
+    event::{
+        ElementState, KeyEvent, MouseButton as WinitMouseButton, MouseScrollDelta, WindowEvent,
+    },
     keyboard::{KeyCode, PhysicalKey},
 };
 
@@ -147,8 +149,11 @@ impl UiShellCallbacks {
         let command = match control {
             "ButtonSinglePlayer" => MainMenuCommand::ShowSinglePlayer,
             "ButtonMultiplayer" => MainMenuCommand::ShowMultiplayer,
-            "ButtonSingleBack" | "ButtonMultiBack" | "ButtonLoadReplayBack"
-            | "ButtonBack" | "ButtonCancel" => MainMenuCommand::ShowMain,
+            "ButtonSingleBack"
+            | "ButtonMultiBack"
+            | "ButtonLoadReplayBack"
+            | "ButtonBack"
+            | "ButtonCancel" => MainMenuCommand::ShowMain,
             "ButtonLoadReplay" => MainMenuCommand::ShowReplay,
             "ButtonSkirmish" => MainMenuCommand::SelectSkirmish,
             "ButtonReplay" => MainMenuCommand::SelectReplay,
@@ -188,19 +193,19 @@ impl WindowCallbackDispatcher for UiShellCallbacks {
         WindowCallbackResult::Handled
     }
 
-    fn tooltip(
-        &mut self,
-        _window: WindowId,
-        callback: &str,
-        label: &str,
-    ) -> Option<String> {
+    fn tooltip(&mut self, _window: WindowId, callback: &str, label: &str) -> Option<String> {
         self.tooltip_callbacks
             .get(&callback.to_ascii_lowercase())
             .cloned()
             .or_else(|| (!label.is_empty()).then(|| label.to_owned()))
     }
 
-    fn layout(&mut self, _layout: sage_ui::WindowLayoutId, callback: &str, phase: LayoutCallbackPhase) {
+    fn layout(
+        &mut self,
+        _layout: sage_ui::WindowLayoutId,
+        callback: &str,
+        phase: LayoutCallbackPhase,
+    ) {
         tracing::debug!(callback, ?phase, "WND layout callback");
     }
 }
@@ -280,11 +285,21 @@ impl UiEventAdapter {
                     physical_coordinate(position.x),
                     physical_coordinate(position.y),
                 );
-                ui.process_mouse(MouseEvent::Moved { position: self.pointer }, callbacks)?;
+                ui.process_mouse(
+                    MouseEvent::Moved {
+                        position: self.pointer,
+                    },
+                    callbacks,
+                )?;
             }
             WindowEvent::CursorLeft { .. } => {
                 self.pointer = WindowPoint::new(-1, -1);
-                ui.process_mouse(MouseEvent::Moved { position: self.pointer }, callbacks)?;
+                ui.process_mouse(
+                    MouseEvent::Moved {
+                        position: self.pointer,
+                    },
+                    callbacks,
+                )?;
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 if let Some(button) = translate_mouse_button(*button) {
@@ -395,4 +410,3 @@ fn physical_coordinate(value: f64) -> i32 {
 #[cfg(test)]
 #[path = "ui_input_tests.rs"]
 mod tests;
-

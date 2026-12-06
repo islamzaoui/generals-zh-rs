@@ -1,6 +1,6 @@
+mod control_bar_arrow;
 mod main_menu_grow;
 mod main_menu_sibling;
-mod control_bar_arrow;
 
 use super::*;
 use sage_ui::{MappedImageCollection, WindowBounds};
@@ -121,7 +121,6 @@ fn transition_bounds_scale_around_the_original_window_center() {
     );
 }
 
-
 #[test]
 fn flash_transition_visuals_follow_the_authored_alpha_envelope() {
     let first = UiTransitionStyle::Flash.visual(1);
@@ -131,9 +130,11 @@ fn flash_transition_visuals_follow_the_authored_alpha_envelope() {
     assert!((peak.flash_fill_alpha - 99.0 / 255.0).abs() < 0.001);
     let last = UiTransitionStyle::Flash.visual(7);
     assert!((last.flash_fill_alpha - 10.0 / 255.0).abs() < 0.001);
-    assert_eq!(UiTransitionStyle::Flash.visual(8), UiTransitionVisual::default());
+    assert_eq!(
+        UiTransitionStyle::Flash.visual(8),
+        UiTransitionVisual::default()
+    );
 }
-
 
 #[test]
 fn button_flash_transition_matches_upstream_frame_boundaries() {
@@ -141,7 +142,10 @@ fn button_flash_transition_matches_upstream_frame_boundaries() {
     let first = UiTransitionStyle::ButtonFlash.visual(1);
     assert!((first.flash_fill_alpha - 75.0 / 255.0).abs() < 0.001);
     assert!((first.flash_border_alpha - 100.0 / 255.0).abs() < 0.001);
-    assert_eq!(UiTransitionStyle::ButtonFlash.visual(8), UiTransitionVisual::default());
+    assert_eq!(
+        UiTransitionStyle::ButtonFlash.visual(8),
+        UiTransitionVisual::default()
+    );
     let gradient = UiTransitionStyle::ButtonFlash.visual(11);
     assert_eq!(gradient.flash_fill_alpha, 0.0);
     assert!((gradient.flash_gradient_alpha - 100.0 / 255.0).abs() < 0.001);
@@ -157,24 +161,31 @@ fn button_flash_transition_matches_upstream_frame_boundaries() {
     );
 }
 
-
 #[test]
 fn screen_fade_and_full_fade_follow_distinct_upstream_envelopes() {
     assert_eq!(UiTransitionStyle::ScreenFade.frame_length(), 30);
     let midpoint = UiTransitionStyle::ScreenFade.visual(15);
     assert!((midpoint.screen_fade_alpha - 15.0 / 29.0).abs() < 0.001);
-    assert_eq!(UiTransitionStyle::ScreenFade.visual(30).screen_fade_alpha, 1.0);
+    assert_eq!(
+        UiTransitionStyle::ScreenFade.visual(30).screen_fade_alpha,
+        1.0
+    );
     assert!((UiTransitionStyle::FullFade.visual(5).full_fade_alpha - 1.0).abs() < 0.001);
     assert_eq!(UiTransitionStyle::FullFade.visual(10).full_fade_alpha, 0.0);
 }
-
 
 #[test]
 fn text_type_reveals_glyphs_one_per_frame_then_restores_the_original_window() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();
     let layout_id = ui.load_layout(
-        &layout(vec![window("Label", WindowType::StaticText, "Hello", "", "")]),
+        &layout(vec![window(
+            "Label",
+            WindowType::StaticText,
+            "Hello",
+            "",
+            "",
+        )]),
         &mut recorder,
     );
     let label = ui.window_manager().layout_roots(layout_id).unwrap()[0];
@@ -206,7 +217,6 @@ fn text_type_reveals_glyphs_one_per_frame_then_restores_the_original_window() {
     assert!(ui.transition_visual(label).is_none());
 }
 
-
 #[test]
 fn count_up_transition_renders_bounded_numeric_values_and_restores_original_label() {
     let mut ui = GameClientUi::new();
@@ -228,18 +238,19 @@ fn count_up_transition_renders_bounded_numeric_values_and_restores_original_labe
 
     ui.advance_transitions(1.0);
     assert_eq!(
-        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        ui.transition_visual(score)
+            .and_then(|visual| visual.count_up_value),
         Some(100)
     );
     ui.advance_transitions(4.0);
     assert_eq!(
-        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        ui.transition_visual(score)
+            .and_then(|visual| visual.count_up_value),
         Some(500)
     );
     ui.advance_transitions(20.0);
     assert!(ui.transition_visual(score).is_none());
 }
-
 
 #[test]
 fn text_on_frame_hides_and_restores_the_real_window_on_forward_and_reverse() {
@@ -265,7 +276,6 @@ fn text_on_frame_hides_and_restores_the_real_window_on_forward_and_reverse() {
     ui.advance_transitions(1.0);
     assert!(ui.window_manager().is_hidden(frame_window));
 }
-
 
 #[test]
 fn full_fade_draws_black_and_blue_envelope_and_restores_window_visibility() {
@@ -298,7 +308,6 @@ fn full_fade_draws_black_and_blue_envelope_and_restores_window_visibility() {
     assert!(ui.window_manager().is_hidden(panel));
 }
 
-
 #[test]
 fn screen_fade_remains_viewport_sized_after_window_transition_finishes() {
     let mut ui = GameClientUi::new();
@@ -322,13 +331,18 @@ fn screen_fade_remains_viewport_sized_after_window_transition_finishes() {
     let batches = ui
         .build_sprite_batches_for_viewport(&MappedImageCollection::default(), [800, 600])
         .expect("viewport transition batch");
-    assert_eq!(batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(), 1);
+    assert_eq!(
+        batches
+            .iter()
+            .map(|batch| batch.batch.quad_count())
+            .sum::<usize>(),
+        1
+    );
 
     ui.reverse_transition_group("ScreenFade");
     ui.advance_transitions(15.0);
     assert!((ui.screen_fade_alpha() - 15.0 / 29.0).abs() < 0.001);
 }
-
 
 #[test]
 fn transition_audio_side_effects_are_emitted_on_the_authored_frames() {
@@ -337,10 +351,7 @@ fn transition_audio_side_effects_are_emitted_on_the_authored_frames() {
     let mut score = window("Score", WindowType::StaticText, "2500", "", "");
     score.text_label = "2500".to_owned();
     let layout_id = ui.load_layout(
-        &layout(vec![
-            score,
-            window("Reverse", WindowType::User, "", "", ""),
-        ]),
+        &layout(vec![score, window("Reverse", WindowType::User, "", "", "")]),
         &mut recorder,
     );
     ui.register_transition_group(UiTransitionGroupDefinition {
@@ -369,10 +380,12 @@ fn transition_audio_side_effects_are_emitted_on_the_authored_frames() {
     );
 }
 
-
 #[test]
 fn regular_and_score_scale_up_start_at_zero_and_advance_in_sixths() {
-    for style in [UiTransitionStyle::WindowScaleUp, UiTransitionStyle::ScoreScaleUp] {
+    for style in [
+        UiTransitionStyle::WindowScaleUp,
+        UiTransitionStyle::ScoreScaleUp,
+    ] {
         assert_eq!(style.visual(0).scale, 0.0);
         assert!(style.visual(0).hide_window_content);
         assert!((style.visual(1).scale - 1.0 / 6.0).abs() < 0.001);
@@ -381,7 +394,6 @@ fn regular_and_score_scale_up_start_at_zero_and_advance_in_sixths() {
         assert!(!style.visual(6).hide_window_content);
     }
 }
-
 
 #[test]
 fn count_up_reverses_the_displayed_value_ticks_and_hides_at_frame_zero() {
@@ -400,7 +412,8 @@ fn count_up_reverses_the_displayed_value_ticks_and_hides_at_frame_zero() {
     ui.set_transition_group("ScoreCountUpReverse", true);
     ui.advance_transitions(10.0);
     assert_eq!(
-        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        ui.transition_visual(score)
+            .and_then(|visual| visual.count_up_value),
         Some(1000)
     );
     assert!(!ui.window_manager().is_hidden(score));
@@ -412,7 +425,8 @@ fn count_up_reverses_the_displayed_value_ticks_and_hides_at_frame_zero() {
     // both directions (m_currentValue is an accumulator), so the reversed tick
     // continues from 1000 to 1100 rather than counting down.
     assert_eq!(
-        ui.transition_visual(score).and_then(|visual| visual.count_up_value),
+        ui.transition_visual(score)
+            .and_then(|visual| visual.count_up_value),
         Some(1100)
     );
     assert_eq!(

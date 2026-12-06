@@ -12,9 +12,15 @@ use sage_core::compression::{
 };
 
 fn fixture(name: &str) -> Vec<u8> {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "tests", "fixtures", "compression", name]
-        .iter()
-        .collect();
+    let path: PathBuf = [
+        env!("CARGO_MANIFEST_DIR"),
+        "tests",
+        "fixtures",
+        "compression",
+        name,
+    ]
+    .iter()
+    .collect();
     fs::read(&path).unwrap_or_else(|err| panic!("reading {}: {err}", path.display()))
 }
 
@@ -37,8 +43,16 @@ fn input_for(name: &str) -> Vec<u8> {
 fn decodes_refpack_streams_from_upstream_encoder() {
     for name in INPUTS {
         let packed = fixture(&format!("out_ear_{name}.bin"));
-        assert_eq!(compression_type(&packed), CompressionType::RefPack, "{name}");
-        assert_eq!(decompress_data(&packed).expect(name), input_for(name), "{name}");
+        assert_eq!(
+            compression_type(&packed),
+            CompressionType::RefPack,
+            "{name}"
+        );
+        assert_eq!(
+            decompress_data(&packed).expect(name),
+            input_for(name),
+            "{name}"
+        );
     }
 }
 
@@ -47,7 +61,11 @@ fn decodes_btree_streams_from_upstream_encoder() {
     for name in INPUTS {
         let packed = fixture(&format!("out_eab_{name}.bin"));
         assert_eq!(compression_type(&packed), CompressionType::BTree, "{name}");
-        assert_eq!(decompress_data(&packed).expect(name), input_for(name), "{name}");
+        assert_eq!(
+            decompress_data(&packed).expect(name),
+            input_for(name),
+            "{name}"
+        );
     }
 }
 
@@ -56,7 +74,11 @@ fn decodes_huffman_streams_from_upstream_encoder() {
     for name in INPUTS {
         let packed = fixture(&format!("out_eah_{name}.bin"));
         assert_eq!(compression_type(&packed), CompressionType::Huff, "{name}");
-        assert_eq!(decompress_data(&packed).expect(name), input_for(name), "{name}");
+        assert_eq!(
+            decompress_data(&packed).expect(name),
+            input_for(name),
+            "{name}"
+        );
     }
 }
 
@@ -136,7 +158,11 @@ fn decodes_nox_streams_from_upstream_lzhl() {
     for name in ["text", "code", "runs", "random", "short"] {
         let packed = fixture(&format!("nox_{name}.bin"));
         assert_eq!(compression_type(&packed), CompressionType::NoxLzh, "{name}");
-        assert_eq!(decompress_data(&packed).expect(name), input_for(name), "{name}");
+        assert_eq!(
+            decompress_data(&packed).expect(name),
+            input_for(name),
+            "{name}"
+        );
     }
 }
 

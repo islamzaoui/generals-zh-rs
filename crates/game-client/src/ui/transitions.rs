@@ -17,9 +17,9 @@ mod main_menu;
 mod style;
 pub(crate) use handler::TransitionHandler;
 pub use style::{
-    ControlBarArrowImage, ControlBarArrowVisual,
-    MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
-    UiTransitionVisual, UiTransitionWindowDefinition,
+    ControlBarArrowImage, ControlBarArrowVisual, MainMenuGrowVisual, UiTransitionEvent,
+    UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
+    UiTransitionWindowDefinition,
 };
 
 #[derive(Debug, Clone)]
@@ -53,8 +53,11 @@ struct TransitionGroupState {
 }
 
 impl TransitionGroupState {
-    fn new(definition: &UiTransitionGroupDefinition, manager: &WindowManager,
-        control_bar_arrow_image: Option<&ControlBarArrowImage>) -> Self {
+    fn new(
+        definition: &UiTransitionGroupDefinition,
+        manager: &WindowManager,
+        control_bar_arrow_image: Option<&ControlBarArrowImage>,
+    ) -> Self {
         let mut visibility_changes = Vec::new();
         let windows = definition
             .windows
@@ -109,11 +112,12 @@ impl TransitionGroupState {
                             manager,
                             &mut visibility_changes,
                         );
-                    let control_bar_arrow = if definition.style == UiTransitionStyle::ControlBarArrow {
-                        control_bar_arrow::resolve(manager, control_bar_arrow_image)
-                    } else {
-                        None
-                    };
+                    let control_bar_arrow =
+                        if definition.style == UiTransitionStyle::ControlBarArrow {
+                            control_bar_arrow::resolve(manager, control_bar_arrow_image)
+                        } else {
+                            None
+                        };
                     let valid = valid
                         && grow_valid
                         && (definition.style != UiTransitionStyle::ControlBarArrow
@@ -139,7 +143,9 @@ impl TransitionGroupState {
                         } else {
                             UiTransitionVisual::default()
                         },
-                        started: definition.frame_delay == 0 && valid && transition_visibility_valid,
+                        started: definition.frame_delay == 0
+                            && valid
+                            && transition_visibility_valid,
                         // ReverseSoundTransition::init always sets m_isFinished = TRUE, so a
                         // forward group is complete before its first update.
                         finished: !valid
@@ -175,12 +181,17 @@ impl TransitionGroupState {
     #[allow(clippy::cast_precision_loss)]
     fn reverse(&mut self, manager: &WindowManager, from_end: bool) {
         self.direction = -1;
-        if from_end || self.windows.iter().all(|window| window.style == UiTransitionStyle::ReverseSound) {
+        if from_end
+            || self
+                .windows
+                .iter()
+                .all(|window| window.style == UiTransitionStyle::ReverseSound)
+        {
             self.current_frame = self.total_frames() as f32;
         }
         for window in &mut self.windows {
-            window.finished = window.style == UiTransitionStyle::CountUp
-                && manager.is_hidden(window.window);
+            window.finished =
+                window.style == UiTransitionStyle::CountUp && manager.is_hidden(window.window);
         }
     }
 
@@ -191,7 +202,8 @@ impl TransitionGroupState {
                 UiTransitionStyle::TextOnFrame | UiTransitionStyle::FullFade
             ) && !window.finished
             {
-                self.visibility_changes.push((window.window, self.direction < 0));
+                self.visibility_changes
+                    .push((window.window, self.direction < 0));
             }
             main_menu::skip(window, self.direction, &mut self.visibility_changes);
             window.visual = if self.direction > 0 {
@@ -200,7 +212,11 @@ impl TransitionGroupState {
                 window.style.visual(0)
             };
             if window.style == UiTransitionStyle::ControlBarArrow {
-                let frame = if self.direction > 0 { window.frame_length } else { 0 };
+                let frame = if self.direction > 0 {
+                    window.frame_length
+                } else {
+                    0
+                };
                 window.visual.control_bar_arrow = window
                     .control_bar_arrow
                     .map(|geometry| control_bar_arrow::visual(geometry, frame));
@@ -230,7 +246,11 @@ impl TransitionGroupState {
         }
         let step: i64 = if current > previous { 1 } else { -1 };
         let mut frame = previous + step;
-        while if step > 0 { frame <= current } else { frame >= current } {
+        while if step > 0 {
+            frame <= current
+        } else {
+            frame >= current
+        } {
             for window in &mut self.windows {
                 let local = frame - i64::from(window.frame_delay);
                 let length = i64::from(window.frame_length);
@@ -268,8 +288,9 @@ impl TransitionGroupState {
                 );
                 if window.style == UiTransitionStyle::ControlBarArrow {
                     let frame = local_frame;
-                    window.visual.control_bar_arrow =
-                        window.control_bar_arrow.map(|geometry| control_bar_arrow::visual(geometry, frame));
+                    window.visual.control_bar_arrow = window
+                        .control_bar_arrow
+                        .map(|geometry| control_bar_arrow::visual(geometry, frame));
                 }
                 if let Some(event) = effects::event_for_frame(
                     window.style,
@@ -323,5 +344,3 @@ impl TransitionGroupState {
         }
     }
 }
-
-

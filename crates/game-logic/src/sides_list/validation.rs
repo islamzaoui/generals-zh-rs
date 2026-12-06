@@ -19,10 +19,7 @@ impl SidesList {
     /// # Errors
     ///
     /// Returns SidesListError when a required dictionary mutation uses an invalid key.
-    pub fn validate_sides(
-        &mut self,
-        keys: SidesListKeys,
-    ) -> Result<bool, SidesListError> {
+    pub fn validate_sides(&mut self, keys: SidesListKeys) -> Result<bool, SidesListError> {
         let mut modified = false;
         let has_neutral = self.sides.iter().any(|side| {
             side.dict
@@ -41,9 +38,7 @@ impl SidesList {
                 .get_ascii_string(keys.player_name)
                 .to_string();
             let default_team_name = format!("team{player_name}");
-            if let Some(team_index) =
-                self.find_team_index(&default_team_name, keys.team_name)
-            {
+            if let Some(team_index) = self.find_team_index(&default_team_name, keys.team_name) {
                 let team = &mut self.teams[team_index].dict;
                 if team.get_ascii_string(keys.team_owner).to_string() != player_name {
                     team.set_ascii_string(
@@ -62,10 +57,7 @@ impl SidesList {
                     keys.team_name,
                     AsciiString::from(default_team_name.as_str()),
                 )?;
-                team.set_ascii_string(
-                    keys.team_owner,
-                    AsciiString::from(player_name.as_str()),
-                )?;
+                team.set_ascii_string(keys.team_owner, AsciiString::from(player_name.as_str()))?;
                 team.set_bool(keys.team_is_singleton, true)?;
                 self.add_team(&team);
                 modified = true;
@@ -76,11 +68,8 @@ impl SidesList {
                     .dict
                     .get_ascii_string(key)
                     .to_string();
-                let filtered = self.valid_player_name_list(
-                    &player_name,
-                    &original,
-                    keys.player_name,
-                );
+                let filtered =
+                    self.valid_player_name_list(&player_name, &original, keys.player_name);
                 if filtered != original {
                     self.sides[side_index]
                         .dict

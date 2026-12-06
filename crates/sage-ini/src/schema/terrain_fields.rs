@@ -174,13 +174,21 @@ End\n";
             "Terrain.ini",
         )
         .unwrap();
-        assert!(SchemaRegistry::default().parse_document(&effect_four).is_err());
+        assert!(
+            SchemaRegistry::default()
+                .parse_document(&effect_four)
+                .is_err()
+        );
 
         let out_of_order = parse_ini(
             "Bridge B\nTransitionToFX = ToState:DAMAGED Transition:Repair EffectNum:2 FX:FX_Y\nEnd\n",
             "Terrain.ini",
         )
         .unwrap();
-        assert!(SchemaRegistry::default().parse_document(&out_of_order).is_err());
+        assert!(
+            SchemaRegistry::default()
+                .parse_document(&out_of_order)
+                .is_err()
+        );
     }
 }

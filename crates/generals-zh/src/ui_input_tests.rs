@@ -1,8 +1,8 @@
 use super::*;
 use game_client::{UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionWindowDefinition};
 use sage_ui::{
-    GameText, LayoutDefaults, LayoutScript, ScreenRect, WindowCallbacks, WindowStatus,
-    WindowType, WindowDefinition,
+    GameText, LayoutDefaults, LayoutScript, ScreenRect, WindowCallbacks, WindowDefinition,
+    WindowStatus, WindowType,
 };
 use sage_vfs::VirtualFileSystem;
 use winit::dpi::PhysicalSize;
@@ -89,16 +89,20 @@ fn multiplayer_and_back_buttons_toggle_separate_dropdowns() {
     let size = PhysicalSize::new(800, 600);
     apply_main_menu_commands(&mut ui, &mut callbacks, &vfs, size, &game_text);
 
-    assert!(ui.window_manager().is_hidden(
-        ui.window_manager()
-            .find_window("MainMenu.wnd:MapBorder2")
-            .unwrap()
-    ));
-    assert!(!ui.window_manager().is_hidden(
-        ui.window_manager()
-            .find_window("MainMenu.wnd:MapBorder1")
-            .unwrap()
-    ));
+    assert!(
+        ui.window_manager().is_hidden(
+            ui.window_manager()
+                .find_window("MainMenu.wnd:MapBorder2")
+                .unwrap()
+        )
+    );
+    assert!(
+        !ui.window_manager().is_hidden(
+            ui.window_manager()
+                .find_window("MainMenu.wnd:MapBorder1")
+                .unwrap()
+        )
+    );
 
     let back = ui
         .window_manager()
@@ -107,16 +111,20 @@ fn multiplayer_and_back_buttons_toggle_separate_dropdowns() {
     callbacks.enqueue_for_window(back, GadgetMessage::Selected);
     apply_main_menu_commands(&mut ui, &mut callbacks, &vfs, size, &game_text);
 
-    assert!(!ui.window_manager().is_hidden(
-        ui.window_manager()
-            .find_window("MainMenu.wnd:MapBorder2")
-            .unwrap()
-    ));
-    assert!(ui.window_manager().is_hidden(
-        ui.window_manager()
-            .find_window("MainMenu.wnd:MapBorder1")
-            .unwrap()
-    ));
+    assert!(
+        !ui.window_manager().is_hidden(
+            ui.window_manager()
+                .find_window("MainMenu.wnd:MapBorder2")
+                .unwrap()
+        )
+    );
+    assert!(
+        ui.window_manager().is_hidden(
+            ui.window_manager()
+                .find_window("MainMenu.wnd:MapBorder1")
+                .unwrap()
+        )
+    );
 }
 
 #[test]
@@ -140,7 +148,10 @@ fn selecting_exit_sets_the_application_quit_flag() {
 
 #[test]
 fn native_mouse_buttons_and_keyboard_shortcuts_map_to_gadgets() {
-    assert_eq!(translate_mouse_button(WinitMouseButton::Left), Some(MouseButton::Left));
+    assert_eq!(
+        translate_mouse_button(WinitMouseButton::Left),
+        Some(MouseButton::Left)
+    );
     assert_eq!(translate_mouse_button(WinitMouseButton::Other(4)), None);
     assert_eq!(
         translate_key(PhysicalKey::Code(KeyCode::Tab), false),
@@ -179,7 +190,6 @@ fn physical_pointer_coordinates_are_finite_rounded_and_saturated() {
     assert_eq!(physical_coordinate(f64::MAX), i32::MAX);
 }
 
-
 #[test]
 fn main_menu_controls_map_to_distinct_destination_actions() {
     let (_ui, mut callbacks) = menu_ui();
@@ -204,16 +214,35 @@ fn main_menu_controls_map_to_distinct_destination_actions() {
     }
 }
 
-
 #[test]
 fn main_menu_faction_hover_starts_and_reverses_configured_transitions() {
     let (_ui, mut callbacks) = menu_ui();
     let cases = [
-        ("ButtonChallenge", MainMenuCommand::HoverTraining, MainMenuCommand::LeaveTraining),
-        ("ButtonSkirmish", MainMenuCommand::HoverSkirmish, MainMenuCommand::LeaveSkirmish),
-        ("ButtonUSA", MainMenuCommand::HoverUsa, MainMenuCommand::LeaveUsa),
-        ("ButtonGLA", MainMenuCommand::HoverGla, MainMenuCommand::LeaveGla),
-        ("ButtonChina", MainMenuCommand::HoverChina, MainMenuCommand::LeaveChina),
+        (
+            "ButtonChallenge",
+            MainMenuCommand::HoverTraining,
+            MainMenuCommand::LeaveTraining,
+        ),
+        (
+            "ButtonSkirmish",
+            MainMenuCommand::HoverSkirmish,
+            MainMenuCommand::LeaveSkirmish,
+        ),
+        (
+            "ButtonUSA",
+            MainMenuCommand::HoverUsa,
+            MainMenuCommand::LeaveUsa,
+        ),
+        (
+            "ButtonGLA",
+            MainMenuCommand::HoverGla,
+            MainMenuCommand::LeaveGla,
+        ),
+        (
+            "ButtonChina",
+            MainMenuCommand::HoverChina,
+            MainMenuCommand::LeaveChina,
+        ),
     ];
     for (control, entering, leaving) in cases {
         let name = format!("MainMenu.wnd:{control}");
@@ -231,7 +260,6 @@ fn main_menu_faction_hover_starts_and_reverses_configured_transitions() {
         assert_eq!(callbacks.take_commands(), vec![leaving]);
     }
 }
-
 
 #[test]
 fn faction_hover_activates_the_registered_transition_group() {
@@ -276,7 +304,6 @@ fn faction_hover_activates_the_registered_transition_group() {
     ui.advance_transitions(1.0);
     assert!(ui.transition_visual(id).is_none());
 }
-
 
 #[test]
 fn registered_tooltip_callbacks_return_dynamic_text_and_fallback_to_localized_labels() {

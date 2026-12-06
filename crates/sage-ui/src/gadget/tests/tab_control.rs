@@ -63,7 +63,11 @@ fn tab_control() -> Gadget {
 }
 
 fn layout(windows: Vec<WindowDefinition>) -> LayoutScript {
-    LayoutScript { version: 1, windows, ..LayoutScript::default() }
+    LayoutScript {
+        version: 1,
+        windows,
+        ..LayoutScript::default()
+    }
 }
 
 #[test]
@@ -71,10 +75,17 @@ fn tab_control_defaults_to_child_pane_count_and_selects_top_tabs() {
     let mut gadget = tab_control();
     assert_eq!(gadget.tab_control_config().unwrap().tab_count, 3);
     assert_eq!(gadget.active_tab(), Some(0));
-    let bounds = WindowBounds { x: 10, y: 10, width: 200, height: 120 };
+    let bounds = WindowBounds {
+        x: 10,
+        y: 10,
+        width: 200,
+        height: 120,
+    };
     assert_eq!(
         gadget.handle_input(
-            GadgetInput::LeftButtonDown { position: WindowPoint::new(145, 20) },
+            GadgetInput::LeftButtonDown {
+                position: WindowPoint::new(145, 20)
+            },
             bounds,
         ),
         vec![GadgetMessage::TabChanged { index: 2 }]
@@ -84,7 +95,12 @@ fn tab_control_defaults_to_child_pane_count_and_selects_top_tabs() {
 
 #[test]
 fn tab_control_maps_all_four_edges_and_alignment_modes() {
-    let bounds = WindowBounds { x: 10, y: 10, width: 200, height: 120 };
+    let bounds = WindowBounds {
+        x: 10,
+        y: 10,
+        width: 200,
+        height: 120,
+    };
     let cases = [
         (TabEdge::Top, WindowPoint::new(115, 20)),
         (TabEdge::Bottom, WindowPoint::new(115, 115)),
@@ -93,14 +109,16 @@ fn tab_control_maps_all_four_edges_and_alignment_modes() {
     ];
     for (edge, point) in cases {
         let mut gadget = tab_control();
-        gadget.set_tab_control_config(TabControlConfig {
-            edge,
-            orientation: TabOrientation::Leading,
-            tab_width: 40,
-            tab_height: 20,
-            tab_count: 3,
-            pane_border: 0,
-        }).expect("tab config");
+        gadget
+            .set_tab_control_config(TabControlConfig {
+                edge,
+                orientation: TabOrientation::Leading,
+                tab_width: 40,
+                tab_height: 20,
+                tab_count: 3,
+                pane_border: 0,
+            })
+            .expect("tab config");
         assert_eq!(
             gadget.handle_input(GadgetInput::LeftButtonDown { position: point }, bounds),
             vec![GadgetMessage::TabChanged { index: 2 }]
@@ -158,11 +176,23 @@ fn manager_updates_visibility_of_child_panes_on_programmatic_and_pointer_selecti
     let mut manager = WindowManager::default();
     let layout_id = manager.load_layout(&layout(vec![definition]), &mut NoopDispatcher);
     let root = manager.layout_roots(layout_id).unwrap()[0];
-    let panes = manager.window(root).unwrap().children().iter().rev().copied().collect::<Vec<_>>();
-    manager.set_tab_control_config(root, TabControlConfig {
-        tab_count: 2,
-        ..TabControlConfig::default()
-    }).expect("tab setup");
+    let panes = manager
+        .window(root)
+        .unwrap()
+        .children()
+        .iter()
+        .rev()
+        .copied()
+        .collect::<Vec<_>>();
+    manager
+        .set_tab_control_config(
+            root,
+            TabControlConfig {
+                tab_count: 2,
+                ..TabControlConfig::default()
+            },
+        )
+        .expect("tab setup");
     assert!(!manager.is_hidden(panes[0]));
     assert!(manager.is_hidden(panes[1]));
 
@@ -170,10 +200,14 @@ fn manager_updates_visibility_of_child_panes_on_programmatic_and_pointer_selecti
     assert!(manager.is_hidden(panes[0]));
     assert!(!manager.is_hidden(panes[1]));
 
-    let messages = manager.process_gadget_input(
-        root,
-        GadgetInput::LeftButtonDown { position: WindowPoint::new(50, 20) },
-    ).expect("pointer select");
+    let messages = manager
+        .process_gadget_input(
+            root,
+            GadgetInput::LeftButtonDown {
+                position: WindowPoint::new(50, 20),
+            },
+        )
+        .expect("pointer select");
     assert_eq!(messages, vec![GadgetMessage::TabChanged { index: 0 }]);
     assert!(!manager.is_hidden(panes[0]));
     assert!(manager.is_hidden(panes[1]));

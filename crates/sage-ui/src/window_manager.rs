@@ -15,12 +15,12 @@ use crate::{
 mod gadgets;
 mod input;
 mod message;
-mod tree;
 #[cfg(test)]
 mod tests;
+mod tree;
 
 pub use input::{MouseButton, MouseEvent, WindowInputEvent, WindowPoint};
-pub use message::{GwmMessage, GWM_USER, UnknownGwmMessage, WindowMsgData, WindowMsgHandledType};
+pub use message::{GWM_USER, GwmMessage, UnknownGwmMessage, WindowMsgData, WindowMsgHandledType};
 
 /// Stable identity for one live window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -133,12 +133,7 @@ pub trait WindowCallbackDispatcher {
     ///
     /// Returning None suppresses the tooltip. The default leaves the static
     /// TOOLTIPTEXT label as the fallback.
-    fn tooltip(
-        &mut self,
-        _window: WindowId,
-        _callback: &str,
-        _label: &str,
-    ) -> Option<String> {
+    fn tooltip(&mut self, _window: WindowId, _callback: &str, _label: &str) -> Option<String> {
         None
     }
 

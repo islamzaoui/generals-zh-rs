@@ -86,7 +86,10 @@ fn control_bar_arrow_uses_the_live_general_button_bounds_and_fades_after_frame_s
         .build_sprite_batches(&images)
         .expect("the ControlBarArrow overlay is appended after ordinary WND batches");
     assert_eq!(
-        batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(),
+        batches
+            .iter()
+            .map(|batch| batch.batch.quad_count())
+            .sum::<usize>(),
         1
     );
 

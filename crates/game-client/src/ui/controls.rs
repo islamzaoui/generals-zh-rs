@@ -46,9 +46,7 @@ pub(super) fn append_control_visuals(
             .window_manager()
             .layout_defaults(window.layout())
             .and_then(|defaults| match defaults.text_color {
-                WindowColor::Rgb(red, green, blue) => {
-                    Some(ColorRgba::new(red, green, blue, 255))
-                }
+                WindowColor::Rgb(red, green, blue) => Some(ColorRgba::new(red, green, blue, 255)),
                 WindowColor::Undefined => None,
             })
             .unwrap_or(ColorRgba::new(236, 236, 236, 255));

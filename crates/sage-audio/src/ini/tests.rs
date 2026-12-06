@@ -46,7 +46,10 @@ fn audio_settings_parses_folders_speakers_and_volumes() {
     assert!(settings.use_digital);
     assert_eq!(settings.output_rate, 44100);
     assert_eq!(settings.default_speaker_type_2d, SpeakerType::Headphones);
-    assert_eq!(settings.default_speaker_type_3d, SpeakerType::SevenOneSurround);
+    assert_eq!(
+        settings.default_speaker_type_3d,
+        SpeakerType::SevenOneSurround
+    );
     assert!((settings.min_sample_volume - 0.05).abs() < 1e-6);
     assert!((settings.relative_2d_volume + 0.2).abs() < 1e-6);
     assert!((settings.default_money_transaction_volume - 0.5).abs() < 1e-6);

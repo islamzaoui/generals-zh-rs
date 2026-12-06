@@ -1,16 +1,16 @@
 use super::*;
 
 mod controls;
-mod tooltip;
-mod transitions;
 mod draw_callbacks;
 mod text;
+mod tooltip;
+mod transitions;
 use sage_ui::{
     ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, FontMetrics, GadgetKey,
     GadgetKeyState, GlyphAtlasBuilder, GlyphBitmap, ImageRect, LayoutCallbackPhase, MappedImage,
-    MappedImageCollection, MappedImageStatus, MouseButton, WindowCallbacks,
-    WindowCallbackResult, WindowInputEvent, WindowStatus, WindowSystemMessage, WindowType, ScreenRect,
-    WindowDefinition,
+    MappedImageCollection, MappedImageStatus, MouseButton, ScreenRect, WindowCallbackResult,
+    WindowCallbacks, WindowDefinition, WindowInputEvent, WindowStatus, WindowSystemMessage,
+    WindowType,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,12 +57,7 @@ impl WindowCallbackDispatcher for Recorder {
         self.events.push(RecordedEvent::Draw(callback.to_owned()));
     }
 
-    fn layout(
-        &mut self,
-        _layout: WindowLayoutId,
-        callback: &str,
-        phase: LayoutCallbackPhase,
-    ) {
+    fn layout(&mut self, _layout: WindowLayoutId, callback: &str, phase: LayoutCallbackPhase) {
         self.events
             .push(RecordedEvent::Layout(callback.to_owned(), phase));
     }
@@ -74,13 +69,7 @@ impl GameClientUiDispatcher for Recorder {
     }
 }
 
-fn window(
-    name: &str,
-    kind: WindowType,
-    system: &str,
-    input: &str,
-    draw: &str,
-) -> WindowDefinition {
+fn window(name: &str, kind: WindowType, system: &str, input: &str, draw: &str) -> WindowDefinition {
     WindowDefinition {
         type_name: kind.name().to_owned(),
         window_type: Some(kind),
@@ -148,9 +137,11 @@ fn runtime_forwards_layout_window_and_draw_lifecycle() {
     )));
 
     ui.draw(&mut recorder);
-    assert!(recorder
-        .events
-        .contains(&RecordedEvent::Draw("ButtonDraw".to_owned())));
+    assert!(
+        recorder
+            .events
+            .contains(&RecordedEvent::Draw("ButtonDraw".to_owned()))
+    );
     ui.update(&mut recorder);
     assert!(recorder.events.contains(&RecordedEvent::Layout(
         "LayoutUpdate".to_owned(),
@@ -184,20 +175,26 @@ fn mouse_routing_uses_manager_hit_testing_grabs_and_named_input_callbacks() {
     let root = ui.window_manager().layout_roots(layout_id).unwrap()[0];
     assert_eq!(ui.hit_test(WindowPoint::new(20, 20)), Some(root));
 
-    assert!(ui.process_mouse(
-        MouseEvent::ButtonDown {
-            position: WindowPoint::new(20, 20),
-            button: MouseButton::Left,
-        },
-        &mut recorder,
-    ).expect("route button down"));
-    assert!(ui.process_mouse(
-        MouseEvent::ButtonUp {
-            position: WindowPoint::new(20, 20),
-            button: MouseButton::Left,
-        },
-        &mut recorder,
-    ).expect("route button up"));
+    assert!(
+        ui.process_mouse(
+            MouseEvent::ButtonDown {
+                position: WindowPoint::new(20, 20),
+                button: MouseButton::Left,
+            },
+            &mut recorder,
+        )
+        .expect("route button down")
+    );
+    assert!(
+        ui.process_mouse(
+            MouseEvent::ButtonUp {
+                position: WindowPoint::new(20, 20),
+                button: MouseButton::Left,
+            },
+            &mut recorder,
+        )
+        .expect("route button up")
+    );
     assert!(recorder.events.iter().any(|event| matches!(
         event,
         RecordedEvent::Input(
@@ -210,19 +207,12 @@ fn mouse_routing_uses_manager_hit_testing_grabs_and_named_input_callbacks() {
     )));
 }
 
-
 #[test]
 fn mouse_events_update_checkbox_hover_and_selection_without_manual_gadget_calls() {
     let mut ui = GameClientUi::new();
     let mut recorder = Recorder::default();
     let layout_id = ui.load_layout(
-        &layout(vec![window(
-            "Check",
-            WindowType::CheckBox,
-            "",
-            "",
-            "",
-        )]),
+        &layout(vec![window("Check", WindowType::CheckBox, "", "", "")]),
         &mut recorder,
     );
     let checkbox = ui.window_manager().layout_roots(layout_id).unwrap()[0];
@@ -232,7 +222,8 @@ fn mouse_events_update_checkbox_hover_and_selection_without_manual_gadget_calls(
             position: WindowPoint::new(20, 20),
         },
         &mut recorder,
-    ).expect("pointer enter");
+    )
+    .expect("pointer enter");
     assert!(ui.window_manager().gadget(checkbox).unwrap().is_hovered());
 
     ui.process_mouse(
@@ -241,23 +232,26 @@ fn mouse_events_update_checkbox_hover_and_selection_without_manual_gadget_calls(
             button: MouseButton::Left,
         },
         &mut recorder,
-    ).expect("checkbox down");
+    )
+    .expect("checkbox down");
     ui.process_mouse(
         MouseEvent::ButtonUp {
             position: WindowPoint::new(20, 20),
             button: MouseButton::Left,
         },
         &mut recorder,
-    ).expect("checkbox up");
+    )
+    .expect("checkbox up");
 
     assert_eq!(
         ui.window_manager().gadget(checkbox).unwrap().is_checked(),
         Some(true)
     );
-    assert!(recorder.events.contains(&RecordedEvent::Gadget(
-        checkbox,
-        GadgetMessage::Selected,
-    )));
+    assert!(
+        recorder
+            .events
+            .contains(&RecordedEvent::Gadget(checkbox, GadgetMessage::Selected,))
+    );
 }
 
 #[test]
@@ -267,46 +261,58 @@ fn gadget_messages_reach_shell_and_focus_requests_use_registered_tab_order() {
     let first = window("First", WindowType::PushButton, "FocusSystem", "", "");
     let second = window("Second", WindowType::PushButton, "FocusSystem", "", "");
     let layout_id = ui.load_layout(&layout(vec![first, second]), &mut recorder);
-    let roots = ui.window_manager().layout_roots(layout_id).unwrap().to_vec();
+    let roots = ui
+        .window_manager()
+        .layout_roots(layout_id)
+        .unwrap()
+        .to_vec();
     ui.register_tab_order(&roots).expect("register tab order");
     assert!(ui.set_focus(Some(roots[0]), &mut recorder).unwrap());
 
-    let down = ui.process_gadget_input(
-        roots[0],
-        GadgetInput::LeftButtonDown {
-            position: WindowPoint::new(20, 20),
-        },
-        &mut recorder,
-    ).unwrap();
+    let down = ui
+        .process_gadget_input(
+            roots[0],
+            GadgetInput::LeftButtonDown {
+                position: WindowPoint::new(20, 20),
+            },
+            &mut recorder,
+        )
+        .unwrap();
     assert!(down.is_empty());
 
-    let selected = ui.process_gadget_input(
-        roots[0],
-        GadgetInput::LeftButtonUp {
-            position: WindowPoint::new(20, 20),
-        },
-        &mut recorder,
-    ).unwrap();
+    let selected = ui
+        .process_gadget_input(
+            roots[0],
+            GadgetInput::LeftButtonUp {
+                position: WindowPoint::new(20, 20),
+            },
+            &mut recorder,
+        )
+        .unwrap();
     assert_eq!(selected, vec![GadgetMessage::Selected]);
-    assert!(recorder.events.contains(&RecordedEvent::Gadget(
-        roots[0],
-        GadgetMessage::Selected,
-    )));
+    assert!(
+        recorder
+            .events
+            .contains(&RecordedEvent::Gadget(roots[0], GadgetMessage::Selected,))
+    );
 
-    let focus = ui.process_gadget_input(
-        roots[0],
-        GadgetInput::Key {
-            key: GadgetKey::FocusNext,
-            state: GadgetKeyState::Down,
-        },
-        &mut recorder,
-    ).unwrap();
+    let focus = ui
+        .process_gadget_input(
+            roots[0],
+            GadgetInput::Key {
+                key: GadgetKey::FocusNext,
+                state: GadgetKeyState::Down,
+            },
+            &mut recorder,
+        )
+        .unwrap();
     assert_eq!(focus, vec![GadgetMessage::FocusNext]);
     assert_eq!(ui.window_manager().keyboard_focus(), Some(roots[1]));
-    assert!(recorder.events.contains(&RecordedEvent::Gadget(
-        roots[0],
-        GadgetMessage::FocusNext,
-    )));
+    assert!(
+        recorder
+            .events
+            .contains(&RecordedEvent::Gadget(roots[0], GadgetMessage::FocusNext,))
+    );
 }
 
 #[test]
@@ -335,16 +341,23 @@ fn mouse_wheel_routes_to_list_box_gadget_and_named_callback() {
         gadget.add_list_box_item(item).expect("append");
     }
 
-    assert!(ui
-        .process_mouse(
+    assert!(
+        ui.process_mouse(
             MouseEvent::Wheel {
                 position: WindowPoint::new(20, 20),
                 delta: -1,
             },
             &mut recorder,
         )
-        .expect("route wheel"));
-    assert_eq!(ui.window_manager().gadget(list).unwrap().list_box_scroll_offset(), Some(1));
+        .expect("route wheel")
+    );
+    assert_eq!(
+        ui.window_manager()
+            .gadget(list)
+            .unwrap()
+            .list_box_scroll_offset(),
+        Some(1)
+    );
     assert!(recorder.events.contains(&RecordedEvent::Input(
         "ListInput".to_owned(),
         WindowInputEvent::MouseWheel {
@@ -373,10 +386,12 @@ fn focused_keyboard_and_text_input_reach_the_retained_gadget() {
         &mut recorder,
     );
     let entry = ui.window_manager().layout_roots(layout_id).unwrap()[0];
-    ui.set_focus(Some(entry), &mut recorder).expect("focus entry");
+    ui.set_focus(Some(entry), &mut recorder)
+        .expect("focus entry");
 
     assert_eq!(
-        ui.process_focused_text_character('x', &mut recorder).expect("type"),
+        ui.process_focused_text_character('x', &mut recorder)
+            .expect("type"),
         vec![GadgetMessage::TextChanged]
     );
     assert_eq!(
@@ -388,7 +403,11 @@ fn focused_keyboard_and_text_input_reach_the_retained_gadget() {
         ui.commit_focused_text(&mut recorder).expect("commit"),
         vec![GadgetMessage::TextCommitted]
     );
-    assert!(ui.process_focused_text_character('y', &mut recorder).unwrap().contains(&GadgetMessage::TextChanged));
+    assert!(
+        ui.process_focused_text_character('y', &mut recorder)
+            .unwrap()
+            .contains(&GadgetMessage::TextChanged)
+    );
 }
 
 #[test]
@@ -458,7 +477,6 @@ fn mapped_image_batches_preserve_atlas_texture_and_border_order() {
     assert_eq!(batches[1].texture, None);
     assert_eq!(batches[1].batch.quad_count(), 4);
 }
-
 
 #[test]
 fn key_routing_without_focus_is_ignored() {

@@ -34,19 +34,13 @@ fn tooltip_visibility_obeys_wnd_delay_and_resets_when_pointer_leaves() {
     assert!(!ui.tooltip_ready(panel_id, 1));
 }
 
-
 #[derive(Default)]
 struct DynamicTooltipDispatcher {
     calls: usize,
 }
 
 impl WindowCallbackDispatcher for DynamicTooltipDispatcher {
-    fn tooltip(
-        &mut self,
-        _window: WindowId,
-        callback: &str,
-        label: &str,
-    ) -> Option<String> {
+    fn tooltip(&mut self, _window: WindowId, callback: &str, label: &str) -> Option<String> {
         self.calls += 1;
         Some(format!("{callback}:{label}"))
     }

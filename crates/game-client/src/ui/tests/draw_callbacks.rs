@@ -18,7 +18,13 @@ fn registered_draw_callbacks_emit_replaceable_retained_sprite_data() {
     let batches = ui
         .build_sprite_batches(&MappedImageCollection::default())
         .expect("dynamic draw callback batch");
-    assert_eq!(batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(), 1);
+    assert_eq!(
+        batches
+            .iter()
+            .map(|batch| batch.batch.quad_count())
+            .sum::<usize>(),
+        1
+    );
 
     ui.register_draw_callback("DynamicPanel", Vec::new());
     let batches = ui

@@ -35,8 +35,7 @@ pub struct ComboBoxItem {
     pub color: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct ComboBoxState {
     items: Vec<ComboBoxItem>,
     selected: Option<usize>,
@@ -44,7 +43,6 @@ pub(crate) struct ComboBoxState {
     config: ComboBoxConfig,
     drop_down_open: bool,
 }
-
 
 impl ComboBoxState {
     fn append_character(&mut self, character: char) -> bool {
@@ -203,10 +201,7 @@ impl Gadget {
     ///
     /// Returns `WrongType` when this is not a combo box, or `InvalidComboBoxIndex`
     /// when the index is outside the option list.
-    pub fn select_combo_box_item(
-        &mut self,
-        index: Option<usize>,
-    ) -> Result<bool, GadgetError> {
+    pub fn select_combo_box_item(&mut self, index: Option<usize>) -> Result<bool, GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ComboBox(state) => state.select(index),
             _ => Err(GadgetError::WrongType),

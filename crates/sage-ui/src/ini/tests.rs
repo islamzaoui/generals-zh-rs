@@ -22,8 +22,8 @@ fn mapped_image_reads_atlas_coordinates_and_status() {
     assert_eq!(image.coords, [0, 0, 32, 32]);
     assert_eq!(image.status.len(), 2);
 
-    let bad = parse::<MappedImageDefinition>("MappedImage I\nCoords = Left:0 Top:0\nEnd\n")
-        .unwrap_err();
+    let bad =
+        parse::<MappedImageDefinition>("MappedImage I\nCoords = Left:0 Top:0\nEnd\n").unwrap_err();
     assert!(matches!(
         bad,
         ParseError::Field {

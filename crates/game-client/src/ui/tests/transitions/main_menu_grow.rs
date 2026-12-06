@@ -31,13 +31,7 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
         border_color: ColorRgba::default(),
     });
 
-    let mut grow_marker = window(
-        "MainMenu.wnd:WinGrowMarker",
-        WindowType::User,
-        "",
-        "",
-        "",
-    );
+    let mut grow_marker = window("MainMenu.wnd:WinGrowMarker", WindowType::User, "", "", "");
     grow_marker.status.insert(WindowStatus::HIDDEN);
     grow_marker.enabled_draw.push(DrawData {
         image: "MarkerPlaceholder".to_owned(),
@@ -68,7 +62,10 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
         .expect("grow marker is retained");
     let source_bounds = manager.bounds(button_id).unwrap();
     let target_bounds = manager.bounds(marker_id).unwrap();
-    assert_eq!(layout_id.get(), manager.window(button_id).unwrap().layout().get());
+    assert_eq!(
+        layout_id.get(),
+        manager.window(button_id).unwrap().layout().get()
+    );
 
     ui.register_transition_group(UiTransitionGroupDefinition {
         name: "MainMenuGrow".to_owned(),
@@ -97,19 +94,34 @@ fn main_menu_scale_up_moves_disabled_art_to_the_grow_marker_and_swaps_visibility
         .transition_visual(button_id)
         .and_then(|visual| visual.main_menu_grow)
         .expect("grow artwork is presented between the source and marker bounds");
-    assert_eq!(grow.source_bounds, WindowBounds {
-        x: 100, y: 100, width: 80, height: 20
-    });
-    assert_eq!(grow.target_bounds, WindowBounds {
-        x: 400, y: 300, width: 200, height: 80
-    });
+    assert_eq!(
+        grow.source_bounds,
+        WindowBounds {
+            x: 100,
+            y: 100,
+            width: 80,
+            height: 20
+        }
+    );
+    assert_eq!(
+        grow.target_bounds,
+        WindowBounds {
+            x: 400,
+            y: 300,
+            width: 200,
+            height: 80
+        }
+    );
     assert!((grow.progress - 0.2).abs() < 0.001);
 
     let batches = ui
         .build_sprite_batches(&MappedImageCollection::default())
         .expect("disabled artwork is drawable even while the source window is hidden");
     assert_eq!(
-        batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(),
+        batches
+            .iter()
+            .map(|batch| batch.batch.quad_count())
+            .sum::<usize>(),
         1
     );
 

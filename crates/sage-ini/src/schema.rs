@@ -384,9 +384,21 @@ const BLOCK_SCHEMAS: &[BlockSchema] = &[
         fields: RANK_FIELDS,
         allow_unknown_fields: false,
     },
-    BlockSchema { token: "Terrain", fields: TERRAIN_FIELDS, allow_unknown_fields: false },
-    BlockSchema { token: "Road", fields: ROAD_FIELDS, allow_unknown_fields: false },
-    BlockSchema { token: "Bridge", fields: BRIDGE_FIELDS, allow_unknown_fields: false },
+    BlockSchema {
+        token: "Terrain",
+        fields: TERRAIN_FIELDS,
+        allow_unknown_fields: false,
+    },
+    BlockSchema {
+        token: "Road",
+        fields: ROAD_FIELDS,
+        allow_unknown_fields: false,
+    },
+    BlockSchema {
+        token: "Bridge",
+        fields: BRIDGE_FIELDS,
+        allow_unknown_fields: false,
+    },
     BlockSchema {
         // The full upstream scheme contains image-part and animation declarations. These three
         // fields drive scheme selection and ControlBarArrow; retain the other fields losslessly.

@@ -184,7 +184,8 @@ impl VirtualFileSystem {
                 .enumerate()
                 .find_map(|(index, mount)| match mount {
                     Mount::Big(archive)
-                        if is_archive_named(archive, GENERALS_TEXTURES) && archive.contains(key) =>
+                        if is_archive_named(archive, GENERALS_TEXTURES)
+                            && archive.contains(key) =>
                     {
                         archive.read(key).map(|bytes| (index, bytes.len()))
                     }

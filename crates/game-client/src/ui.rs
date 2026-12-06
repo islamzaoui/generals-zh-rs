@@ -14,13 +14,17 @@ mod draw_callbacks;
 mod sprites;
 mod text;
 mod transitions;
-pub use transitions::{ControlBarArrowImage, ControlBarArrowVisual, MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
-use transitions::TransitionHandler;
-pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
-    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
-    MouseEvent, WindowCallbackDispatcher,
-    WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint, WindowStatus,
+    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript, MouseEvent,
+    WindowCallbackDispatcher, WindowId, WindowLayoutId, WindowManager, WindowManagerError,
+    WindowPoint, WindowStatus,
+};
+pub use sprites::{UiSpriteBatch, font_texture_key};
+use transitions::TransitionHandler;
+pub use transitions::{
+    ControlBarArrowImage, ControlBarArrowVisual, MainMenuGrowVisual, UiTransitionEvent,
+    UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
+    UiTransitionWindowDefinition,
 };
 
 #[cfg(test)]
@@ -121,15 +125,9 @@ impl GameClientUi {
             };
             let delay = u32::try_from(window.definition().tooltip_delay.max(0)).unwrap_or(u32::MAX);
             let callback = window.definition().callbacks.tooltip.clone();
-            if !callback.is_empty()
-                && !self.tooltip_overrides.contains_key(&id)
-                && *frames >= delay
+            if !callback.is_empty() && !self.tooltip_overrides.contains_key(&id) && *frames >= delay
             {
-                pending_callbacks.push((
-                    id,
-                    callback,
-                    window.definition().tooltip_label.clone(),
-                ));
+                pending_callbacks.push((id, callback, window.definition().tooltip_label.clone()));
             }
         }
         for (id, callback, label) in pending_callbacks {
@@ -195,7 +193,9 @@ impl GameClientUi {
             MouseEvent::ButtonDown { position, button } => {
                 if let Some(target) = event_target {
                     let input = match button {
-                        sage_ui::MouseButton::Left => Some(GadgetInput::LeftButtonDown { position }),
+                        sage_ui::MouseButton::Left => {
+                            Some(GadgetInput::LeftButtonDown { position })
+                        }
                         sage_ui::MouseButton::Right => Some(GadgetInput::RightButtonDown),
                         sage_ui::MouseButton::Middle => None,
                     };
@@ -223,7 +223,11 @@ impl GameClientUi {
             MouseEvent::Wheel { delta, .. } => {
                 if let Some(target) = event_target {
                     gadget_handled |= !self
-                        .process_gadget_input(target, GadgetInput::MouseWheel { delta }, dispatcher)?
+                        .process_gadget_input(
+                            target,
+                            GadgetInput::MouseWheel { delta },
+                            dispatcher,
+                        )?
                         .is_empty();
                 }
             }
@@ -340,7 +344,8 @@ impl GameClientUi {
     /// Returns the topmost enabled window at a screen-space pointer position.
     #[must_use]
     pub fn hit_test(&self, position: WindowPoint) -> Option<WindowId> {
-        self.windows.hit_test(position, WindowStatus::empty(), WindowStatus::NOINPUT)
+        self.windows
+            .hit_test(position, WindowStatus::empty(), WindowStatus::NOINPUT)
     }
 
     /// Registers the game-client's explicit keyboard traversal order.
@@ -348,10 +353,7 @@ impl GameClientUi {
     /// # Errors
     ///
     /// Returns UnknownWindow if any listed ID is not owned by this runtime.
-    pub fn register_tab_order(
-        &mut self,
-        order: &[WindowId],
-    ) -> Result<(), WindowManagerError> {
+    pub fn register_tab_order(&mut self, order: &[WindowId]) -> Result<(), WindowManagerError> {
         self.windows.register_tab_order(order)
     }
 
@@ -396,4 +398,3 @@ impl GameClientUi {
         self.windows.select_tab(window, index)
     }
 }
-

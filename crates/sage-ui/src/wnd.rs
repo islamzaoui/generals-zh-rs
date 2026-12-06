@@ -24,7 +24,7 @@ mod colors;
 mod flags;
 mod geometry;
 mod validate;
-use colors::{parse_text_colors, parse_draw_data, parse_color_value};
+use colors::{parse_color_value, parse_draw_data, parse_text_colors};
 use flags::{parse_status, parse_style};
 use geometry::parse_screen_rect;
 use validate::validate_unique_names;
@@ -337,7 +337,6 @@ fn parse_children(
     Ok(())
 }
 
-
 /// Reads the value inside the first pair of double quotes.
 fn quoted(value: &str) -> String {
     let Some(start) = value.find('"') else {
@@ -377,7 +376,6 @@ fn parse_font(value: &str) -> Option<FontSpec> {
         bold: bold != 0,
     })
 }
-
 
 struct Scanner<'a> {
     text: &'a str,
@@ -440,10 +438,7 @@ impl<'a> Scanner<'a> {
         } else {
             self.position = self.text.len();
         }
-        self.text[start..end]
-            .trim()
-            .trim_start_matches('=')
-            .trim()
+        self.text[start..end].trim().trim_start_matches('=').trim()
     }
 
     fn read_version(&mut self) -> Result<u32, WndError> {

@@ -101,20 +101,8 @@ impl Table {
         if depth >= MAX_CHASE_DEPTH {
             return Err(reader.corrupt("tree nesting exceeds node count"));
         }
-        self.chase(
-            self.left[usize::from(node)],
-            depth + 1,
-            out,
-            limit,
-            reader,
-        )?;
-        self.chase(
-            self.right[usize::from(node)],
-            depth + 1,
-            out,
-            limit,
-            reader,
-        )
+        self.chase(self.left[usize::from(node)], depth + 1, out, limit, reader)?;
+        self.chase(self.right[usize::from(node)], depth + 1, out, limit, reader)
     }
 }
 

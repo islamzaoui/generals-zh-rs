@@ -38,15 +38,7 @@ impl SpriteBatch {
     pub fn push(&mut self, quad: SpriteQuad) -> Result<(), RenderError> {
         let uv = quad.uv_min;
         let max = quad.uv_max;
-        self.push_with_uvs(
-            quad,
-            [
-                uv,
-                [max[0], uv[1]],
-                [uv[0], max[1]],
-                max,
-            ],
-        )
+        self.push_with_uvs(quad, [uv, [max[0], uv[1]], [uv[0], max[1]], max])
     }
 
     /// Appends a quad with independent UVs for each displayed corner.
@@ -91,7 +83,12 @@ impl SpriteBatch {
         let y = quad.position[1];
         let w = quad.size[0];
         let h = quad.size[1];
-        let positions = [[x, y, 0.0], [x + w, y, 0.0], [x, y + h, 0.0], [x + w, y + h, 0.0]];
+        let positions = [
+            [x, y, 0.0],
+            [x + w, y, 0.0],
+            [x, y + h, 0.0],
+            [x + w, y + h, 0.0],
+        ];
         for (position, uv) in positions.into_iter().zip(uv_corners) {
             let mut vertex = RenderVertex::new(position, [0.35, 0.8, 0.45], uv);
             vertex.color = quad.color;

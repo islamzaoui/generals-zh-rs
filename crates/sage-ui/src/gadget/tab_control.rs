@@ -98,7 +98,9 @@ impl TabControlState {
             self.active_tab.min(config.tab_count - 1)
         };
         if self.config.tab_count > 0 && self.disabled[self.active_tab] {
-            if let Some(next) = self.disabled.iter()
+            if let Some(next) = self
+                .disabled
+                .iter()
                 .take(self.config.tab_count)
                 .position(|is_disabled| !*is_disabled)
             {
@@ -126,7 +128,9 @@ impl TabControlState {
         (0..self.config.tab_count)
             .map(|step| {
                 self.active_tab
-                    .saturating_add_signed(delta.saturating_mul(isize::try_from(step).unwrap_or(isize::MAX)))
+                    .saturating_add_signed(
+                        delta.saturating_mul(isize::try_from(step).unwrap_or(isize::MAX)),
+                    )
                     .min(self.config.tab_count.saturating_sub(1))
             })
             .find(|index| !self.disabled[*index] && *index != self.active_tab)
@@ -143,8 +147,14 @@ impl TabControlState {
             TabEdge::Left | TabEdge::Right => self.config.tab_height.checked_mul(count)?,
         };
         let available = match self.config.edge {
-            TabEdge::Top | TabEdge::Bottom => bounds.width.saturating_sub(border.saturating_mul(2)).saturating_sub(total),
-            TabEdge::Left | TabEdge::Right => bounds.height.saturating_sub(border.saturating_mul(2)).saturating_sub(total),
+            TabEdge::Top | TabEdge::Bottom => bounds
+                .width
+                .saturating_sub(border.saturating_mul(2))
+                .saturating_sub(total),
+            TabEdge::Left | TabEdge::Right => bounds
+                .height
+                .saturating_sub(border.saturating_mul(2))
+                .saturating_sub(total),
         };
         let offset = match self.config.orientation {
             TabOrientation::Center => available / 2,
@@ -157,20 +167,38 @@ impl TabControlState {
                 point.x,
                 self.config.tab_width,
                 point.y >= bounds.y.saturating_add(border)
-                    && point.y <= bounds.y.saturating_add(border).saturating_add(self.config.tab_height),
+                    && point.y
+                        <= bounds
+                            .y
+                            .saturating_add(border)
+                            .saturating_add(self.config.tab_height),
             ),
             TabEdge::Bottom => (
                 bounds.x.saturating_add(border).saturating_add(offset),
                 point.x,
                 self.config.tab_width,
-                point.y >= bounds.y.saturating_add(bounds.height).saturating_sub(border).saturating_sub(self.config.tab_height)
-                    && point.y <= bounds.y.saturating_add(bounds.height).saturating_sub(border),
+                point.y
+                    >= bounds
+                        .y
+                        .saturating_add(bounds.height)
+                        .saturating_sub(border)
+                        .saturating_sub(self.config.tab_height)
+                    && point.y
+                        <= bounds
+                            .y
+                            .saturating_add(bounds.height)
+                            .saturating_sub(border),
             ),
             TabEdge::Right => (
                 bounds.y.saturating_add(border).saturating_add(offset),
                 point.y,
                 self.config.tab_height,
-                point.x >= bounds.x.saturating_add(bounds.width).saturating_sub(border).saturating_sub(self.config.tab_width)
+                point.x
+                    >= bounds
+                        .x
+                        .saturating_add(bounds.width)
+                        .saturating_sub(border)
+                        .saturating_sub(self.config.tab_width)
                     && point.x <= bounds.x.saturating_add(bounds.width).saturating_sub(border),
             ),
             TabEdge::Left => (
@@ -178,7 +206,11 @@ impl TabControlState {
                 point.y,
                 self.config.tab_height,
                 point.x >= bounds.x.saturating_add(border)
-                    && point.x <= bounds.x.saturating_add(border).saturating_add(self.config.tab_width),
+                    && point.x
+                        <= bounds
+                            .x
+                            .saturating_add(border)
+                            .saturating_add(self.config.tab_width),
             ),
         };
         if !in_strip || tab_size <= 0 {
@@ -221,10 +253,7 @@ impl Gadget {
     ///
     /// Returns `WrongType` for another gadget kind or
     /// `InvalidTabControlConfig` for invalid dimensions or more than eight tabs.
-    pub fn set_tab_control_config(
-        &mut self,
-        config: TabControlConfig,
-    ) -> Result<(), GadgetError> {
+    pub fn set_tab_control_config(&mut self, config: TabControlConfig) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::TabControl(state) => state.set_config(config),
             _ => Err(GadgetError::WrongType),
@@ -237,11 +266,7 @@ impl Gadget {
     ///
     /// Returns `WrongType` for another gadget kind or `InvalidTabIndex` for an
     /// index outside the configured tab count.
-    pub fn set_tab_disabled(
-        &mut self,
-        index: usize,
-        disabled: bool,
-    ) -> Result<bool, GadgetError> {
+    pub fn set_tab_disabled(&mut self, index: usize, disabled: bool) -> Result<bool, GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::TabControl(state) => {
                 if index >= state.config.tab_count {
@@ -250,7 +275,9 @@ impl Gadget {
                 let changed = state.disabled[index] != disabled;
                 state.disabled[index] = disabled;
                 if disabled && state.active_tab == index {
-                    if let Some(next) = state.disabled.iter()
+                    if let Some(next) = state
+                        .disabled
+                        .iter()
                         .take(state.config.tab_count)
                         .position(|is_disabled| !*is_disabled)
                     {

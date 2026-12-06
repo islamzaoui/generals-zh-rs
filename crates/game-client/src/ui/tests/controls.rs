@@ -25,7 +25,11 @@ fn retained_gadgets_emit_visuals_for_their_mutable_states() {
         &mut recorder,
     );
 
-    let roots = ui.window_manager().layout_roots(layout_id).unwrap().to_vec();
+    let roots = ui
+        .window_manager()
+        .layout_roots(layout_id)
+        .unwrap()
+        .to_vec();
     let check = roots[0];
     let radio = roots[1];
     let slider = roots[2];
@@ -106,6 +110,12 @@ fn retained_gadgets_emit_visuals_for_their_mutable_states() {
             [800, 600],
         )
         .expect("build retained control visuals");
-    let quad_count = batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>();
-    assert!(quad_count >= 17, "expected control geometry, got {quad_count} quads");
+    let quad_count = batches
+        .iter()
+        .map(|batch| batch.batch.quad_count())
+        .sum::<usize>();
+    assert!(
+        quad_count >= 17,
+        "expected control geometry, got {quad_count} quads"
+    );
 }

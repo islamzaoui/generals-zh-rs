@@ -197,29 +197,25 @@ impl SidesList {
     /// Finds a map-side index by its player-name dictionary key.
     #[must_use]
     pub fn find_side_index(&self, name: &str, player_name_key: NameKey) -> Option<usize> {
-        self.sides.iter().position(|side| {
-            side.dict.get_ascii_string(player_name_key).to_string() == name
-        })
+        self.sides
+            .iter()
+            .position(|side| side.dict.get_ascii_string(player_name_key).to_string() == name)
     }
 
     /// Finds a skirmish-side index by its player-name dictionary key.
     #[must_use]
-    pub fn find_skirmish_side_index(
-        &self,
-        name: &str,
-        player_name_key: NameKey,
-    ) -> Option<usize> {
-        self.skirmish_sides.iter().position(|side| {
-            side.dict.get_ascii_string(player_name_key).to_string() == name
-        })
+    pub fn find_skirmish_side_index(&self, name: &str, player_name_key: NameKey) -> Option<usize> {
+        self.skirmish_sides
+            .iter()
+            .position(|side| side.dict.get_ascii_string(player_name_key).to_string() == name)
     }
 
     /// Finds a team index by its team-name dictionary key.
     #[must_use]
     pub fn find_team_index(&self, name: &str, team_name_key: NameKey) -> Option<usize> {
-        self.teams.iter().position(|team| {
-            team.dict.get_ascii_string(team_name_key).to_string() == name
-        })
+        self.teams
+            .iter()
+            .position(|team| team.dict.get_ascii_string(team_name_key).to_string() == name)
     }
 
     /// Creates the map side and default singleton team for a PlayerTemplate name.
@@ -239,13 +235,11 @@ impl SidesList {
         keys: SidesListKeys,
     ) -> Result<(usize, usize), SidesListError> {
         let (player_name, display_name, is_human) = if template_name.is_empty() {
-            (
-                String::new(),
-                UnicodeString::from("Neutral"),
-                false,
-            )
+            (String::new(), UnicodeString::from("Neutral"), false)
         } else {
-            let suffix = template_name.strip_prefix("Faction").unwrap_or(template_name);
+            let suffix = template_name
+                .strip_prefix("Faction")
+                .unwrap_or(template_name);
             let player_name = format!("Plyr{suffix}");
             let is_human = player_name != "PlyrCivilian";
             (player_name, translated_display_name.clone(), is_human)
@@ -255,10 +249,7 @@ impl SidesList {
         side.set_ascii_string(keys.player_name, AsciiString::from(player_name.as_str()))?;
         side.set_bool(keys.player_is_human, is_human)?;
         side.set_unicode_string(keys.player_display_name, display_name)?;
-        side.set_ascii_string(
-            keys.player_faction,
-            AsciiString::from(template_name),
-        )?;
+        side.set_ascii_string(keys.player_faction, AsciiString::from(template_name))?;
         side.set_ascii_string(keys.player_allies, AsciiString::from(""))?;
         side.set_ascii_string(keys.player_enemies, AsciiString::from(""))?;
         let team_name = format!("team{player_name}");
@@ -332,8 +323,10 @@ mod tests {
 
     fn side(faction: &str, name: &str) -> Dict {
         let mut dict = Dict::new();
-        dict.set_ascii_string(NameKey(1), AsciiString::from(name)).unwrap();
-        dict.set_ascii_string(NameKey(4), AsciiString::from(faction)).unwrap();
+        dict.set_ascii_string(NameKey(1), AsciiString::from(name))
+            .unwrap();
+        dict.set_ascii_string(NameKey(4), AsciiString::from(faction))
+            .unwrap();
         dict
     }
 
@@ -342,11 +335,7 @@ mod tests {
         let mut sides = SidesList::new();
         let keys = keys();
         let (side_index, team_index) = sides
-            .add_player_by_template(
-                "FactionAmerica",
-                &UnicodeString::from("America"),
-                keys,
-            )
+            .add_player_by_template("FactionAmerica", &UnicodeString::from("America"), keys)
             .unwrap();
         assert_eq!(side_index, 0);
         assert_eq!(team_index, 0);
@@ -357,7 +346,8 @@ mod tests {
         );
         assert!(side.get_bool(keys.player_is_human));
         assert_eq!(
-            side.get_unicode_string(keys.player_display_name).to_string(),
+            side.get_unicode_string(keys.player_display_name)
+                .to_string(),
             "America"
         );
         assert_eq!(
@@ -365,14 +355,13 @@ mod tests {
             "FactionAmerica"
         );
         assert_eq!(
-            sides.teams()[0].dict().get_ascii_string(keys.team_name).to_string(),
-            "teamPlyrAmerica"
-        );
-        assert!(
             sides.teams()[0]
                 .dict()
-                .get_bool(keys.team_is_singleton)
+                .get_ascii_string(keys.team_name)
+                .to_string(),
+            "teamPlyrAmerica"
         );
+        assert!(sides.teams()[0].dict().get_bool(keys.team_is_singleton));
     }
 
     #[test]
@@ -383,19 +372,21 @@ mod tests {
             .add_player_by_template("", &UnicodeString::new(), keys)
             .unwrap();
         sides
-            .add_player_by_template(
-                "FactionCivilian",
-                &UnicodeString::from("Civilian"),
-                keys,
-            )
+            .add_player_by_template("FactionCivilian", &UnicodeString::from("Civilian"), keys)
             .unwrap();
         assert_eq!(
-            sides.sides()[0].dict().get_ascii_string(keys.player_name).to_string(),
+            sides.sides()[0]
+                .dict()
+                .get_ascii_string(keys.player_name)
+                .to_string(),
             ""
         );
         assert!(!sides.sides()[0].dict().get_bool(keys.player_is_human));
         assert_eq!(
-            sides.sides()[0].dict().get_unicode_string(keys.player_display_name).to_string(),
+            sides.sides()[0]
+                .dict()
+                .get_unicode_string(keys.player_display_name)
+                .to_string(),
             "Neutral"
         );
         assert!(!sides.sides()[1].dict().get_bool(keys.player_is_human));
@@ -408,7 +399,10 @@ mod tests {
         sides.add_side(&side("FactionChina", "China")).unwrap();
         assert!(sides.remove_side(0));
         assert_eq!(
-            sides.sides()[0].dict().get_ascii_string(NameKey(1)).to_string(),
+            sides.sides()[0]
+                .dict()
+                .get_ascii_string(NameKey(1))
+                .to_string(),
             "China"
         );
         assert!(!sides.remove_side(0));
@@ -434,7 +428,9 @@ mod tests {
     fn prepare_for_skirmish_snapshots_then_prunes_non_civilian_sides() {
         let mut sides = SidesList::new();
         sides.add_side(&side("FactionAmerica", "America")).unwrap();
-        sides.add_side(&side("FactionCivilian", "Civilian")).unwrap();
+        sides
+            .add_side(&side("FactionCivilian", "Civilian"))
+            .unwrap();
         sides.add_side(&side("FactionChina", "China")).unwrap();
         let keys = keys();
         sides.add_team(&side("Team", "teamAmerica"));
@@ -442,7 +438,10 @@ mod tests {
         assert_eq!(sides.skirmish_sides().len(), 3);
         assert_eq!(sides.sides().len(), 1);
         assert_eq!(
-            sides.sides()[0].dict().get_ascii_string(keys.player_name).to_string(),
+            sides.sides()[0]
+                .dict()
+                .get_ascii_string(keys.player_name)
+                .to_string(),
             "Civilian"
         );
         assert_eq!(sides.skirmish_teams().len(), 1);

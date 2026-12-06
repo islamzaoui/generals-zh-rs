@@ -7,10 +7,10 @@ mod localization;
 mod media;
 mod media_audio;
 mod ui_assets;
+mod ui_cursors;
+mod ui_fonts;
 mod ui_input;
 mod ui_render;
-mod ui_fonts;
-mod ui_cursors;
 mod ui_transitions;
 mod video_presentation;
 
@@ -31,13 +31,13 @@ use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
-use video_presentation::VideoPresentation;
-use ui_assets::UiImageAssets;
-use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
-use ui_fonts::UiFontAssets;
-use ui_cursors::UiCursorAssets;
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
+use ui_assets::UiImageAssets;
+use ui_cursors::UiCursorAssets;
+use ui_fonts::UiFontAssets;
+use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
+use video_presentation::VideoPresentation;
 use winit::{dpi::PhysicalSize, event_loop::ActiveEventLoop, window::Window};
 
 pub(crate) enum LoadedAnimation {
@@ -82,7 +82,8 @@ impl ClientApplication {
         self.video
             .tick(elapsed, self.renderer.as_ref(), &mut self.ui_images);
         self.ui.advance_transitions(elapsed.as_secs_f32() * 30.0);
-        self.audio.play_transition_events(self.ui.take_transition_events());
+        self.audio
+            .play_transition_events(self.ui.take_transition_events());
     }
 
     fn update_camera(&mut self, size: PhysicalSize<u32>) {
@@ -210,7 +211,6 @@ impl ClientApplication {
         }
         None
     }
-
 }
 
 impl PlatformEventHandler for ClientApplication {
@@ -265,7 +265,10 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn window_event(&mut self, window: &Window, event: &winit::event::WindowEvent) {
-        if let Err(failure) = self.ui_events.route(&mut self.ui, &mut self.ui_callbacks, event) {
+        if let Err(failure) = self
+            .ui_events
+            .route(&mut self.ui, &mut self.ui_callbacks, event)
+        {
             warn!(%failure, "Could not route native input to retained UI");
         }
         apply_main_menu_commands(
@@ -363,7 +366,9 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn exiting(&mut self) {
-        self.ui.window_manager_mut().destroy_all(&mut self.ui_callbacks);
+        self.ui
+            .window_manager_mut()
+            .destroy_all(&mut self.ui_callbacks);
         self.audio.suspend();
         self.video.player_mut().deinit();
         info!(

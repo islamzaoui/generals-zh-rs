@@ -10,7 +10,11 @@ impl WindowManager {
     ///
     /// Hover and wheel transitions are delivered by `process_mouse`, while
     /// drags use the button that established the current grab.
-    pub(super) fn gwm_for_input(&self, target: WindowId, event: WindowInputEvent) -> Option<GwmMessage> {
+    pub(super) fn gwm_for_input(
+        &self,
+        target: WindowId,
+        event: WindowInputEvent,
+    ) -> Option<GwmMessage> {
         Some(match event {
             // Upstream only forwards GWM_MOUSE_POS when `sendMousePosMessages`
             // is enabled; drags are always delivered to the grab window.

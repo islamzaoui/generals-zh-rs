@@ -51,7 +51,10 @@ impl Default for EntryFieldState {
 
 impl EntryFieldState {
     pub(super) fn with_text(text: String) -> Self {
-        Self { text, config: EntryFieldConfig::default() }
+        Self {
+            text,
+            config: EntryFieldConfig::default(),
+        }
     }
 }
 
@@ -131,10 +134,7 @@ impl Gadget {
     /// # Errors
     ///
     /// Returns `GadgetError::WrongType` when this is not an entry field.
-    pub fn set_entry_field_config(
-        &mut self,
-        config: EntryFieldConfig,
-    ) -> Result<(), GadgetError> {
+    pub fn set_entry_field_config(&mut self, config: EntryFieldConfig) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::EntryField(state) => {
                 state.config = config;

@@ -118,7 +118,7 @@ impl UiTransitionStyle {
             Self::MainMenuScaleUp => UiTransitionVisual::default(),
             Self::MainMenuMediumScaleUp | Self::MainMenuSmallScaleDown => {
                 UiTransitionVisual::default()
-            },
+            }
             Self::TextType => UiTransitionVisual {
                 text_reveal_characters: Some(frame as usize),
                 hide_window_content: true,
@@ -173,9 +173,9 @@ impl UiTransitionStyle {
                     ..UiTransitionVisual::default()
                 }
             }
-            Self::TextOnFrame
-            | Self::ControlBarArrow
-            | Self::ReverseSound => UiTransitionVisual::default(),
+            Self::TextOnFrame | Self::ControlBarArrow | Self::ReverseSound => {
+                UiTransitionVisual::default()
+            }
         }
     }
 
@@ -291,7 +291,11 @@ impl ControlBarArrowImage {
     #[must_use]
     pub fn new(name: impl Into<String>, width: u32, height: u32) -> Option<Self> {
         let name = name.into();
-        (!name.is_empty() && width > 0 && height > 0).then_some(Self { name, width, height })
+        (!name.is_empty() && width > 0 && height > 0).then_some(Self {
+            name,
+            width,
+            height,
+        })
     }
 
     /// Builds the configuration directly from a resolved mapped image's logical dimensions.
@@ -399,4 +403,3 @@ pub struct UiTransitionGroupDefinition {
     /// Window transitions in file order.
     pub windows: Vec<UiTransitionWindowDefinition>,
 }
-

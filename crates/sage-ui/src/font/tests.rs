@@ -66,7 +66,11 @@ fn atlas_rejects_duplicate_glyphs_malformed_pixels_and_overflow() {
     assert_eq!(
         GlyphAtlasBuilder::new(8, 8, 1).build(
             key(),
-            FontMetrics { ascent: 6.0, descent: 2.0, line_gap: 0.0 },
+            FontMetrics {
+                ascent: 6.0,
+                descent: 2.0,
+                line_gap: 0.0
+            },
             &duplicate,
         ),
         Err(FontError::DuplicateGlyph('A'))
@@ -77,7 +81,11 @@ fn atlas_rejects_duplicate_glyphs_malformed_pixels_and_overflow() {
     assert!(matches!(
         GlyphAtlasBuilder::new(8, 8, 1).build(
             key(),
-            FontMetrics { ascent: 6.0, descent: 2.0, line_gap: 0.0 },
+            FontMetrics {
+                ascent: 6.0,
+                descent: 2.0,
+                line_gap: 0.0
+            },
             &[malformed],
         ),
         Err(FontError::InvalidGlyphPixels { character: 'A', .. })
@@ -87,7 +95,11 @@ fn atlas_rejects_duplicate_glyphs_malformed_pixels_and_overflow() {
     assert_eq!(
         GlyphAtlasBuilder::new(8, 8, 1).build(
             key(),
-            FontMetrics { ascent: 6.0, descent: 2.0, line_gap: 0.0 },
+            FontMetrics {
+                ascent: 6.0,
+                descent: 2.0,
+                line_gap: 0.0
+            },
             &[too_large],
         ),
         Err(FontError::AtlasFull)
@@ -153,7 +165,9 @@ fn text_layout_wraps_words_and_optionally_splits_long_tokens() {
 #[test]
 fn empty_text_has_zero_extents_and_prefix_width_ignores_newlines() {
     let atlas = atlas();
-    let empty = atlas.layout_text("", TextLayoutOptions::default()).expect("empty");
+    let empty = atlas
+        .layout_text("", TextLayoutOptions::default())
+        .expect("empty");
     assert_eq!(empty.width, 0.0);
     assert_eq!(empty.height, 0.0);
     assert_eq!(empty.lines.len(), 0);
@@ -205,15 +219,17 @@ fn font_library_registers_unique_face_size_weight_variants() {
 
 #[test]
 fn key_and_global_language_scaling_follow_upstream_clamps() {
-    assert_eq!(FontKey::new("Arial", 1024, true).expect("clamped").point_size, 512);
+    assert_eq!(
+        FontKey::new("Arial", 1024, true)
+            .expect("clamped")
+            .point_size,
+        512
+    );
     assert_eq!(
         FontKey::new("Arial", 0, false),
         Err(FontError::InvalidPointSize(0))
     );
-    assert_eq!(
-        FontKey::new("  ", 12, false),
-        Err(FontError::EmptyFace)
-    );
+    assert_eq!(FontKey::new("  ", 12, false), Err(FontError::EmptyFace));
 
     let mut config = FontConfiguration {
         resolution_adjustment: 1.0,
@@ -230,7 +246,6 @@ fn key_and_global_language_scaling_follow_upstream_clamps() {
     assert_eq!(config.adjusted_point_size(12, 400, 300, None), Ok(12));
 }
 
-
 #[test]
 fn atlas_coverage_expands_to_white_rgba_texture_pixels() {
     let mut coverage = glyph('A', 2, 1, 3.0);
@@ -238,7 +253,11 @@ fn atlas_coverage_expands_to_white_rgba_texture_pixels() {
     let atlas = GlyphAtlasBuilder::new(4, 4, 1)
         .build(
             key(),
-            FontMetrics { ascent: 6.0, descent: 2.0, line_gap: 0.0 },
+            FontMetrics {
+                ascent: 6.0,
+                descent: 2.0,
+                line_gap: 0.0,
+            },
             &[coverage],
         )
         .expect("atlas");
@@ -252,16 +271,16 @@ fn atlas_coverage_expands_to_white_rgba_texture_pixels() {
 struct FixtureRasterizer;
 
 impl GlyphRasterizer for FixtureRasterizer {
-    fn rasterize(
-        &mut self,
-        font: &FontKey,
-        characters: &[char],
-    ) -> Result<RasterizedFont, String> {
+    fn rasterize(&mut self, font: &FontKey, characters: &[char]) -> Result<RasterizedFont, String> {
         if font.face != "arial" {
             return Err("unexpected font face".to_owned());
         }
         Ok(RasterizedFont {
-            metrics: FontMetrics { ascent: 7.0, descent: 2.0, line_gap: 1.0 },
+            metrics: FontMetrics {
+                ascent: 7.0,
+                descent: 2.0,
+                line_gap: 1.0,
+            },
             glyphs: characters
                 .iter()
                 .copied()
@@ -275,14 +294,7 @@ impl GlyphRasterizer for FixtureRasterizer {
 fn font_library_loads_a_backend_rasterized_font_variant() {
     let mut fonts = FontLibrary::default();
     let loaded = fonts
-        .load(
-            key(),
-            &['A', 'B', '?'],
-            &mut FixtureRasterizer,
-            16,
-            16,
-            1,
-        )
+        .load(key(), &['A', 'B', '?'], &mut FixtureRasterizer, 16, 16, 1)
         .expect("load font");
     assert_eq!(loaded.glyph_count(), 3);
     assert_eq!(fonts.len(), 1);

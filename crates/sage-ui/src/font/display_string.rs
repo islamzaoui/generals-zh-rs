@@ -166,7 +166,10 @@ impl DisplayString {
     /// [`FontError::MissingFont`] when the selected font is not registered, and any
     /// error from [`GlyphAtlas::layout_text`].
     pub fn layout(&self, library: &FontLibrary) -> Result<TextLayout, FontError> {
-        let key = self.font.as_ref().ok_or(FontError::MissingDisplayStringFont)?;
+        let key = self
+            .font
+            .as_ref()
+            .ok_or(FontError::MissingDisplayStringFont)?;
         let atlas = library
             .get(key)
             .ok_or_else(|| FontError::MissingFont(key.clone()))?;

@@ -29,9 +29,7 @@ impl WindowCallbackDispatcher for MessageRecorder {
             return WindowCallbackResult::Ignored;
         }
         self.events.push(GwmEvent::TypedSystem(window, message));
-        if message == WindowSystemMessage::FocusChanged(true)
-            && self.focus_accept == Some(window)
-        {
+        if message == WindowSystemMessage::FocusChanged(true) && self.focus_accept == Some(window) {
             WindowCallbackResult::WantsFocus(true)
         } else {
             WindowCallbackResult::Ignored
@@ -63,9 +61,8 @@ impl WindowCallbackDispatcher for MessageRecorder {
             return WindowMsgHandledType::Ignored;
         }
         self.events.push(GwmEvent::System(window, message, data1));
-        let accepts = message == GwmMessage::InputFocus
-            && data1 == 1
-            && self.focus_accept == Some(window);
+        let accepts =
+            message == GwmMessage::InputFocus && data1 == 1 && self.focus_accept == Some(window);
         if self.system_handled == Some(window) || accepts {
             WindowMsgHandledType::Handled
         } else {
@@ -122,11 +119,33 @@ fn build(
 #[test]
 fn numeric_message_ids_match_the_upstream_declaration_order() {
     let expected = [
-        "NONE", "CREATE", "DESTROY", "ACTIVATE", "ENABLE", "LEFT_DOWN", "LEFT_UP",
-        "LEFT_DOUBLE_CLICK", "LEFT_DRAG", "MIDDLE_DOWN", "MIDDLE_UP", "MIDDLE_DOUBLE_CLICK",
-        "MIDDLE_DRAG", "RIGHT_DOWN", "RIGHT_UP", "RIGHT_DOUBLE_CLICK", "RIGHT_DRAG",
-        "MOUSE_ENTERING", "MOUSE_LEAVING", "WHEEL_UP", "WHEEL_DOWN", "CHAR", "SCRIPT_CREATE",
-        "INPUT_FOCUS", "MOUSE_POS", "IME_CHAR", "IME_STRING",
+        "NONE",
+        "CREATE",
+        "DESTROY",
+        "ACTIVATE",
+        "ENABLE",
+        "LEFT_DOWN",
+        "LEFT_UP",
+        "LEFT_DOUBLE_CLICK",
+        "LEFT_DRAG",
+        "MIDDLE_DOWN",
+        "MIDDLE_UP",
+        "MIDDLE_DOUBLE_CLICK",
+        "MIDDLE_DRAG",
+        "RIGHT_DOWN",
+        "RIGHT_UP",
+        "RIGHT_DOUBLE_CLICK",
+        "RIGHT_DRAG",
+        "MOUSE_ENTERING",
+        "MOUSE_LEAVING",
+        "WHEEL_UP",
+        "WHEEL_DOWN",
+        "CHAR",
+        "SCRIPT_CREATE",
+        "INPUT_FOCUS",
+        "MOUSE_POS",
+        "IME_CHAR",
+        "IME_STRING",
     ];
     assert_eq!(GwmMessage::ALL.len(), expected.len());
     for (index, message) in GwmMessage::ALL.iter().enumerate() {
@@ -140,7 +159,10 @@ fn numeric_message_ids_match_the_upstream_declaration_order() {
     assert!(GwmMessage::is_user_message(GWM_USER));
     assert!(!GwmMessage::is_user_message(26));
     assert_eq!(GwmMessage::try_from(27), Err(UnknownGwmMessage(27)));
-    assert_eq!(GwmMessage::try_from(GWM_USER), Err(UnknownGwmMessage(GWM_USER)));
+    assert_eq!(
+        GwmMessage::try_from(GWM_USER),
+        Err(UnknownGwmMessage(GWM_USER))
+    );
     assert_eq!(
         GwmMessage::default_system(WindowId(1), GwmMessage::Create, 0, 0),
         WindowMsgHandledType::Ignored
@@ -250,8 +272,18 @@ fn focus_sends_false_to_old_then_true_to_new_and_toggles_active() {
     recorder.focus_accept = Some(child_id);
     recorder.events.clear();
 
-    assert!(manager.set_focus(Some(child_id), &mut recorder).expect("focus child"));
-    assert!(manager.window(child_id).expect("child").status().contains(WindowStatus::ACTIVE));
+    assert!(
+        manager
+            .set_focus(Some(child_id), &mut recorder)
+            .expect("focus child")
+    );
+    assert!(
+        manager
+            .window(child_id)
+            .expect("child")
+            .status()
+            .contains(WindowStatus::ACTIVE)
+    );
     assert_eq!(
         gwm_events(&recorder.events),
         vec![(child_id, GwmMessage::InputFocus, 1)]
@@ -259,9 +291,25 @@ fn focus_sends_false_to_old_then_true_to_new_and_toggles_active() {
 
     recorder.events.clear();
     recorder.focus_accept = Some(root_id);
-    assert!(manager.set_focus(Some(root_id), &mut recorder).expect("focus root"));
-    assert!(!manager.window(child_id).expect("child").status().contains(WindowStatus::ACTIVE));
-    assert!(manager.window(root_id).expect("root").status().contains(WindowStatus::ACTIVE));
+    assert!(
+        manager
+            .set_focus(Some(root_id), &mut recorder)
+            .expect("focus root")
+    );
+    assert!(
+        !manager
+            .window(child_id)
+            .expect("child")
+            .status()
+            .contains(WindowStatus::ACTIVE)
+    );
+    assert!(
+        manager
+            .window(root_id)
+            .expect("root")
+            .status()
+            .contains(WindowStatus::ACTIVE)
+    );
     assert_eq!(
         gwm_events(&recorder.events),
         vec![
@@ -326,14 +374,24 @@ fn hover_transitions_send_leaving_and_entering_input_messages() {
     let (mut manager, root_id, child_id) = build(root, &mut recorder);
     recorder.events.clear();
 
-    manager.process_mouse(MouseEvent::Moved { position: WindowPoint::new(10, 10) }, &mut recorder);
+    manager.process_mouse(
+        MouseEvent::Moved {
+            position: WindowPoint::new(10, 10),
+        },
+        &mut recorder,
+    );
     assert_eq!(
         gwm_events(&recorder.events),
         vec![(child_id, GwmMessage::MouseEntering, 0)]
     );
 
     recorder.events.clear();
-    manager.process_mouse(MouseEvent::Moved { position: WindowPoint::new(90, 90) }, &mut recorder);
+    manager.process_mouse(
+        MouseEvent::Moved {
+            position: WindowPoint::new(90, 90),
+        },
+        &mut recorder,
+    );
     assert_eq!(
         gwm_events(&recorder.events),
         vec![
@@ -360,12 +418,24 @@ fn wheel_and_key_input_send_upstream_messages_alongside_typed_events() {
     let mut recorder = MessageRecorder::default();
     let (mut manager, _root_id, child_id) = build(root, &mut recorder);
     recorder.focus_accept = Some(child_id);
-    assert!(manager.set_focus(Some(child_id), &mut recorder).expect("focus"));
-    manager.process_mouse(MouseEvent::Moved { position: WindowPoint::new(10, 10) }, &mut recorder);
+    assert!(
+        manager
+            .set_focus(Some(child_id), &mut recorder)
+            .expect("focus")
+    );
+    manager.process_mouse(
+        MouseEvent::Moved {
+            position: WindowPoint::new(10, 10),
+        },
+        &mut recorder,
+    );
     recorder.events.clear();
 
     manager.process_mouse(
-        MouseEvent::Wheel { position: WindowPoint::new(10, 10), delta: -120 },
+        MouseEvent::Wheel {
+            position: WindowPoint::new(10, 10),
+            delta: -120,
+        },
         &mut recorder,
     );
     let messages = gwm_events(&recorder.events);
@@ -373,11 +443,16 @@ fn wheel_and_key_input_send_upstream_messages_alongside_typed_events() {
 
     recorder.events.clear();
     manager.process_key(65, 1, &mut recorder);
-    assert!(messages_contains(&recorder.events, child_id, GwmMessage::Char, 65));
-    assert!(recorder
-        .events
-        .iter()
-        .any(|event| matches!(event, GwmEvent::TypedInput(_, WindowInputEvent::Key { key: 65, .. }))));
+    assert!(messages_contains(
+        &recorder.events,
+        child_id,
+        GwmMessage::Char,
+        65
+    ));
+    assert!(recorder.events.iter().any(|event| matches!(
+        event,
+        GwmEvent::TypedInput(_, WindowInputEvent::Key { key: 65, .. })
+    )));
 }
 
 fn messages_contains(

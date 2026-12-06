@@ -61,13 +61,30 @@ fn medium_scale_up_interpolates_enabled_art_toward_the_medium_sibling() {
         .expect("medium sibling");
     assert_eq!(
         ui.window_manager().bounds(source_id),
-        Some(WindowBounds { x: 100, y: 100, width: 80, height: 20 })
+        Some(WindowBounds {
+            x: 100,
+            y: 100,
+            width: 80,
+            height: 20
+        })
     );
     assert_eq!(
         ui.window_manager().bounds(medium_id),
-        Some(WindowBounds { x: 400, y: 300, width: 200, height: 80 })
+        Some(WindowBounds {
+            x: 400,
+            y: 300,
+            width: 200,
+            height: 80
+        })
     );
-    assert_eq!(layout_id.get(), ui.window_manager().window(source_id).unwrap().layout().get());
+    assert_eq!(
+        layout_id.get(),
+        ui.window_manager()
+            .window(source_id)
+            .unwrap()
+            .layout()
+            .get()
+    );
 
     ui.register_transition_group(UiTransitionGroupDefinition {
         name: "MediumScale".to_owned(),
@@ -97,7 +114,10 @@ fn medium_scale_up_interpolates_enabled_art_toward_the_medium_sibling() {
         .build_sprite_batches(&MappedImageCollection::default())
         .expect("medium source image draws while its source is hidden");
     assert_eq!(
-        bounds.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(),
+        bounds
+            .iter()
+            .map(|batch| batch.batch.quad_count())
+            .sum::<usize>(),
         1
     );
 
@@ -188,7 +208,10 @@ fn small_scale_down_copies_enabled_art_and_contracts_toward_the_small_sibling() 
         .build_sprite_batches(&MappedImageCollection::default())
         .expect("enabled source image draws during the shrink");
     assert_eq!(
-        batches.iter().map(|batch| batch.batch.quad_count()).sum::<usize>(),
+        batches
+            .iter()
+            .map(|batch| batch.batch.quad_count())
+            .sum::<usize>(),
         1
     );
 

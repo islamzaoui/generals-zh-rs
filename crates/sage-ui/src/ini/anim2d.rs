@@ -177,7 +177,10 @@ mod tests {
             "Animation Blink\nNumberImages = 3\nImageSequence = BlinkFrame\nAnimationMode = PING_PONG\nAnimationDelay = 100\nRandomizeStartFrame = Yes\nEnd\n",
         )
         .unwrap();
-        assert_eq!(anim.images, ["BlinkFrame000", "BlinkFrame001", "BlinkFrame002"]);
+        assert_eq!(
+            anim.images,
+            ["BlinkFrame000", "BlinkFrame001", "BlinkFrame002"]
+        );
         assert_eq!(anim.animation_mode, Anim2DMode::PingPong);
         assert_eq!(anim.frames_between_updates, 3);
         assert!(anim.randomize_start_frame);

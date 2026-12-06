@@ -347,11 +347,7 @@ impl<'a> Decoder<'a> {
     /// The main decode loop (`for (;;)` in the C source). Each step either
     /// emits at least one byte or ends the stream, so the loop is bounded by
     /// the declared output length.
-    fn decode_symbols(
-        &mut self,
-        t: &Tables,
-        limit: usize,
-    ) -> Result<Vec<u8>, CompressionError> {
+    fn decode_symbols(&mut self, t: &Tables, limit: usize) -> Result<Vec<u8>, CompressionError> {
         let mut out = Vec::with_capacity(limit.min(MAX_PREALLOCATION));
         let mut step = Step::NextLoop;
         let mut numbits: i32 = 0;

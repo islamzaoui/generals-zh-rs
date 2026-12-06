@@ -3,15 +3,14 @@
 use std::collections::BTreeMap;
 
 use game_client::{GameClientRenderer, font_texture_key};
+use sage_ini::{
+    ControlBarSchemeDefinition, IniPreprocessor, control_bar_schemes_from_document, parse_document,
+    parse_preprocessed, select_control_bar_scheme,
+};
 use sage_render::{GpuTexture, TextureError, TextureImage, decode_dds, decode_tga};
 use sage_ui::ini::mapped_image::MappedImageDefinition;
 use sage_ui::{
     FontKey, GlyphAtlas, ImageRect, MappedImage, MappedImageCollection, MappedImageStatus,
-};
-use sage_ini::{
-    parse_document,
-    ControlBarSchemeDefinition, IniPreprocessor, control_bar_schemes_from_document,
-    parse_preprocessed, select_control_bar_scheme,
 };
 use sage_vfs::{VirtualFileSystem, normalize_vfs_path};
 use tracing::{debug, warn};
@@ -94,11 +93,7 @@ impl UiImageAssets {
 
     /// Resolves the selected scheme's GenArrow field to a mounted mapped-image definition.
     #[must_use]
-    pub fn control_bar_arrow(
-        &self,
-        player_side: &str,
-        use_small: bool,
-    ) -> Option<&MappedImage> {
+    pub fn control_bar_arrow(&self, player_side: &str, use_small: bool) -> Option<&MappedImage> {
         self.control_bar_scheme(player_side, use_small)
             .and_then(|scheme| scheme.gen_arrow.as_deref())
             .and_then(|name| self.images.get(name))
@@ -213,11 +208,7 @@ impl UiImageAssets {
         Ok(())
     }
 
-    fn load_definition_file(
-        &mut self,
-        vfs: &VirtualFileSystem,
-        path: &str,
-    ) -> Result<(), String> {
+    fn load_definition_file(&mut self, vfs: &VirtualFileSystem, path: &str) -> Result<(), String> {
         let bytes = vfs
             .read(path)
             .map_err(|failure| failure.to_string())?
@@ -231,8 +222,8 @@ impl UiImageAssets {
             })
             .map_err(|failure| failure.to_string())?;
         let document = parse_preprocessed(&expanded).map_err(|failure| failure.to_string())?;
-        let definitions =
-            parse_document::<MappedImageDefinition>(&document).map_err(|failure| failure.to_string())?;
+        let definitions = parse_document::<MappedImageDefinition>(&document)
+            .map_err(|failure| failure.to_string())?;
 
         for definition in definitions {
             let Some(name) = definition.name else {
@@ -243,7 +234,6 @@ impl UiImageAssets {
         }
         Ok(())
     }
-
 
     fn load_control_bar_scheme_file(
         &mut self,
@@ -319,7 +309,6 @@ impl UiImageAssets {
     }
 }
 
-
 fn is_default_control_bar_scheme_path(path: &str) -> bool {
     path.split('/')
         .collect::<Vec<_>>()
@@ -337,7 +326,10 @@ fn resolve_texture_path(vfs: &VirtualFileSystem, texture: &str) -> Option<String
         return None;
     }
     let mut candidates = vec![requested.clone()];
-    let has_extension = requested.rsplit('/').next().is_some_and(|name| name.contains('.'));
+    let has_extension = requested
+        .rsplit('/')
+        .next()
+        .is_some_and(|name| name.contains('.'));
     if !has_extension {
         candidates.push(format!("{requested}.tga"));
         candidates.push(format!("{requested}.dds"));
@@ -355,7 +347,9 @@ fn resolve_texture_path(vfs: &VirtualFileSystem, texture: &str) -> Option<String
     vfs.virtual_paths()
         .find(|path| {
             extensions.iter().any(|name| {
-                path.rsplit('/').next().is_some_and(|entry| entry.eq_ignore_ascii_case(name))
+                path.rsplit('/')
+                    .next()
+                    .is_some_and(|entry| entry.eq_ignore_ascii_case(name))
             })
         })
         .map(str::to_owned)

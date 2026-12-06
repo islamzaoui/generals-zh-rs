@@ -13,8 +13,8 @@ mod layout;
 #[cfg(test)]
 mod tests;
 
-pub use display_string::DisplayString;
 pub use atlas::{FontMetrics, GlyphAtlas, GlyphAtlasBuilder, GlyphBitmap, GlyphMetric};
+pub use display_string::DisplayString;
 pub use layout::{PositionedGlyph, TextLayout, TextLayoutOptions, TextLine};
 
 use std::collections::BTreeMap;
@@ -46,7 +46,8 @@ impl FontKey {
             return Err(FontError::InvalidPointSize(point_size));
         }
         let clamped = point_size.min(512);
-        let point_size = u16::try_from(clamped).map_err(|_| FontError::InvalidPointSize(clamped))?;
+        let point_size =
+            u16::try_from(clamped).map_err(|_| FontError::InvalidPointSize(clamped))?;
         Ok(Self {
             face: face.to_ascii_lowercase(),
             point_size,
@@ -145,12 +146,8 @@ impl FontConfiguration {
         let width_scale = display_width as f32 / 800.0;
         let height_scale = display_height as f32 / 600.0;
         let factor = match self.resolution_method {
-            ResolutionFontSizeMethod::Classic => {
-                (1.0 + (width_scale - 1.0) * scaler).min(2.0)
-            }
-            ResolutionFontSizeMethod::ClassicNoCeiling => {
-                1.0 + (width_scale - 1.0) * scaler
-            }
+            ResolutionFontSizeMethod::Classic => (1.0 + (width_scale - 1.0) * scaler).min(2.0),
+            ResolutionFontSizeMethod::ClassicNoCeiling => 1.0 + (width_scale - 1.0) * scaler,
             ResolutionFontSizeMethod::Strict => {
                 let uniform = width_scale.min(height_scale);
                 1.0 + (uniform - 1.0) * scaler
@@ -247,11 +244,7 @@ pub trait GlyphRasterizer {
     /// # Errors
     ///
     /// Returns the rasterizer's own failure message when it cannot produce the face's glyphs.
-    fn rasterize(
-        &mut self,
-        font: &FontKey,
-        characters: &[char],
-    ) -> Result<RasterizedFont, String>;
+    fn rasterize(&mut self, font: &FontKey, characters: &[char]) -> Result<RasterizedFont, String>;
 }
 
 /// A device-independent font cache keyed by face, size, and bold state.
@@ -300,8 +293,11 @@ impl FontLibrary {
         let glyph_data = rasterizer
             .rasterize(&key, characters)
             .map_err(FontError::RasterizerFailure)?;
-        let atlas = GlyphAtlasBuilder::new(atlas_width, atlas_height, padding)
-            .build(key.clone(), glyph_data.metrics, &glyph_data.glyphs)?;
+        let atlas = GlyphAtlasBuilder::new(atlas_width, atlas_height, padding).build(
+            key.clone(),
+            glyph_data.metrics,
+            &glyph_data.glyphs,
+        )?;
         self.register(atlas)?;
         self.get(&key).ok_or(FontError::MissingFont(key))
     }

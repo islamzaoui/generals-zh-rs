@@ -75,5 +75,3 @@ pub(super) fn parse_status(value: &str) -> WindowStatus {
 pub(super) fn parse_style(value: &str) -> WindowStyle {
     WindowStyle::from_bits_truncate(parse_bits(value, &STYLE_NAMES))
 }
-
-

@@ -6,9 +6,7 @@ use sage_render::RenderError;
 use sage_ui::{GadgetType, WindowBounds, WindowDefinition};
 
 use super::super::super::{UiSpriteBatch, sprites};
-use super::{
-    has_authored_image, image_width, state_draw,
-};
+use super::{has_authored_image, image_width, state_draw};
 
 /// Draws a slider's authored track artwork.
 ///
@@ -31,17 +29,12 @@ pub(in crate::ui::controls) fn draw_slider(
         return Ok(false);
     };
     match kind {
-        GadgetType::HorizontalSlider => {
-            draw_horizontal_slider(batches, bounds, definition, min, max, value, hovered, opacity)
-        }
-        GadgetType::VerticalSlider => draw_vertical_slider(
-            batches,
-            bounds,
-            definition,
-            enabled,
-            hovered,
-            opacity,
+        GadgetType::HorizontalSlider => draw_horizontal_slider(
+            batches, bounds, definition, min, max, value, hovered, opacity,
         ),
+        GadgetType::VerticalSlider => {
+            draw_vertical_slider(batches, bounds, definition, enabled, hovered, opacity)
+        }
         _ => Ok(false),
     }
 }
@@ -151,8 +144,8 @@ fn draw_vertical_slider(
         opacity,
     )?;
     if let Some(bottom) = state.draws.get(1) {
-        let bottom_height = sprites::cached_image(&bottom.image)
-            .map_or(top_height, |cached| cached.size[1]);
+        let bottom_height =
+            sprites::cached_image(&bottom.image).map_or(top_height, |cached| cached.size[1]);
         let bottom_height = bottom_height.min(height * 0.5);
         let _ = sprites::push_cached_image(
             batches,
@@ -164,4 +157,3 @@ fn draw_vertical_slider(
     }
     Ok(true)
 }
-

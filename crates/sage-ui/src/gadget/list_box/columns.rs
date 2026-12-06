@@ -40,7 +40,9 @@ impl Gadget {
     /// Returns `InvalidListBoxConfig` for invalid percentages, or `WrongType` if this
     /// is not a list-box gadget.
     pub fn set_list_box_column_widths(&mut self, percentages: &[u32]) -> Result<(), GadgetError> {
-        let total = percentages.iter().try_fold(0_u32, |sum, width| sum.checked_add(*width));
+        let total = percentages
+            .iter()
+            .try_fold(0_u32, |sum, width| sum.checked_add(*width));
         if percentages.is_empty()
             || percentages.len() > 16
             || percentages.contains(&0)

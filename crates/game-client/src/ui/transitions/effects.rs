@@ -14,7 +14,11 @@ pub(super) fn visibility_valid(
     changes: &mut Vec<(WindowId, bool)>,
 ) -> bool {
     match style {
-        UiTransitionStyle::TextOnFrame | UiTransitionStyle::CountUp if manager.is_hidden(window) => false,
+        UiTransitionStyle::TextOnFrame | UiTransitionStyle::CountUp
+            if manager.is_hidden(window) =>
+        {
+            false
+        }
         UiTransitionStyle::TextOnFrame | UiTransitionStyle::FullFade => {
             changes.push((window, true));
             true
@@ -30,9 +34,7 @@ pub(super) fn event_for_frame(
     frame_length: u32,
 ) -> Option<UiTransitionEvent> {
     match (style, direction, frame) {
-        (UiTransitionStyle::CountUp, _, frame)
-            if frame > 0 && frame < frame_length =>
-        {
+        (UiTransitionStyle::CountUp, _, frame) if frame > 0 && frame < frame_length => {
             Some(UiTransitionEvent::PlaySound("GUIScoreScreenTick"))
         }
         (UiTransitionStyle::ReverseSound, -1, 1) => {
@@ -40,14 +42,10 @@ pub(super) fn event_for_frame(
         }
         // TextTypeTransition::update plays GUITypeText on every frame strictly
         // between TEXTTYPETRANSITION_START and m_frameLength, in both directions.
-        (UiTransitionStyle::TextType, _, frame)
-            if frame > 0 && frame < frame_length =>
-        {
+        (UiTransitionStyle::TextType, _, frame) if frame > 0 && frame < frame_length => {
             Some(UiTransitionEvent::PlaySound("GUITypeText"))
         }
-        (UiTransitionStyle::Flash, 1, 1) => {
-            Some(UiTransitionEvent::PlaySound("GUIBoarderFadeIn"))
-        }
+        (UiTransitionStyle::Flash, 1, 1) => Some(UiTransitionEvent::PlaySound("GUIBoarderFadeIn")),
         (UiTransitionStyle::WindowScaleUp, 1, 1)
         | (UiTransitionStyle::MainMenuMediumScaleUp, 1, 1) => {
             Some(UiTransitionEvent::PlaySound("GUILogoMouseOver"))
