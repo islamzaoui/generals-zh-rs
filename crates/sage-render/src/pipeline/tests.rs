@@ -70,14 +70,12 @@ mod shader_state_tests {
         invalid.detail_alpha_function = 4;
         assert!(validate_shader_state(invalid).is_err());
 
-        // PostDetail* bytes are range-validated even though Convert_Shader
-        // ignores them at conversion (see the Detail-to-PostDetail test).
+        // Serialized PostDetail* bytes are dead fields (Convert_Shader
+        // comments them out), so out-of-range values must not be rejected.
         invalid = shader();
         invalid.post_detail_color_function = 255;
-        assert!(validate_shader_state(invalid).is_err());
-        invalid = shader();
-        invalid.post_detail_alpha_function = 4;
-        assert!(validate_shader_state(invalid).is_err());
+        invalid.post_detail_alpha_function = 255;
+        assert!(validate_shader_state(invalid).is_ok());
     }
 
     #[test]
@@ -99,10 +97,12 @@ mod shader_state_tests {
         assert_eq!(uniform.flags1, [4, 2, 3, 2]);
         assert_eq!(uniform.flags2[0], 3);
 
-        // Even out-of-range serialized PostDetail* bytes must not leak into
-        // the runtime state (validation rejects them separately).
+        // Out-of-range serialized PostDetail* bytes (255, as found in retail
+        // files) must both pass the same validation pipeline creation uses
+        // and not leak into the runtime state.
         state.post_detail_color_function = 255;
         state.post_detail_alpha_function = 255;
+        assert!(validate_shader_state(state).is_ok());
         let uniform = MaterialUniform::from_shader(
             state,
             3,
