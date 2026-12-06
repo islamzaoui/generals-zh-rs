@@ -33,13 +33,14 @@ impl GameClientUi {
                 }
                 let source = self.windows.find_window(&transition.window_name);
                 let marker = self.windows.find_window("MainMenu.wnd:WinGrowMarker");
-                if let (Some(source), Some(marker)) = (source, marker)
-                    && let Some(draw) = self
+                if let (Some(source), Some(marker)) = (source, marker) {
+                    if let Some(draw) = self
                         .windows
                         .window(source)
                         .and_then(|window| window.definition().disabled_draw.first())
-                {
-                    self.transition_draw_overrides.insert(marker, draw.clone());
+                    {
+                        self.transition_draw_overrides.insert(marker, draw.clone());
+                    }
                 }
             }
         }
