@@ -231,6 +231,9 @@ impl TransitionGroupState {
                         } else if self.direction > 0 && local == length {
                             self.visibility_changes.push((window.window, true));
                             self.visibility_changes.push((marker, false));
+                        } else if self.direction < 0 && local == length - 1 {
+                            self.visibility_changes.push((window.window, true));
+                            self.visibility_changes.push((marker, true));
                         } else if self.direction < 0 && local <= 0 {
                             self.visibility_changes.push((marker, true));
                         }
