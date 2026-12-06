@@ -13,7 +13,7 @@ Mirror `GameEngine::init()` (`GeneralsMD/Code/GameEngine/Source/Common/GameEngin
 4. `sage-ui` (Text): Load `generals.csf` string table from VFS.
 5. `sage-ini`: Parse `Data/INI/GameData.ini`, `Water.ini`, `Weather.ini`, `CommandMap.ini`.
 6. `sage-render`: Initialize `wgpu` surface, swapchain, default pipelines, and font atlas.
-7. `sage-audio`: Initialize the `kira`-backed audio manager (port of the `MilesAudioManager` semantics in `Core/GameEngineDevice/Source/MilesAudioDevice/`) and load `GameAudio.ini`.
+7. `sage-audio`: Initialize the `kira`-backed audio manager (port of the `MilesAudioManager` semantics in `Core/GameEngineDevice/Source/MilesAudioDevice/`) and load audio INI by directory, as upstream `AudioManager::init` does (`Core/GameEngine/Source/Common/Audio/GameAudio.cpp`): `Data/INI/AudioSettings`, `Data/INI/Default/Music`, `Data/INI/Music`, `Data/INI/Default/SoundEffects`, `Data/INI/SoundEffects`, `Data/INI/Default/Speech`, `Data/INI/Speech`, `Data/INI/Default/Voice`, `Data/INI/Voice`, then `Data/INI/MiscAudio` (there is no `GameAudio.ini` load upstream).
 8. `sage-video`: Initialize video player for `EA_logo.bik` / `sizzle.bik` (or graceful skip).
 
 ## 2. WWVegas (`WWMath`, `WWLib`, `WW3D2`) Porting Notes
