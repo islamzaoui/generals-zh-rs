@@ -14,7 +14,17 @@ The pinned PlayerTemplate field table is in `GeneralsMD/Code/GameEngine/Source/C
 
 `PlayerTemplateStore` keeps source-order entries and updates a duplicate named template in place, matching the upstream store. Each record retains its original `IniBlock` and unknown-field diagnostics, so callback fields such as StartMoney and ProductionCostChange are not silently discarded while their dedicated parsers are still pending. The parser exposes case-insensitive name and playable-side lookups.
 
-This is the definition/store layer only. The runtime Player, SidesList/GameState, map-driven player-template assignment, and the automatic active-player-side handoff to the ControlBar remain separate Phase 4.2/4.3/5.3 work.
+The runtime Player identity slice now lives in `game_logic::player`: it validates the 16 fixed slots, copies Side/BaseSide from the selected template, initializes the player type as computer-controlled, and marks observer players dead at initialization. It intentionally does not model money/color, relationship maps, squads, AI, upgrades, build lists, or ownership of objects.
+
+The map-side container now lives in `game_logic::sides_list`. It stores separate side/team Dict records, builds the default side and singleton team from a template name, and implements the core prepare-for-skirmish snapshot/prune sequence (preserving the civilian side and never deleting the final active side). It does not yet attach build lists or ScriptLists, load standard skirmish scripts, validate ally/enemy references and team owners, or read/write the Sides DataChunk.
+
+Map-driven player-template assignment, the full Player/Team systems, GameState lifecycle, and the automatic active-player-side handoff to the ControlBar remain separate Phase 4.2/4.3/5.3 work.
+
+## Runtime Player Identity and Map Sides
+
+The pinned Player constructor initializes a fixed player slot and calls `Player::init(nullptr)`; later `Player::init(pt)` copies `Side` and `BaseSide` from the selected PlayerTemplate, sets the controller type to computer until lobby setup changes it, and marks observers dead. The initial Rust identity port captures only those deterministic identity fields and the 16-slot index semantics from `Core/GameEngine/Include/Common/GameCommon.h`.
+
+The pinned SidesList is a distinct map subsystem. Each SidesInfo and TeamsInfo owns a Dict; player identity is not stored inside the SidesList object. The current Rust slice preserves those dictionaries, implements the fixed side capacity, and ports the map-to-skirmish side/team snapshot and non-civilian pruning order. Full SideInfo build lists/scripts, map DataChunk parsing, standard skirmish script loading, ally/enemy validation, team ownership validation, and SidesList Xfer/CRC remain outstanding.
 
 ## 1. Fixed-Timestep Simulation
 
