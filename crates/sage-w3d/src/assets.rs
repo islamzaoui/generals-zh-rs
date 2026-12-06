@@ -35,6 +35,8 @@ pub enum W3dAsset {
     Collection(W3dCollection),
     /// Snap-points array (`snappts.cpp` `SnapPointsClass`).
     Points(Vec<[f32; 3]>),
+    /// Null object.
+    NullObject(W3dNullObject),
     /// Unrecognized root retained without interpretation.
     Other {
         /// Unrecognized root chunk identifier.
@@ -86,6 +88,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x600 => objects::decode_aggregate(root).map(W3dAsset::Aggregate),
         0x420 => objects::decode_collection(root).map(W3dAsset::Collection),
         0x440 => objects::decode_points(root).map(W3dAsset::Points),
+        0x750 => objects::decode_null_object(root).map(W3dAsset::NullObject),
         kind => Ok(W3dAsset::Other {
             chunk_type: kind,
             chunk_size: root.header.chunk_size,

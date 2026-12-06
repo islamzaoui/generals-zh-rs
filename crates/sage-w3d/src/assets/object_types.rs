@@ -43,6 +43,20 @@ pub struct W3dHlod {
     pub chunks: Vec<W3dChunk>,
 }
 
+/// Null-object metadata (`W3dNullObjectStruct`): a named placeholder used
+/// to make meshes disappear at lower LOD levels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dNullObject {
+    /// File format version.
+    pub version: u32,
+    /// Object attributes (currently unused upstream).
+    pub attributes: u32,
+    /// Padding words retained from the file.
+    pub pad: [u32; 2],
+    /// Fully qualified object name (`<container>.<name>`).
+    pub name: String,
+}
+
 /// Collision box metadata.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dBox {

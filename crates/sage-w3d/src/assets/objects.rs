@@ -6,8 +6,8 @@ use crate::{W3dChunk, W3dError};
 
 use super::{
     W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dCollection,
-    W3dCollectionPlacedObject, W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dTextureParams,
-    W3dTextureReplacer,
+    W3dCollectionPlacedObject, W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dNullObject,
+    W3dTextureParams, W3dTextureReplacer,
     common::{
         child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
         u32_at, vec3,
@@ -223,6 +223,17 @@ fn decode_placed_object(
         version: u32_at(data, 0),
         transform,
         name: name(&data[56..56 + name_len]),
+    })
+}
+
+/// Decodes a null object (`W3dNullObjectStruct`, 48 bytes).
+pub(super) fn decode_null_object(root: &W3dChunk) -> Result<W3dNullObject, W3dError> {
+    ensure(&root.data, 48, 0x750, 0x750)?;
+    Ok(W3dNullObject {
+        version: u32_at(&root.data, 0),
+        attributes: u32_at(&root.data, 4),
+        pad: [u32_at(&root.data, 8), u32_at(&root.data, 12)],
+        name: name(&root.data[16..48]),
     })
 }
 

@@ -313,6 +313,26 @@ fn points_decodes_bare_vector_array_and_rejects_partial_record() {
 }
 
 #[test]
+fn null_object_decodes_version_attributes_pad_and_name() {
+    let mut data = vec![0; 48];
+    data[0..4].copy_from_slice(&0x0001_0000_u32.to_le_bytes());
+    data[4..8].copy_from_slice(&0x20_u32.to_le_bytes());
+    data[8..12].copy_from_slice(&9_u32.to_le_bytes());
+    data[16..25].copy_from_slice(b"HideAtLOD");
+    let W3dAsset::NullObject(null) = decode_asset(&leaf(0x750, data)).unwrap() else {
+        panic!("null object expected")
+    };
+    assert_eq!(null.version, 0x0001_0000);
+    assert_eq!(null.attributes, 0x20);
+    assert_eq!(null.pad, [9, 0]);
+    assert_eq!(null.name, "HideAtLOD");
+    assert!(matches!(
+        decode_asset(&leaf(0x750, vec![0; 47])),
+        Err(W3dError::InvalidHeaderSize { child: 0x750, .. })
+    ));
+}
+
+#[test]
 fn box_and_emitter_headers_decode() {
     let mut b = vec![0; 76];
     b[8..12].copy_from_slice(b"Box1");

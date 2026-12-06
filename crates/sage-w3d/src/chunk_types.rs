@@ -185,6 +185,8 @@ pub enum W3dChunkType {
     TransformNode = 0x424,
     /// Snap-points array (array of vectors).
     Points = 0x440,
+    /// Null-object chunk.
+    NullObject = 0x750,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose
