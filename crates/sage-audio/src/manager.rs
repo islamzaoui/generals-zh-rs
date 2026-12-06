@@ -1,4 +1,4 @@
-//! Audio manager: event registry, request handling, and playback policy.
+﻿//! Audio manager: event registry, request handling, and playback policy.
 //!
 //! Ported from: `Core/GameEngine/Source/Common/Audio/GameAudio.cpp` (`AudioManager`,
 //! `shouldPlayLocally`, volume layers, mute reasons), `Core/GameEngine/Source/Common/Audio/AudioRequest.cpp`
@@ -7,8 +7,8 @@
 //! (`doesViolateLimit`, `isPlayingLowerPriority`, `isPlayingAlready`, `startNextLoop`,
 //! `stopAllSpeech`, `getEffectiveVolume`, `setDeviceListenerPosition`).
 //!
-//! The manager owns the policy — who hears what, how loud, how many at once, and what preempts
-//! what — and delegates device work to an [`AudioMixer`]. Positional mixing is distance
+//! The manager owns the policy â€” who hears what, how loud, how many at once, and what preempts
+//! what â€” and delegates device work to an [`AudioMixer`]. Positional mixing is distance
 //! attenuation plus a stereo pan derived from the listener basis; kira's own spatial tracks are
 //! not used, which keeps the policy in this crate and testable without a device.
 //!
@@ -20,8 +20,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::AudioError;
-use crate::event::{AudioControls, AudioEvent, AudioRandom, AudioType, PlayingWhich, SoundTypes};
-use crate::mixer::{AudioClip, AudioMixer, MixerHandle};
+use crate::event::{AudioControls, AudioEvent, AudioRandom, AudioType, SoundTypes};
+use crate::mixer::{AudioClip, AudioMixer};
 use crate::playback::{PendingRequest, PlayingAudio};
 use crate::types::{AudioAffect, AudioListener, AudioRequest, MuteReasons, VolumeType};
 
@@ -61,7 +61,7 @@ pub struct AudioManager<M: AudioMixer> {
     pub(crate) current_track: Option<usize>,
     pub(crate) completed_music: BTreeMap<String, u32>,
     disallow_speech: bool,
-    ambient_paused: bool,
+    pub(crate) ambient_paused: bool,
     all_paused: bool,
     /// Number of requests dropped because the clip was not mounted.
     pub missing_clips: u32,
@@ -313,107 +313,6 @@ impl<M: AudioMixer> AudioManager<M> {
         }
         self.start(handle, &request)?;
         Ok(Some(handle))
-    }
-
-    /// Removes a playing event, playing its decay sound first (`removeAudioEvent`).
-    pub fn remove_event(&mut self, handle: AudioHandle) {
-        self.pending.retain(|pending| pending.handle != handle);
-        let Some(playing) = self.playing.remove(&handle) else {
-            return;
-        };
-        if !playing.event.decay_sounds.is_empty() {
-            let mut request = AudioRequest::new(Arc::clone(&playing.event));
-            request.which = PlayingWhich::Decay;
-            request.position = playing.position;
-            request.owner = playing.owner;
-            let _ = self.play(request);
-        }
-        self.mixer.stop(playing.mixer);
-    }
-
-    /// Stops a playing event immediately, without a decay sound
-    /// (`killAudioEventImmediately`).
-    pub fn kill_event(&mut self, handle: AudioHandle) {
-        self.pending.retain(|pending| pending.handle != handle);
-        if let Some(playing) = self.playing.remove(&handle) {
-            self.mixer.stop(playing.mixer);
-        }
-    }
-
-    /// Stops every handle in the affected subsystems.
-    pub fn stop_audio(&mut self, which: AudioAffect) {
-        self.pending
-            .retain(|pending| !which.contains(affect_of(&pending.request.event)));
-        let handles: Vec<AudioHandle> = self
-            .playing
-            .iter()
-            .filter(|(_, playing)| which.contains(affect_of(&playing.event)))
-            .map(|(handle, _)| *handle)
-            .collect();
-        for handle in handles {
-            self.kill_event(handle);
-        }
-    }
-
-    /// Pauses every handle in the affected subsystems.
-    pub fn pause_audio(&mut self, which: AudioAffect) {
-        let handles: Vec<MixerHandle> = self
-            .playing
-            .values()
-            .filter(|playing| which.contains(affect_of(&playing.event)))
-            .map(|playing| playing.mixer)
-            .collect();
-        for handle in handles {
-            self.mixer.pause(handle);
-        }
-    }
-
-    /// Resumes every handle in the affected subsystems.
-    pub fn resume_audio(&mut self, which: AudioAffect) {
-        let handles: Vec<MixerHandle> = self
-            .playing
-            .values()
-            .filter(|playing| which.contains(affect_of(&playing.event)))
-            .map(|playing| playing.mixer)
-            .collect();
-        for handle in handles {
-            self.mixer.resume(handle);
-        }
-    }
-
-    /// Pauses or resumes ambient world sounds (`pauseAmbient`).
-    pub fn pause_ambient(&mut self, should_pause: bool) {
-        if self.ambient_paused == should_pause {
-            return;
-        }
-        self.ambient_paused = should_pause;
-        let handles: Vec<MixerHandle> = self
-            .playing
-            .values()
-            .filter(|playing| playing.event.sound_types.contains(SoundTypes::WORLD))
-            .map(|playing| playing.mixer)
-            .collect();
-        for handle in handles {
-            if should_pause {
-                self.mixer.pause(handle);
-            } else {
-                self.mixer.resume(handle);
-            }
-        }
-    }
-
-    /// Changes the volume of every live instance of `name` (`adjustVolumeOfPlayingAudio`).
-    pub fn adjust_volume_of_playing(&mut self, name: &str, volume: f32) {
-        let entries: Vec<(MixerHandle, AudioType)> = self
-            .playing
-            .values()
-            .filter(|playing| playing.event.name == name)
-            .map(|playing| (playing.mixer, playing.event.sound_type))
-            .collect();
-        for (handle, category) in entries {
-            let scaled = volume.clamp(0.0, 1.0) * self.group_volume(category) * self.script_volume;
-            self.mixer.set_volume(handle, scaled);
-        }
     }
 
     /// Advances delayed requests and retires finished sounds.
