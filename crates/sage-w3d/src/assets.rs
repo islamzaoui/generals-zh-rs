@@ -53,7 +53,7 @@ pub enum W3dAsset {
     Ring(W3dRing),
     /// Unrecognized root retained without interpretation. This is also
     /// where permanently-raw families land: DEFORM (`0x58`-`0x5b`),
-    /// PS2_SHADERS (`0x80`), LIGHT (`0x460`), LIGHTSCAPE (`0x800`),
+    /// `PS2_SHADERS` (`0x80`), LIGHT (`0x460`), LIGHTSCAPE (`0x800`),
     /// SOUNDROBJ (`0xa00`), and SHDMESH (`0xb00`-`0xb4d`).
     Other {
         /// Unrecognized root chunk identifier.
