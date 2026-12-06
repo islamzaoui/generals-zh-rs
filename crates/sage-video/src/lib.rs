@@ -9,8 +9,8 @@
 //! * [`stream`] holds the safe forms of `VideoBuffer` and `VideoStreamInterface`: a destination
 //!   surface that can be blitted into each of the upstream pixel formats, and the stream call
 //!   sequence the video screen drives.
-//! * [`container`] probes a byte buffer into a Bink header or a `SAGEVID` clip; see its module
-//!   documentation for why Bink playback stops at the header.
+//! * [`container`] probes a byte buffer into a Bink header (with audio track tables) or a
+//!   `SAGEVID` clip.
 //! * [`player`] is the `VideoPlayer`: the movie registry the shell fills from the `Video` INI
 //!   table, the open-stream list, focus handling, and the volume the movie audio uses.
 //!
@@ -24,24 +24,24 @@
 //!
 //! ## Bink decoder spike (Phase 2.5)
 //!
-//! Candidates evaluated against the pinned upstream FFmpeg backend
+//! Candidates evaluated against the pinned upstream `FFmpeg` backend
 //! (`Core/GameEngineDevice/Source/VideoDevice/FFmpeg/FFmpegVideoPlayer.cpp`):
 //!
-//! * **`infinitier_bik_decoder` 0.1.0 — chosen.** Pure Rust, a port of FFmpeg 6.1's
-//!   `libavcodec/bink.c`/`binkaudio.c`: BIKi/BIKf/BIKg/BIKh/BIKk plus BIKb video, DCT *and* RDFT
+//! * **`infinitier_bik_decoder` 0.1.0 — chosen.** Pure Rust, a port of `FFmpeg` 6.1's
+//!   `libavcodec/bink.c`/`binkaudio.c`: `BIKi`/`BIKf`/`BIKg`/`BIKh`/`BIKk` plus `BIKb` video, `DCT` *and* `RDFT`
 //!   audio, driven from any `Read + Seek` source (a `Cursor<Vec<u8>>` over VFS bytes), sequential
 //!   `next_frame` semantics matching [`VideoStream`], and BT.601 YUV→RGBA output matching the
 //!   `BinkCopyToBuffer` conversions in `BinkVideoPlayer.cpp`'s `frameRender`. License
 //!   GPL-3.0-or-later: the "or later" grant lets this GPL-3.0-only workspace use it under GPLv3
 //!   terms, so the combined work is distributable under GPL-3.0. Prototype-verified against a
-//!   hand-built synthetic BIKi fixture (FFmpeg decodes it identically) and against FATE's BIKb
-//!   and audio-carrying BIKi samples.
+//!   hand-built synthetic `BIKi` fixture (`FFmpeg` decodes it identically) and against FATE's `BIKb`
+//!   and audio-carrying `BIKi` samples.
 //! * **`mercs2_bink` 0.1.1 — rejected.** MIT and clean, with a `BinkCopyToBuffer`-equivalent
-//!   A8R8G8B8 converter, but BIKi+DCT-audio only; Zero Hour's movie variants (expected BIKi, but
-//!   not certain) and RDFT tracks would be unsupported. It also rejects the synthetic
-//!   FFmpeg-valid BIKi fixture used for this spike ("Y size 0 in a 92-byte video packet").
-//! * **`ffmpeg-next` — rejected.** Mirrors the upstream FFmpeg backend, but the sys crate needs
-//!   native FFmpeg libraries linked (a heavy MSVC CI burden through `ffmpeg-sys-next`) and its
+//!   A8R8G8B8 converter, but `BIKi`+`DCT`-audio only; Zero Hour's movie variants (expected `BIKi`, but
+//!   not certain) and `RDFT` tracks would be unsupported. It also rejects the synthetic
+//!   `FFmpeg`-valid `BIKi` fixture used for this spike ("Y size 0 in a 92-byte video packet").
+//! * **`ffmpeg-next` — rejected.** Mirrors the upstream `FFmpeg` backend, but the sys crate needs
+//!   native `FFmpeg` libraries linked (a heavy MSVC CI burden through `ffmpeg-sys-next`) and its
 //!   FFI is `unsafe`, which `sage-video` may not use (`AGENTS.md` §3 restricts `unsafe` to
 //!   `sage-platform`/`sage-render`/`sage-audio`/`game-network`; this crate forbids it).
 
@@ -60,7 +60,7 @@ pub use container::{
     BinkAudioTrack, BinkHeader, ClipKind, SAGE_VIDEO_MAGIC, SageClip, SageClipHeader, probe,
 };
 pub use player::{BinkVideoStream, SageVideoStream, VideoEntry, VideoPlayer, VideoSource};
-pub use stream::{PixelFormat, VideoBuffer, VideoFrame, VideoStream};
+pub use stream::{DecodedAudio, PixelFormat, VideoBuffer, VideoFrame, VideoStream};
 
 /// Video subsystem errors.
 #[derive(Debug, thiserror::Error)]

@@ -282,6 +282,22 @@ impl VideoFrame {
     }
 }
 
+/// One chunk of decoded movie audio: interleaved signed 16-bit PCM samples.
+///
+/// This is the handoff seam between `sage-video` and the shell's audio manager: the stream
+/// decodes Bink audio (upstream's `BinkSetVolume` gain already applied), and the shell plays
+/// the samples through its own mixer. `sage-video` deliberately does not depend on the audio
+/// crate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedAudio {
+    /// Sample rate in Hz.
+    pub sample_rate: u32,
+    /// Interleaved channel count (1 or 2).
+    pub channels: u16,
+    /// Interleaved s16 samples, `samples.len() / channels` per channel.
+    pub samples: Vec<i16>,
+}
+
 /// A playback stream, the safe form of `VideoStreamInterface`.
 pub trait VideoStream {
     /// Name of the stream as opened.
@@ -331,4 +347,28 @@ pub trait VideoStream {
 
     /// Whether the stream played its last frame.
     fn is_finished(&self) -> bool;
+
+    /// Takes the audio decoded with the current frame, if any.
+    ///
+    /// Streams without an audio track return an empty list. The default keeps the trait
+    /// object-compatible for the port's own clips; the Bink stream overrides it.
+    fn take_audio(&mut self) -> Vec<DecodedAudio> {
+        Vec::new()
+    }
+
+    /// Pushes the player's speech volume to the stream's audio output (`setVolume`).
+    fn set_audio_volume(&mut self, _volume: f32) {}
+
+    /// Linear audio gain currently applied to handed-out samples.
+    fn audio_volume(&self) -> f32 {
+        1.0
+    }
+
+    /// Closes the stream (`VideoStreamInterface::close`): no more frames or audio.
+    fn close(&mut self) {}
+
+    /// Whether the stream was closed.
+    fn is_closed(&self) -> bool {
+        false
+    }
 }

@@ -54,8 +54,8 @@ impl BinkAudioTrack {
 
 /// Header of a Bink movie.
 ///
-/// Layout (little-endian), matching the FFmpeg demuxer in upstream's
-/// `Core/GameEngineDevice/Source/VideoDevice/FFmpeg/FFmpegVideoPlayer.cpp` backend:
+/// Layout (little-endian), matching the `FFmpeg` demuxer in upstream's
+/// `Core/GameEngineDevice/Source/VideoDevice/``FFmpeg``/``FFmpeg``VideoPlayer.cpp` backend:
 /// signature, file size (stored minus 8), frame count, largest frame, a duplicate
 /// frame-count word, width, height, fps numerator/denominator, video flags, and the
 /// audio track count, followed by the per-track tables and the frame index.
@@ -86,7 +86,7 @@ pub struct BinkHeader {
 impl BinkHeader {
     /// Bytes the parser needs before it can describe the movie.
     pub const MINIMUM_SIZE: usize = 44;
-    /// Most frames accepted, mirroring the FFmpeg demuxer's anti-DoS limit.
+    /// Most frames accepted, mirroring the `FFmpeg` demuxer's anti-DoS limit.
     pub const MAX_FRAMES: u32 = 1_000_000;
     /// Most audio tracks accepted (the demuxer's limit).
     pub const MAX_AUDIO_TRACKS: u32 = 256;
@@ -168,7 +168,7 @@ impl BinkHeader {
                 Self::MAX_AUDIO_TRACKS
             )));
         }
-        // Revision 'k' carries one extra word after the track count (the FFmpeg demuxer's
+        // Revision 'k' carries one extra word after the track count (the `FFmpeg` demuxer's
         // "unknown new field"); the per-track tables follow it.
         let mut offset = Self::MINIMUM_SIZE;
         if version == b'k' {

@@ -5,10 +5,10 @@
 //! `Core/GameEngine/Include/GameClient/VideoPlayer.h` (the `Video` record and the stream list).
 //!
 //! `VideoPlayer` owns the registry of movies the shell can request (filled from the `Video` INI
-//! table) and the list of open streams. Opening probes the file: a `SAGEVID` clip gets a working
-//! decoder, and a Bink movie gets a metadata-only stream that reports
-//! [`crate::VideoError::UnsupportedCodec`] when a frame is requested — the same outcome as the C++
-//! build without a Bink provider, where `notifyVideoPlayerOfNewProvider(false)` disables playback.
+//! table) and the list of open streams. Opening probes the file: a `SAGEVID` clip gets its own
+//! decoder and a Bink movie decodes through the pure-Rust `infinitier_bik_decoder` crate (see
+//! [`super::bink_stream`]); a movie outside the Bink 1 family reports
+//! [`crate::VideoError::UnsupportedCodec`] instead of failing to boot.
 
 use std::time::Duration;
 
@@ -16,20 +16,28 @@ use crate::VideoError;
 use crate::container::{ClipKind, probe};
 use crate::stream::VideoStream;
 
+pub mod bink_stream;
 pub mod entry;
 pub mod streams;
 
+pub use bink_stream::BinkVideoStream;
 pub use entry::{VideoEntry, VideoSource};
-pub use streams::{BinkVideoStream, SageVideoStream};
+pub use streams::SageVideoStream;
 
 /// The port's `VideoPlayer`: movie registry plus open streams.
-#[derive(Default)]
 pub struct VideoPlayer {
     videos: Vec<VideoEntry>,
     streams: Vec<Box<dyn VideoStream>>,
     volume: f32,
     focused: bool,
     initialized: bool,
+}
+
+impl Default for VideoPlayer {
+    /// The default player is a constructed one: initialized, focused, at full volume.
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl VideoPlayer {
@@ -98,9 +106,12 @@ impl VideoPlayer {
         self.videos.get(index)
     }
 
-    /// Speech volume the movie audio uses (`setVolume`).
+    /// Speech volume the movie audio uses (`setVolume`); pushed to every open stream.
     pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
+        for stream in &mut self.streams {
+            stream.set_audio_volume(self.volume);
+        }
     }
 
     /// Current movie volume.
@@ -179,14 +190,17 @@ impl VideoPlayer {
         let bytes = source
             .read(&entry.filename)
             .ok_or_else(|| VideoError::MissingFile(entry.filename.clone()))?;
-        let stream: Box<dyn VideoStream> = match probe(&bytes)? {
+        let mut stream: Box<dyn VideoStream> = match probe(&bytes)? {
             ClipKind::Sage(clip) => {
                 Box::new(SageVideoStream::new(entry.internal_name.clone(), clip))
             }
-            ClipKind::Bink(header) => {
-                Box::new(BinkVideoStream::new(entry.internal_name.clone(), header))
-            }
+            ClipKind::Bink(_) => Box::new(BinkVideoStream::from_bytes(
+                entry.internal_name.clone(),
+                bytes,
+            )?),
         };
+        // Upstream applies the current speech volume when a stream is created.
+        stream.set_audio_volume(self.volume);
         self.streams.push(stream);
         let last = self.streams.len() - 1;
         Ok(self.streams[last].as_mut())

@@ -1,20 +1,16 @@
-//! The stream adapters behind the `VideoStream` trait.
+//! The port-clip stream adapter behind the `VideoStream` trait.
 //!
 //! Ported from: `Core/GameEngineDevice/Source/VideoDevice/Bink/BinkVideoPlayer.cpp`
 //! (`BinkVideoStream::frameRender`/`frameNext`/`frameGoto`) and
-//! `Core/GameEngine/Include/GameClient/VideoPlayer.h` (the stream list).
-//!
-//! A `SAGEVID` clip gets a working decoder, and a Bink movie gets a metadata-only stream that
-//! reports [`crate::VideoError::UnsupportedCodec`] when a frame is requested — the same outcome
-//! as the C++ build without a Bink provider, where `notifyVideoPlayerOfNewProvider(false)`
-//! disables playback.
+//! `Core/GameEngine/Include/GameClient/VideoPlayer.h` (the stream list). The Bink adapter
+//! itself lives in [`super::bink_stream`].
 
 use std::time::Duration;
 
 use crate::VideoError;
 use crate::stream::{VideoBuffer, VideoFrame, VideoStream};
 
-/// A `SAGEVID` stream; the port's working decoder.
+/// A `SAGEVID` stream; the port's working decoder for its own clips.
 pub struct SageVideoStream {
     name: String,
     clip: crate::container::SageClip,
@@ -23,6 +19,7 @@ pub struct SageVideoStream {
     frame_period: Duration,
     ready: bool,
     decoded: Option<VideoFrame>,
+    closed: bool,
 }
 
 impl SageVideoStream {
@@ -43,6 +40,7 @@ impl SageVideoStream {
             frame_period,
             ready: true,
             decoded: None,
+            closed: false,
         }
     }
 }
@@ -53,12 +51,13 @@ impl VideoStream for SageVideoStream {
     }
 
     fn update(&mut self, elapsed: Duration) {
-        if self.ready {
+        if self.ready || self.closed {
             return;
         }
         self.elapsed += elapsed;
         if self.elapsed >= self.frame_period {
-            self.elapsed = Duration::ZERO;
+            // Keep the remainder so long-run timing does not drift behind the frame rate.
+            self.elapsed -= self.frame_period;
             self.ready = true;
         }
     }
@@ -68,6 +67,9 @@ impl VideoStream for SageVideoStream {
     }
 
     fn frame_decompress(&mut self) -> Result<(), VideoError> {
+        if self.closed {
+            return Err(VideoError::Decode("stream is closed".to_owned()));
+        }
         let Some(frame) = self.clip.frames.get(self.frame_index) else {
             return Err(VideoError::SeekOutOfRange {
                 index: i32::try_from(self.frame_index).unwrap_or(i32::MAX),
@@ -136,113 +138,15 @@ impl VideoStream for SageVideoStream {
     }
 
     fn is_finished(&self) -> bool {
-        self.frame_index + 1 >= self.clip.frames.len() && !self.ready
-    }
-}
-
-/// A Bink movie stream: header metadata with no decoder behind it.
-pub struct BinkVideoStream {
-    name: String,
-    header: crate::container::BinkHeader,
-    frame_index: i32,
-    elapsed: Duration,
-    frame_period: Duration,
-    ready: bool,
-}
-
-impl BinkVideoStream {
-    /// Wraps a parsed Bink header.
-    #[must_use]
-    pub fn new(name: impl Into<String>, header: crate::container::BinkHeader) -> Self {
-        let frames_per_second = header.frames_per_second();
-        let frame_period = if frames_per_second > 0.0 {
-            Duration::from_secs_f32(1.0 / frames_per_second)
-        } else {
-            Duration::from_millis(33)
-        };
-        Self {
-            name: name.into(),
-            header,
-            frame_index: 0,
-            elapsed: Duration::ZERO,
-            frame_period,
-            ready: true,
-        }
-    }
-}
-
-impl VideoStream for BinkVideoStream {
-    fn name(&self) -> &str {
-        &self.name
+        self.closed || (self.frame_index + 1 >= self.clip.frames.len() && !self.ready)
     }
 
-    fn update(&mut self, elapsed: Duration) {
-        if self.ready {
-            return;
-        }
-        self.elapsed += elapsed;
-        if self.elapsed >= self.frame_period {
-            self.elapsed = Duration::ZERO;
-            self.ready = true;
-        }
+    fn close(&mut self) {
+        self.closed = true;
+        self.decoded = None;
     }
 
-    fn is_frame_ready(&self) -> bool {
-        self.ready
-    }
-
-    fn frame_decompress(&mut self) -> Result<(), VideoError> {
-        Err(VideoError::UnsupportedCodec(format!(
-            "Bink version '{}' needs the licensed Bink decoder ({}x{}, {} frames)",
-            char::from(self.header.version),
-            self.header.width,
-            self.header.height,
-            self.header.frame_count
-        )))
-    }
-
-    fn frame_render(&self, _buffer: &mut VideoBuffer) -> Result<(), VideoError> {
-        Err(VideoError::UnsupportedCodec(
-            "no Bink decoder is available".to_owned(),
-        ))
-    }
-
-    fn frame_next(&mut self) {
-        self.ready = false;
-        if self.frame_index + 1 < self.frame_count() {
-            self.frame_index += 1;
-        }
-    }
-
-    fn frame_index(&self) -> i32 {
-        self.frame_index
-    }
-
-    fn frame_count(&self) -> i32 {
-        i32::try_from(self.header.frame_count).unwrap_or(i32::MAX)
-    }
-
-    fn frame_goto(&mut self, index: i32) -> Result<(), VideoError> {
-        if index < 0 || index >= self.frame_count() {
-            return Err(VideoError::SeekOutOfRange {
-                index,
-                count: self.frame_count(),
-            });
-        }
-        self.frame_index = index;
-        self.ready = true;
-        Ok(())
-    }
-
-    fn width(&self) -> u32 {
-        self.header.width
-    }
-
-    fn height(&self) -> u32 {
-        self.header.height
-    }
-
-    fn is_finished(&self) -> bool {
-        self.frame_index + 1 >= self.frame_count() && !self.ready
+    fn is_closed(&self) -> bool {
+        self.closed
     }
 }
