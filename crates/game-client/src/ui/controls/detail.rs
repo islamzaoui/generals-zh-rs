@@ -184,7 +184,7 @@ pub(super) fn draw_progress(
 pub(super) fn draw_list_box(
     batches: &mut Vec<UiSpriteBatch>,
     bounds: WindowBounds,
-    items: &[String],
+    gadget: &sage_ui::Gadget,
     config: Option<sage_ui::ListBoxConfig>,
     selection: Vec<usize>,
     offset: usize,
@@ -194,10 +194,14 @@ pub(super) fn draw_list_box(
     text_color: ColorRgba,
     opacity: f32,
 ) -> Result<(), RenderError> {
+    let items = gadget.list_box_items().unwrap_or_default();
+    let default_widths = [100];
+    let widths = gadget.list_box_column_widths().unwrap_or(&default_widths);
     let visible_rows = config.map_or(0, |value| value.visible_rows);
     let row_height = config.map_or(20, |value| value.row_height).max(1);
-    for (row, index) in (offset..items.len()).take(visible_rows).enumerate() {
-        let row_y = bounds.y.saturating_add((row as i32).saturating_mul(row_height));
+    let available_width = bounds.width.saturating_sub(4).max(1);
+    for (visible_row, index) in (offset..items.len()).take(visible_rows).enumerate() {
+        let row_y = bounds.y.saturating_add((visible_row as i32).saturating_mul(row_height));
         if row_y >= bounds.y.saturating_add(bounds.height) {
             break;
         }
@@ -205,7 +209,7 @@ pub(super) fn draw_list_box(
         let row_bounds = WindowBounds {
             x: bounds.x.saturating_add(2),
             y: row_y,
-            width: bounds.width.saturating_sub(4).max(1),
+            width: available_width,
             height,
         };
         if selection.contains(&index) {
@@ -214,20 +218,40 @@ pub(super) fn draw_list_box(
                 [row_bounds.x as f32, row_bounds.y as f32],
                 [row_bounds.width as f32, row_bounds.height as f32],
                 ColorRgba::new(51, 91, 126, 230),
-            opacity)?;
-        }
-        if let Some(key) = key {
-            sprites::push_window_text(
-                batches,
-                row_bounds,
-                &items[index],
-                key,
-                fonts,
-                configuration,
-                text_color,
-                false,
-                true,
+                opacity,
             )?;
+        }
+        let mut column_x = row_bounds.x;
+        let mut used_width = 0_i32;
+        for (column, percentage) in widths.iter().enumerate() {
+            let column_width = if column + 1 == widths.len() {
+                available_width.saturating_sub(used_width).max(1)
+            } else {
+                (available_width.saturating_mul(i32::try_from(*percentage).unwrap_or(0)) / 100)
+                    .max(1)
+            };
+            if let (Some(key), Some(cell)) = (key, gadget.list_box_cell(index, column)) {
+                let cell_bounds = WindowBounds {
+                    x: column_x,
+                    y: row_y,
+                    width: column_width.saturating_sub(4).max(1),
+                    height,
+                };
+                let color = cell.color.map_or(text_color, |value| sprites::with_opacity(value, opacity));
+                sprites::push_window_text(
+                    batches,
+                    cell_bounds,
+                    &cell.text,
+                    key,
+                    fonts,
+                    configuration,
+                    color,
+                    false,
+                    true,
+                )?;
+            }
+            column_x = column_x.saturating_add(column_width);
+            used_width = used_width.saturating_add(column_width);
         }
     }
     Ok(())
