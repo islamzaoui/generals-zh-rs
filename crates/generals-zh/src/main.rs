@@ -12,6 +12,7 @@ mod ui_render;
 mod ui_fonts;
 mod ui_cursors;
 mod ui_transitions;
+mod video_presentation;
 
 use std::{
     path::Path,
@@ -30,7 +31,7 @@ use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
 use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
-use sage_video::{PixelFormat, VideoBuffer, VideoFrame, VideoPlayer};
+use video_presentation::VideoPresentation;
 use ui_assets::UiImageAssets;
 use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
 use ui_fonts::UiFontAssets;
@@ -59,8 +60,7 @@ struct ClientApplication {
     started_at: Instant,
     failed: Arc<AtomicBool>,
     audio: LauncherAudio,
-    video: VideoPlayer,
-    video_frame: Option<VideoFrame>,
+    video: VideoPresentation,
     last_tick: Instant,
     focused: bool,
     ui: GameClientUi,
@@ -73,71 +73,16 @@ struct ClientApplication {
 }
 
 impl ClientApplication {
-    /// Advances media and expires a completed movie after its final frame was presented.
+    /// Advances media playback, frame presentation, and the retained UI transition clock.
     fn tick_media(&mut self) {
         let now = Instant::now();
         let elapsed = now.saturating_duration_since(self.last_tick);
         self.last_tick = now;
         self.audio.tick(elapsed);
-        if self.video.stream_count() > 0 && !self.video.is_playing() {
-            info!("Movie finished; returning to the retained shell UI");
-            self.video.close_all_streams();
-            self.video_frame = None;
-            self.ui_images
-                .remove_dynamic_texture(ui_render::VIDEO_FRAME_TEXTURE_KEY);
-        }
-        self.video.update(elapsed);
+        self.video
+            .tick(elapsed, self.renderer.as_ref(), &mut self.ui_images);
         self.ui.advance_transitions(elapsed.as_secs_f32() * 30.0);
         self.audio.play_transition_events(self.ui.take_transition_events());
-        self.decode_movie_frame();
-    }
-
-    /// Decodes the ready frame into the engine's X8R8G8B8 surface and retains it for presentation.
-    fn decode_movie_frame(&mut self) {
-        let (name, outcome) = {
-            let Some(stream) = self.video.first_stream() else {
-                return;
-            };
-            if !stream.is_frame_ready() {
-                return;
-            }
-            let name = stream.name().to_owned();
-            let outcome = stream.frame_decompress().and_then(|()| {
-                let width = stream.width();
-                let height = stream.height();
-                let mut buffer = VideoBuffer::new(PixelFormat::X8R8G8B8, width, height)?;
-                stream.frame_render(&mut buffer)?;
-                VideoFrame::new(width, height, buffer.bytes().to_vec())
-            });
-            if outcome.is_ok() {
-                stream.frame_next();
-            }
-            (name, outcome)
-        };
-
-        match outcome {
-            Ok(frame) => {
-                if let Some(renderer) = self.renderer.as_ref() {
-                    if let Err(failure) = self.ui_images.upload_dynamic_rgba8(
-                        renderer,
-                        ui_render::VIDEO_FRAME_TEXTURE_KEY,
-                        frame.width,
-                        frame.height,
-                        &frame.pixels,
-                    ) {
-                        warn!(%failure, movie = %name, "Could not upload the decoded movie frame");
-                    }
-                }
-                self.video_frame = Some(frame);
-            }
-            Err(failure) => {
-                warn!(%failure, movie = %name, "Movie cannot be decoded; closing the stream");
-                self.video.close_all_streams();
-                self.video_frame = None;
-                self.ui_images
-                    .remove_dynamic_texture(ui_render::VIDEO_FRAME_TEXTURE_KEY);
-            }
-        }
     }
 
     fn update_camera(&mut self, size: PhysicalSize<u32>) {
@@ -272,7 +217,7 @@ impl PlatformEventHandler for ClientApplication {
     fn resumed_shared(&mut self, window: Arc<Window>) {
         if self.focused {
             self.audio.resume();
-            self.video.regain_focus();
+            self.video.player_mut().regain_focus();
         }
         ui_input::load_main_menu_layout(
             &self.vfs,
@@ -296,17 +241,7 @@ impl PlatformEventHandler for ClientApplication {
                 if let Some(fonts) = self.ui_fonts.as_ref() {
                     fonts.upload_gpu(&renderer, &mut self.ui_images);
                 }
-                if let Some(frame) = self.video_frame.as_ref() {
-                    if let Err(failure) = self.ui_images.upload_dynamic_rgba8(
-                        &renderer,
-                        ui_render::VIDEO_FRAME_TEXTURE_KEY,
-                        frame.width,
-                        frame.height,
-                        &frame.pixels,
-                    ) {
-                        warn!(%failure, "Could not restore the movie texture after renderer initialization");
-                    }
-                }
+                self.video.restore_texture(&renderer, &mut self.ui_images);
                 self.model = self.load_first_renderable_mesh(&renderer);
                 if let Some(model) = &self.model {
                     model
@@ -376,7 +311,7 @@ impl PlatformEventHandler for ClientApplication {
         if focused {
             self.video.regain_focus();
         } else {
-            self.video.lose_focus();
+            self.video.player_mut().lose_focus();
         }
     }
 
@@ -387,7 +322,7 @@ impl PlatformEventHandler for ClientApplication {
         };
         let elapsed = self.started_at.elapsed().as_secs_f32();
         let size = window.inner_size();
-        if let Some(frame) = self.video_frame.as_ref() {
+        if let Some(frame) = self.video.frame() {
             ui_render::render_video_frame(
                 renderer,
                 size,
@@ -422,7 +357,7 @@ impl PlatformEventHandler for ClientApplication {
 
     fn suspended(&mut self) {
         self.audio.suspend();
-        self.video.lose_focus();
+        self.video.player_mut().lose_focus();
         self.renderer = None;
         self.model = None;
     }
@@ -430,10 +365,10 @@ impl PlatformEventHandler for ClientApplication {
     fn exiting(&mut self) {
         self.ui.window_manager_mut().destroy_all(&mut self.ui_callbacks);
         self.audio.suspend();
-        self.video.deinit();
+        self.video.player_mut().deinit();
         info!(
-            movies = self.video.num_videos(),
-            streams = self.video.stream_count(),
+            movies = self.video.player().num_videos(),
+            streams = self.video.player().stream_count(),
             audio_playing = self.audio.playing_count(),
             "Stopping audio and video before exit"
         );
@@ -506,8 +441,7 @@ fn main() {
         started_at: Instant::now(),
         failed: failed.clone(),
         audio,
-        video,
-        video_frame: None,
+        video: VideoPresentation::new(video),
         last_tick: Instant::now(),
         focused: true,
         ui: GameClientUi::new(),
