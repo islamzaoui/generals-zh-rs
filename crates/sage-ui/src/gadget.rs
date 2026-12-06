@@ -103,6 +103,9 @@ pub enum GadgetError {
     /// The list box has reached its configured capacity.
     #[error("list box is full")]
     ListBoxFull,
+    /// A requested list-box column is outside the configured column range.
+    #[error("list-box column {0} is out of range")]
+    InvalidListBoxColumn(usize),
     /// A requested list-box index is outside the current item range.
     #[error("list-box item index {0} is out of range")]
     InvalidListBoxIndex(usize),
