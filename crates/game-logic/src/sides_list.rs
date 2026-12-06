@@ -7,9 +7,9 @@
 //! The fixed side capacity is MAX_PLAYER_COUNT from
 //! Core/GameEngine/Include/Common/GameCommon.h.
 //!
-//! This slice preserves the upstream dictionary model and skirmish snapshot/prune ordering.
-//! Build-list/script attachments, script-file loading, full ally/enemy validation, and Xfer
-//! serialization remain separate ports.
+//! This slice preserves the upstream dictionary model, skirmish snapshot/prune ordering, and
+//! core validateSides dictionary repairs. Build-list/script attachments, script-file loading,
+//! and Xfer serialization remain separate ports.
 
 use sage_core::{AsciiString, NameKey, UnicodeString};
 
