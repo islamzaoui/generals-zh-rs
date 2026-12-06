@@ -13,6 +13,10 @@
 
 use sage_core::{AsciiString, NameKey, UnicodeString};
 
+mod validation;
+#[cfg(test)]
+mod validation_tests;
+
 use crate::dict::{Dict, DictError};
 use crate::player::MAX_PLAYER_COUNT;
 
