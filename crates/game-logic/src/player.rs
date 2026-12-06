@@ -165,14 +165,14 @@ impl PlayerRoster {
         &mut self,
         index: usize,
         template: Option<&PlayerTemplateRecord>,
-    ) -> Result<&PlayerIdentity, PlayerRosterError> {
+    ) -> Result<(), PlayerRosterError> {
         let player_index =
             PlayerIndex::new(index).ok_or(PlayerRosterError::IndexOutOfRange {
                 index,
                 max: MAX_PLAYER_COUNT,
             })?;
         self.slots[index] = Some(PlayerIdentity::from_template(player_index, template));
-        Ok(self.slots[index].as_ref().expect("slot was initialized"))
+        Ok(())
     }
 
     /// Removes one player's runtime identity without moving any other slot.
