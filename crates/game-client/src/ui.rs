@@ -7,9 +7,10 @@
 use std::collections::BTreeMap;
 
 use sage_render::{RenderError, SpriteBatch};
-use sage_ui::MappedImageCollection;
+use sage_ui::{DrawData, MappedImageCollection};
 
 mod controls;
+mod draw_callbacks;
 mod sprites;
 mod text;
 mod transitions;
@@ -42,6 +43,7 @@ pub struct GameClientUi {
     windows: WindowManager,
     tooltip_hover_frames: BTreeMap<WindowId, u32>,
     tooltip_overrides: BTreeMap<WindowId, Option<String>>,
+    draw_callbacks: BTreeMap<String, Vec<DrawData>>,
     transitions: TransitionHandler,
 }
 
@@ -206,6 +208,7 @@ impl GameClientUi {
                     transition.opacity,
                 )?;
             }
+            draw_callbacks::append_window(&self.draw_callbacks, window.definition().callbacks.draw.as_str(), &mut batches, bounds, images, transition.opacity)?;
             sprites::push_transition_flash(
                 &mut batches,
                 bounds,
