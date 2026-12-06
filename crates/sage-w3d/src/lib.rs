@@ -3,7 +3,12 @@
 //! Westwood 3D (`.w3d`) binary chunk parser.
 //!
 //! The file format is an IFF-like hierarchy: each chunk has a little-endian
-//! type and size, and the high bit of the size marks a container chunk.
+//! type and size. Upstream `ChunkLoadClass` (`WWLib/chunkio.cpp` `Open_Chunk`)
+//! navigates purely by the masked size (`Get_Size` in `chunkio.h`), so the
+//! high size bit is *not* authoritative: some writers clear it on container
+//! chunks (e.g. the mesh chunk in `Light.w3d`). The parser therefore recurses
+//! into known container chunk types regardless of that bit, as well as into
+//! any chunk whose bit is set.
 
 #![warn(missing_docs)]
 
@@ -142,11 +147,15 @@ fn parse_region(
 
         let payload_end = payload_start + payload_size;
         let payload = &bytes[payload_start..payload_end];
-        let (children, data) = if header.is_container() {
-            (parse_region(payload, depth + 1, total_chunks)?, Vec::new())
-        } else {
-            (Vec::new(), payload.to_vec())
-        };
+        // Upstream navigates by masked size only (chunkio.cpp Open_Chunk);
+        // the container bit is set by most writers but cleared by some on
+        // genuine wrappers, so known container types always recurse.
+        let (children, data) =
+            if header.is_container() || chunk_types::is_known_container_type(header.chunk_type) {
+                (parse_region(payload, depth + 1, total_chunks)?, Vec::new())
+            } else {
+                (Vec::new(), payload.to_vec())
+            };
 
         chunks.push(W3dChunk {
             header,
@@ -192,6 +201,55 @@ mod tests {
         assert!(parsed[0].header.is_container());
         assert_eq!(parsed[0].children.len(), 1);
         assert_eq!(parsed[0].children[0].data, [9, 8, 7]);
+    }
+
+    #[test]
+    fn parses_container_with_clear_container_bit_by_known_type() {
+        // Regression repro shape: Light.w3d's mesh chunk (type 0) has the
+        // container bit CLEAR yet contains valid subchunks. Upstream
+        // ChunkLoadClass navigates by masked size, not by the bit.
+        let header_payload = vec![0_u8; 116];
+        let leaf = chunk(W3dChunkType::MeshHeader3 as u32, &header_payload, false);
+        let parent = chunk(W3dChunkType::Mesh as u32, &leaf, false);
+        assert_eq!(parent[4], 124); // size field low byte, bit clear
+        let parsed = parse_chunks(&parent).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert!(!parsed[0].header.is_container());
+        assert_eq!(parsed[0].children.len(), 1);
+        assert_eq!(parsed[0].children[0].header.chunk_type, 0x1f);
+        assert_eq!(parsed[0].data.len(), 0);
+        let assets = parse_assets(&parent).unwrap();
+        assert!(matches!(assets[0], W3dAsset::Mesh(_)));
+    }
+
+    #[test]
+    fn unknown_leaf_with_clear_bit_stays_leaf_even_if_payload_looks_chunky() {
+        let inner = chunk(0x2, &[1, 2, 3], false);
+        let bytes = chunk(0xfeed_beef, &inner, false);
+        let parsed = parse_chunks(&bytes).unwrap();
+        assert_eq!(parsed[0].data, inner);
+        assert_eq!(parsed[0].children.len(), 0);
+    }
+
+    /// Local-file repro: needs a checkout with the upstream submodule.
+    /// Set `W3D_LIGHT_FILE` to override the default bundled-sample path.
+    #[test]
+    #[ignore = "requires the upstream Light.w3d sample on disk"]
+    fn bundled_light_w3d_decodes_mesh_despite_clear_container_bit() {
+        let path = std::env::var_os("W3D_LIGHT_FILE").map_or_else(
+            || {
+                std::path::PathBuf::from(
+                    "external/generals-game-code/Core/Tools/W3DView/Res/Light.w3d",
+                )
+            },
+            std::path::PathBuf::from,
+        );
+        let bytes = std::fs::read(&path).expect("Light.w3d sample readable");
+        let assets = parse_assets(&bytes).unwrap();
+        assert!(
+            matches!(assets.first(), Some(W3dAsset::Mesh(mesh)) if !mesh.chunks.is_empty()),
+            "first asset should be the bit-clear mesh: {assets:?}",
+        );
     }
 
     #[test]

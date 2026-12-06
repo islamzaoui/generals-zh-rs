@@ -15,6 +15,14 @@ pub enum W3dChunkType {
     MeshUserText = 0x00c,
     /// Per-vertex shade index array.
     VertexShadeIndices = 0x022,
+    /// Optional unlit material chunk wrapper.
+    PrelitUnlit = 0x023,
+    /// Optional vertex-lit material chunk wrapper.
+    PrelitVertex = 0x024,
+    /// Optional lightmapped multi-pass material chunk wrapper.
+    PrelitLightmapMultiPass = 0x025,
+    /// Optional lightmapped multi-texture material chunk wrapper.
+    PrelitLightmapMultiTexture = 0x026,
     /// Mesh vertex influences.
     VertexInfluences = 0x00e,
     /// Version 3 mesh header.
@@ -155,4 +163,55 @@ pub enum W3dChunkType {
     HlodProxyArray = 0x706,
     /// Box render-object chunk.
     Box = 0x740,
+}
+
+/// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose
+/// payload is itself a sequence of chunks, per the chunk hierarchy in
+/// `w3d_file.h` (mesh/prelit/material tables, hierarchy/animation families,
+/// HMODEL/LODMODEL/COLLECTION/AGGREGATE/EMITTER/HLOD roots and their array
+/// wrappers, plus LIGHT/LIGHTSCAPE/SOUNDROBJ/SHDMESH wrappers).
+///
+/// Upstream `ChunkLoadClass::Open_Chunk` (`WWLib/chunkio.cpp`) navigates by
+/// masked size alone and never consults the size high bit, and some writers
+/// clear that bit on genuine containers, so the parser recurses into these
+/// types regardless of the bit.
+pub(crate) const fn is_known_container_type(chunk_type: u32) -> bool {
+    matches!(
+        chunk_type,
+        0x000 // W3D_CHUNK_MESH
+            | 0x023..=0x026 // PRELIT_UNLIT/VERTEX/LIGHTMAP_MULTI_PASS/LIGHTMAP_MULTI_TEXTURE
+            | 0x02a // VERTEX_MATERIALS
+            | 0x02b // VERTEX_MATERIAL
+            | 0x030 // TEXTURES
+            | 0x031 // TEXTURE
+            | 0x038 // MATERIAL_PASS
+            | 0x048 // TEXTURE_STAGE
+            | 0x050 // FX_SHADERS
+            | 0x051 // FX_SHADER
+            | 0x058..=0x05a // DEFORM/DEFORM_SET/DEFORM_KEYFRAME
+            | 0x090 // AABTREE
+            | 0x100 // HIERARCHY
+            | 0x200 // ANIMATION
+            | 0x280 // COMPRESSED_ANIMATION
+            | 0x2c0 // MORPH_ANIMATION
+            | 0x2c2 // MORPHANIM_CHANNEL
+            | 0x300 // HMODEL
+            | 0x400 // LODMODEL
+            | 0x420 // COLLECTION
+            | 0x460 // LIGHT
+            | 0x500 // EMITTER
+            | 0x600 // AGGREGATE
+            | 0x601 // AGGREGATE_HEADER (wraps AGGREGATE_INFO)
+            | 0x700 // HLOD
+            | 0x702 // HLOD_LOD_ARRAY
+            | 0x705 // HLOD_AGGREGATE_ARRAY
+            | 0x706 // HLOD_PROXY_ARRAY
+            | 0x800 // LIGHTSCAPE
+            | 0x801 // LIGHTSCAPE_LIGHT
+            | 0x900 // DAZZLE
+            | 0xa00 // SOUNDROBJ
+            | 0xb00 // SHDMESH
+            | 0xb20 // SHDSUBMESH
+            | 0xb40 // SHDSUBMESH_SHADER
+    )
 }
