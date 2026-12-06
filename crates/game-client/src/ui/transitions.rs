@@ -7,10 +7,12 @@ use sage_ui::{WindowBounds, WindowId, WindowManager};
 use super::GameClientUi;
 
 mod api;
+mod control_bar_arrow;
 mod effects;
 mod main_menu;
 mod style;
 pub use style::{
+    ControlBarArrowImage, ControlBarArrowVisual,
     MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
     UiTransitionVisual, UiTransitionWindowDefinition,
 };
@@ -25,6 +27,7 @@ struct WindowTransitionState {
     count_up_step: u32,
     main_menu_grow_target: Option<(WindowId, WindowBounds)>,
     main_menu_grow_source: Option<WindowBounds>,
+    control_bar_arrow: Option<control_bar_arrow::Geometry>,
     visual: UiTransitionVisual,
     started: bool,
     finished: bool,
@@ -42,7 +45,8 @@ struct TransitionGroupState {
 }
 
 impl TransitionGroupState {
-    fn new(definition: &UiTransitionGroupDefinition, manager: &WindowManager) -> Self {
+    fn new(definition: &UiTransitionGroupDefinition, manager: &WindowManager,
+        control_bar_arrow_image: Option<&ControlBarArrowImage>) -> Self {
         let mut visibility_changes = Vec::new();
         let windows = definition
             .windows
@@ -97,7 +101,15 @@ impl TransitionGroupState {
                             manager,
                             &mut visibility_changes,
                         );
-                    let valid = valid && grow_valid;
+                    let control_bar_arrow = if definition.style == UiTransitionStyle::ControlBarArrow {
+                        control_bar_arrow::resolve(manager, control_bar_arrow_image)
+                    } else {
+                        None
+                    };
+                    let valid = valid
+                        && grow_valid
+                        && (definition.style != UiTransitionStyle::ControlBarArrow
+                            || control_bar_arrow.is_some());
                     WindowTransitionState {
                         window,
                         style: definition.style,
@@ -107,6 +119,7 @@ impl TransitionGroupState {
                         count_up_step,
                         main_menu_grow_target,
                         main_menu_grow_source,
+                        control_bar_arrow,
                         visual: if definition.frame_delay == 0 && valid {
                             definition.style.visual(0)
                         } else {
@@ -217,6 +230,15 @@ impl TransitionGroupState {
                     self.direction,
                     &mut self.visibility_changes,
                 );
+                if window.style == UiTransitionStyle::ControlBarArrow {
+                    let frame = if self.direction > 0 {
+                        local_frame
+                    } else {
+                        22_u32.saturating_sub(local_frame)
+                    };
+                    window.visual.control_bar_arrow =
+                        window.control_bar_arrow.map(|geometry| control_bar_arrow::visual(geometry, frame));
+                }
                 if let Some(event) = effects::event_for_frame(
                     window.style,
                     self.direction,
@@ -287,7 +309,7 @@ impl TransitionHandler {
     fn create_group(&self, name: &str, manager: &WindowManager) -> Option<TransitionGroupState> {
         self.definitions
             .get(&name.to_ascii_lowercase())
-            .map(|definition| TransitionGroupState::new(definition, manager))
+            .map(|definition| TransitionGroupState::new(definition, manager, control_bar_arrow_image))
     }
 
     fn collect_visibility_changes(&mut self) {
@@ -304,7 +326,8 @@ impl TransitionHandler {
         std::mem::take(&mut self.visibility_changes)
     }
 
-    fn set_group(&mut self, name: &str, immediate: bool, manager: &WindowManager) {
+    fn set_group(&mut self, name: &str, immediate: bool, manager: &WindowManager,
+        control_bar_arrow_image: Option<&ControlBarArrowImage>) {
         if !name.is_empty() && !self.definitions.contains_key(&name.to_ascii_lowercase()) {
             return;
         }
