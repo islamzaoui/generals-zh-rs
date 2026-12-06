@@ -251,3 +251,35 @@ fn text_on_frame_hides_and_restores_the_real_window_on_forward_and_reverse() {
     ui.advance_transitions(1.0);
     assert!(ui.window_manager().is_hidden(frame_window));
 }
+
+
+#[test]
+fn full_fade_draws_black_and_blue_envelope_and_restores_window_visibility() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window("Panel", WindowType::User, "", "", "")]),
+        &mut recorder,
+    );
+    let panel = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.register_transition_group(UiTransitionGroupDefinition {
+        name: "PanelFullFade".to_owned(),
+        fire_once: false,
+        windows: vec![transition("Panel", UiTransitionStyle::FullFade, 0)],
+    });
+
+    ui.set_transition_group("PanelFullFade", true);
+    assert!(ui.window_manager().is_hidden(panel));
+    ui.advance_transitions(5.0);
+    let midpoint = ui.transition_visual(panel).expect("full-fade midpoint");
+    assert!((midpoint.full_fade_alpha - 1.0).abs() < 0.001);
+    assert!(!ui.window_manager().is_hidden(panel));
+
+    ui.advance_transitions(5.0);
+    assert!(ui.transition_visual(panel).is_none());
+    assert!(!ui.window_manager().is_hidden(panel));
+
+    ui.reverse_transition_group("PanelFullFade");
+    ui.advance_transitions(5.0);
+    assert!(ui.window_manager().is_hidden(panel));
+}
