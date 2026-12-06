@@ -89,7 +89,7 @@ fn control_bar_arrow_uses_the_live_general_button_bounds_and_fades_after_frame_s
         .transition_visual(button_id)
         .and_then(|visual| visual.control_bar_arrow)
         .expect("the arrow remains visible through the sixteen travel frames");
-    assert_eq!(travelling.bounds.y, 292);
+    assert_eq!(travelling.bounds.y, 272);
     assert_eq!(travelling.alpha, 1.0);
 
     ui.advance_transitions(1.0);
