@@ -109,11 +109,52 @@ pub trait AudioMixer {
     fn is_finished(&self, handle: MixerHandle) -> bool;
 }
 
+/// Builds static sound data from interleaved i16 PCM samples (movie audio, and the
+/// ADPCM fallback below). Mono samples are duplicated into both channels, as a mono
+/// source plays through the stereo output.
+pub(crate) fn static_data_from_pcm(
+    samples: &[i16],
+    sample_rate: u32,
+    channels: u16,
+) -> StaticSoundData {
+    let scale = |sample: i16| f32::from(sample) / 32768.0;
+    let frames: Vec<kira::Frame> = if channels <= 1 {
+        samples.iter().map(|sample| kira::Frame::from_mono(scale(*sample))).collect()
+    } else {
+        samples
+            .chunks_exact(2)
+            .map(|pair| kira::Frame::new(scale(pair[0]), scale(pair[1])))
+            .collect()
+    };
+    StaticSoundData {
+        sample_rate,
+        frames: frames.into(),
+        settings: kira::sound::static_sound::StaticSoundSettings::default(),
+        slice: None,
+    }
+}
+
 /// Decodes one clip's bytes to static sound data. Kept free of the device so the decode path
 /// is testable headless, and so [`KiraMixer`] decodes each clip once and caches the result.
+///
+/// When `kira` refuses the bytes and they are an IMA-ADPCM WAV, the bounded hand decoder in
+/// [`crate::adpcm`] decompresses them to PCM first — the `AIL_decompress_ADPCM` step of the
+/// upstream Miles sample cache, which `kira`'s symphonia PCM codec cannot perform.
 pub(crate) fn decode_static(bytes: &[u8]) -> Result<StaticSoundData, String> {
-    StaticSoundData::from_cursor(std::io::Cursor::new(bytes.to_vec()))
-        .map_err(|error| error.to_string())
+    match StaticSoundData::from_cursor(std::io::Cursor::new(bytes.to_vec())) {
+        Ok(data) => Ok(data),
+        Err(error) => {
+            if crate::adpcm::is_ima_adpcm(bytes) {
+                let pcm = crate::adpcm::decode_ima_adpcm(bytes)?;
+                if pcm.samples.is_empty() {
+                    return Err("IMA-ADPCM WAV decoded to no samples".to_owned());
+                }
+                Ok(static_data_from_pcm(&pcm.samples, pcm.sample_rate, pcm.channels))
+            } else {
+                Err(error.to_string())
+            }
+        }
+    }
 }
 
 /// Duration of one clip in milliseconds (`MilesAudioManager::getFileLength`-equivalent),

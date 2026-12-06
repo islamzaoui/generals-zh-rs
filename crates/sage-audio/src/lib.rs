@@ -27,6 +27,7 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub(crate) mod adpcm;
 pub mod control;
 pub mod event;
 pub mod ini;
