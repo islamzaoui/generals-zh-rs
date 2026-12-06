@@ -280,19 +280,20 @@ fn faction_hover_activates_the_registered_transition_group() {
 
 #[test]
 fn registered_tooltip_callbacks_return_dynamic_text_and_fallback_to_localized_labels() {
-    let mut callbacks = UiShellCallbacks::default();
+    let (_ui, mut callbacks) = menu_ui();
+    let id = *callbacks.window_names.keys().next().expect("test window");
     callbacks.register_tooltip_callback("MainMenuDynamicHint", "Choose a command");
     assert_eq!(
-        callbacks.tooltip(WindowId::new(1), "mainmenudynamichint", "Static label"),
+        callbacks.tooltip(id, "mainmenudynamichint", "Static label"),
         Some("Choose a command".to_owned())
     );
     assert_eq!(
-        callbacks.tooltip(WindowId::new(1), "UnregisteredHint", "Localized fallback"),
+        callbacks.tooltip(id, "UnregisteredHint", "Localized fallback"),
         Some("Localized fallback".to_owned())
     );
     callbacks.register_tooltip_callback("SuppressHint", "");
     assert_eq!(
-        callbacks.tooltip(WindowId::new(1), "SuppressHint", "Do not show"),
+        callbacks.tooltip(id, "SuppressHint", "Do not show"),
         Some(String::new())
     );
 }
