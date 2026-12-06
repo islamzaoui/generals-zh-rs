@@ -32,7 +32,10 @@ fn upload_ui_meshes(
             [size.width.max(1), size.height.max(1)],
         )?
     } else {
-        ui.build_sprite_batches(assets.images())?
+        ui.build_sprite_batches_for_viewport(
+            assets.images(),
+            [size.width.max(1), size.height.max(1)],
+        )?
     };
     #[allow(clippy::cast_precision_loss)]
     let width = size.width.max(1) as f32;
