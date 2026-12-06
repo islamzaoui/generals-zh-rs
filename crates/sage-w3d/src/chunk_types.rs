@@ -193,6 +193,20 @@ pub enum W3dChunkType {
     DazzleName = 0x901,
     /// Dazzle type name string.
     DazzleTypeName = 0x902,
+    /// Hierarchy-model root chunk.
+    Hmodel = 0x300,
+    /// Hierarchy-model header.
+    HmodelHeader = 0x301,
+    /// Hierarchy-model render-object connection.
+    HmodelNode = 0x302,
+    /// Hierarchy-model collision connection.
+    HmodelCollisionNode = 0x303,
+    /// Hierarchy-model skin connection.
+    HmodelSkinNode = 0x304,
+    /// Obsolete hierarchy-model auxiliary data.
+    ObsoleteHmodelAuxData = 0x305,
+    /// Obsolete hierarchy-model shadow node.
+    ObsoleteHmodelShadowNode = 0x306,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose

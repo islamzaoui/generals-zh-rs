@@ -57,6 +57,42 @@ pub struct W3dNullObject {
     pub name: String,
 }
 
+/// One hierarchy-model connection (`W3dHModelNodeStruct`): a render object
+/// attached to a hierarchy pivot. The full runtime name is
+/// `<model name>.<render object name>` (upstream prefixes it when loading).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dHModelConnection {
+    /// Chunk that carried this connection: node (`0x302`), collision node
+    /// (`0x303`), or skin node (`0x304`).
+    pub chunk_type: u32,
+    /// Render-object name exactly as stored in the file.
+    pub name: String,
+    /// Hierarchy pivot index. For pre-3.0 files this has the upstream
+    /// loader fixup applied (stored index + 1, with `0xFFFF` becoming 0),
+    /// per `hmdldef.cpp` `read_connection`.
+    pub pivot_index: u16,
+}
+
+/// Hierarchy model: a named set of render objects attached to the pivots of
+/// a hierarchy (`hmdldef.cpp` `HModelDefClass`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dHModel {
+    /// File format version.
+    pub version: u32,
+    /// Model name.
+    pub name: String,
+    /// Hierarchy (base pose) name.
+    pub hierarchy_name: String,
+    /// Declared connection count from the header.
+    pub num_connections: u16,
+    /// Connections in file order.
+    pub connections: Vec<W3dHModelConnection>,
+    /// Optional snap points attached to the model.
+    pub points: Vec<[f32; 3]>,
+    /// Original hierarchy-model child chunks.
+    pub chunks: Vec<W3dChunk>,
+}
+
 /// Dazzle (glare/flare) object: two strings in the file
 /// (`GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dazzle.cpp`
 /// `DazzlePrototypeClass::Load_W3D`).

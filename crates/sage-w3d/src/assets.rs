@@ -39,6 +39,8 @@ pub enum W3dAsset {
     NullObject(W3dNullObject),
     /// Dazzle (glare) object.
     Dazzle(W3dDazzle),
+    /// Hierarchy model.
+    HModel(W3dHModel),
     /// Unrecognized root retained without interpretation.
     Other {
         /// Unrecognized root chunk identifier.
@@ -92,6 +94,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x440 => objects::decode_points(root).map(W3dAsset::Points),
         0x750 => objects::decode_null_object(root).map(W3dAsset::NullObject),
         0x900 => Ok(W3dAsset::Dazzle(objects::decode_dazzle(root))),
+        0x300 => objects::decode_hmodel(root).map(W3dAsset::HModel),
         kind => Ok(W3dAsset::Other {
             chunk_type: kind,
             chunk_size: root.header.chunk_size,

@@ -7,8 +7,8 @@ use crate::{W3dChunk, W3dError};
 
 use super::{
     W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dCollection,
-    W3dCollectionPlacedObject, W3dDazzle, W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dNullObject,
-    W3dTextureParams, W3dTextureReplacer,
+    W3dCollectionPlacedObject, W3dDazzle, W3dHModel, W3dHModelConnection, W3dHlod, W3dHlodLevel,
+    W3dHlodSubObject, W3dNullObject, W3dTextureParams, W3dTextureReplacer,
     common::{
         child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
         u32_at, vec3,
@@ -247,6 +247,53 @@ pub(super) fn decode_dazzle(root: &W3dChunk) -> W3dDazzle {
         type_name: optional_child(root, 0x902).map(name).unwrap_or_default(),
         chunks: root.children.clone(),
     }
+}
+
+/// Decodes a hierarchy model (`hmdldef.cpp` `HModelDefClass::Load_W3D`).
+/// Node, collision-node, and skin-node chunks share one record layout and
+/// one ordered connection list upstream.
+pub(super) fn decode_hmodel(root: &W3dChunk) -> Result<W3dHModel, W3dError> {
+    let header = child(root, 0x301)?;
+    ensure(header, 38, 0x300, 0x301)?;
+    let version = u32_at(header, 0);
+    // Pre-3.0 files gain a root pivot upstream: indices shift by one.
+    let pre30 = version < 0x0003_0000;
+    let mut connections = Vec::new();
+    let mut points = Vec::new();
+    for chunk in &root.children {
+        match chunk.header.chunk_type {
+            0x302..=0x304 => {
+                ensure(&chunk.data, 18, 0x300, chunk.header.chunk_type)?;
+                let stored = u16_at(&chunk.data, 16);
+                let pivot_index = if pre30 {
+                    if stored == u16::MAX { 0 } else { stored + 1 }
+                } else {
+                    stored
+                };
+                connections.push(W3dHModelConnection {
+                    chunk_type: chunk.header.chunk_type,
+                    name: name(&chunk.data[..16]),
+                    pivot_index,
+                });
+            }
+            0x440 => {
+                points = decode_vec3_array(&chunk.data, 0x300, 0x440)?
+                    .into_iter()
+                    .map(|vertex| vertex.value)
+                    .collect();
+            }
+            _ => {}
+        }
+    }
+    Ok(W3dHModel {
+        version,
+        name: name(&header[4..20]),
+        hierarchy_name: name(&header[20..36]),
+        num_connections: u16_at(header, 36),
+        connections,
+        points,
+        chunks: root.children.clone(),
+    })
 }
 
 /// Decodes a snap-points leaf (`snappts.cpp` `SnapPointsClass::Load_W3D`):

@@ -355,6 +355,63 @@ fn dazzle_decodes_name_and_type_strings() {
 }
 
 #[test]
+fn hmodel_decodes_connections_in_order_with_pre30_pivot_fixup() {
+    fn hmodel_header(version: u32) -> Vec<u8> {
+        let mut header = vec![0; 40];
+        header[0..4].copy_from_slice(&version.to_le_bytes());
+        header[4..9].copy_from_slice(b"TankH");
+        header[20..24].copy_from_slice(b"RigH");
+        header[36..38].copy_from_slice(&2_u16.to_le_bytes());
+        header
+    }
+    fn connection(name: &str, pivot: u16) -> Vec<u8> {
+        let mut data = vec![0; 18];
+        data[..name.len()].copy_from_slice(name.as_bytes());
+        data[16..18].copy_from_slice(&pivot.to_le_bytes());
+        data
+    }
+    let root = container(
+        0x300,
+        vec![
+            leaf(0x301, hmodel_header(0x0004_0002)),
+            leaf(0x302, connection("Body", 3)),
+            leaf(0x303, connection("BodyCol", 0)),
+            leaf(0x304, connection("BodySkin", 3)),
+        ],
+    );
+    let W3dAsset::HModel(model) = decode_asset(&root).unwrap() else {
+        panic!("hmodel expected")
+    };
+    assert_eq!(model.name, "TankH");
+    assert_eq!(model.hierarchy_name, "RigH");
+    assert_eq!(model.num_connections, 2);
+    assert_eq!(
+        model
+            .connections
+            .iter()
+            .map(|c| (c.chunk_type, c.pivot_index))
+            .collect::<Vec<_>>(),
+        [(0x302, 3), (0x303, 0), (0x304, 3)]
+    );
+    assert_eq!(model.connections[0].name, "Body");
+
+    // Pre-3.0: stored pivot + 1, and 0xFFFF (pre-3.0 "no pivot") becomes 0.
+    let root = container(
+        0x300,
+        vec![
+            leaf(0x301, hmodel_header(0x0002_0000)),
+            leaf(0x302, connection("Body", 4)),
+            leaf(0x302, connection("Root", u16::MAX)),
+        ],
+    );
+    let W3dAsset::HModel(model) = decode_asset(&root).unwrap() else {
+        panic!("hmodel expected")
+    };
+    assert_eq!(model.connections[0].pivot_index, 5);
+    assert_eq!(model.connections[1].pivot_index, 0);
+}
+
+#[test]
 fn box_and_emitter_headers_decode() {
     let mut b = vec![0; 76];
     b[8..12].copy_from_slice(b"Box1");
