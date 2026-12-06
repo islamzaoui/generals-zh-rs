@@ -7,6 +7,42 @@ use sage_render::RenderError;
 use sage_ui::{ColorRgba, FontConfiguration, FontKey, FontLibrary, GadgetType, MappedImageCollection, TextLayoutOptions, WindowBounds, WindowColor, WindowId, WindowStatus};
 
 impl GameClientUi {
+    /// Builds a retained WND batch and appends viewport-sized transition overlays.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when sprite geometry cannot be represented by a finite quad.
+    pub fn build_sprite_batches_for_viewport(
+        &self,
+        images: &MappedImageCollection,
+        display_size: [u32; 2],
+    ) -> Result<Vec<UiSpriteBatch>, RenderError> {
+        let mut batches = self.build_sprite_batches(images)?;
+        self.append_screen_fade_overlay(&mut batches, display_size)?;
+        Ok(batches)
+    }
+
+    pub(super) fn append_screen_fade_overlay(
+        &self,
+        batches: &mut Vec<UiSpriteBatch>,
+        display_size: [u32; 2],
+    ) -> Result<(), RenderError> {
+        let alpha = self.screen_fade_alpha();
+        if alpha > 0.0 {
+            sprites::push_ui_rect_with_opacity(
+                batches,
+                [0.0, 0.0],
+                [
+                    display_size[0].max(1) as f32,
+                    display_size[1].max(1) as f32,
+                ],
+                ColorRgba::new(0, 0, 0, 255),
+                alpha,
+            )?;
+        }
+        Ok(())
+    }
+
     /// Returns true once a window has remained hovered for its WND tooltip delay.
     #[must_use]
     pub fn tooltip_ready(&self, id: WindowId, delay_frames: u32) -> bool {
@@ -165,6 +201,7 @@ impl GameClientUi {
             display_size,
         )?;
         append_tooltips(self, &mut batches, fonts, configuration, display_size)?;
+        self.append_screen_fade_overlay(&mut batches, display_size)?;
         Ok(batches)
     }
 
