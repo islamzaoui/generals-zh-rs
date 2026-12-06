@@ -361,3 +361,16 @@ fn transition_audio_side_effects_are_emitted_on_the_authored_frames() {
         vec![UiTransitionEvent::PlaySound("GUITransitionFade")]
     );
 }
+
+
+#[test]
+fn regular_and_score_scale_up_start_at_zero_and_advance_in_sixths() {
+    for style in [UiTransitionStyle::WindowScaleUp, UiTransitionStyle::ScoreScaleUp] {
+        assert_eq!(style.visual(0).scale, 0.0);
+        assert!(style.visual(0).hide_window_content);
+        assert!((style.visual(1).scale - 1.0 / 6.0).abs() < 0.001);
+        assert!((style.visual(5).scale - 5.0 / 6.0).abs() < 0.001);
+        assert_eq!(style.visual(6).scale, 1.0);
+        assert!(!style.visual(6).hide_window_content);
+    }
+}
