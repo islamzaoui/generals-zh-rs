@@ -15,6 +15,7 @@ pub(super) struct Geometry {
 }
 
 /// Resolves the active scheme's arrow image against the live ControlBar button rectangle.
+#[allow(clippy::cast_precision_loss)]
 pub(super) fn resolve(
     manager: &WindowManager,
     image: Option<&ControlBarArrowImage>,
