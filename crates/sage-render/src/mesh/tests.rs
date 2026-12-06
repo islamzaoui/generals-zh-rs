@@ -44,6 +44,7 @@ fn from_w3d_groups_triangles_by_shader() {
     let mesh = W3dMesh {
         version: 1,
         attributes: 0,
+        prelit_chunk_type: None,
         name: "synthetic".into(),
         container_name: String::new(),
         triangle_count: 2,
@@ -69,6 +70,7 @@ fn from_w3d_groups_triangles_by_shader() {
         binormals: Vec::new(),
         vertex_shade_indices: Vec::new(),
         user_text: None,
+        points: Vec::new(),
         triangles: vec![
             W3dTriangle {
                 vertex_indices: [0, 1, 2],
@@ -87,6 +89,8 @@ fn from_w3d_groups_triangles_by_shader() {
         texcoords: Vec::new(),
         triangle_texcoord_indices: Vec::new(),
         vertex_colors: Vec::new(),
+        preset_vertex_colors: Vec::new(),
+        per_triangle_material_ids: Vec::new(),
         skin_influences: Vec::new(),
         material_info: None,
         shaders: vec![shader(), shader()],
