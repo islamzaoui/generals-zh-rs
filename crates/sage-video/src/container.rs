@@ -345,6 +345,63 @@ impl SageClip {
         }
         Ok(Self { header, frames })
     }
+
+    /// Encodes RGBA frames into a `SAGEVID` clip (the layout [`Self::parse`] reads).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VideoError::Decode`] for zero dimensions, a zero frame rate, no frames, or
+    /// a frame shorter than `width * height * 4`.
+    pub fn encode(
+        width: u32,
+        height: u32,
+        frame_rate_numerator: u32,
+        frame_rate_denominator: u32,
+        frames: &[Vec<u8>],
+    ) -> Result<Vec<u8>, VideoError> {
+        if width == 0 || height == 0 || frames.is_empty() {
+            return Err(VideoError::Decode(
+                "SAGEVID clip needs dimensions and at least one frame".to_owned(),
+            ));
+        }
+        if frame_rate_numerator == 0 || frame_rate_denominator == 0 {
+            return Err(VideoError::Decode(
+                "SAGEVID frame rate has a zero part".to_owned(),
+            ));
+        }
+        let frame_bytes = usize::try_from(width)
+            .ok()
+            .and_then(|width| width.checked_mul(usize::try_from(height).ok()?))
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or(VideoError::Decode("SAGEVID dimensions overflow".to_owned()))?;
+        let mut bytes = Vec::with_capacity(
+            SageClipHeader::SIZE
+                + frames.len() * (frame_bytes + 4),
+        );
+        bytes.extend_from_slice(&SAGE_VIDEO_MAGIC);
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&width.to_le_bytes());
+        bytes.extend_from_slice(&height.to_le_bytes());
+        bytes.extend_from_slice(&frame_rate_numerator.to_le_bytes());
+        bytes.extend_from_slice(&frame_rate_denominator.to_le_bytes());
+        bytes.extend_from_slice(
+            &u32::try_from(frames.len()).unwrap_or(u32::MAX).to_le_bytes(),
+        );
+        for frame in frames {
+            if frame.len() < frame_bytes {
+                return Err(VideoError::Decode(format!(
+                    "SAGEVID frame of {} bytes is short for {width}x{height} RGBA",
+                    frame.len()
+                )));
+            }
+            bytes.extend_from_slice(
+                &u32::try_from(frame_bytes).unwrap_or(u32::MAX).to_le_bytes(),
+            );
+            bytes.extend_from_slice(&frame[..frame_bytes]);
+        }
+        Ok(bytes)
+    }
 }
 
 /// What a byte buffer turned out to be.

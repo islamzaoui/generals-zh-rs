@@ -2,6 +2,7 @@
 
 mod parity;
 mod paths;
+mod transcode;
 
 use std::time::Duration;
 
