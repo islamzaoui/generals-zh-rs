@@ -114,53 +114,65 @@ impl WgpuRenderer {
             })
             .collect();
         let empty: [MeshDraw<'_>; 0] = [];
-        let scene = match pass_kind {
-            RenderPassKind::Opaque => RenderScene {
-                opaque: &draws,
-                terrain: &empty,
-                shadows: &empty,
-                water: &empty,
-                sprites: &empty,
-                time_seconds,
-                lighting,
-            },
-            RenderPassKind::Terrain => RenderScene {
-                opaque: &empty,
-                terrain: &draws,
-                shadows: &empty,
-                water: &empty,
-                sprites: &empty,
-                time_seconds,
-                lighting: RenderLighting::default(),
-            },
-            RenderPassKind::Shadow => RenderScene {
-                opaque: &empty,
-                terrain: &empty,
-                shadows: &draws,
-                water: &empty,
-                sprites: &empty,
-                time_seconds,
-                lighting: RenderLighting::default(),
-            },
-            RenderPassKind::Water => RenderScene {
-                opaque: &empty,
-                terrain: &empty,
-                shadows: &empty,
-                water: &draws,
-                sprites: &empty,
-                time_seconds,
-                lighting: RenderLighting::default(),
-            },
-            RenderPassKind::Sprite => RenderScene {
-                opaque: &empty,
-                terrain: &empty,
-                shadows: &empty,
-                water: &empty,
-                sprites: &draws,
-                time_seconds,
-                lighting: RenderLighting::default(),
-            },
-        };
+        let scene = pass_scene(pass_kind, &draws, &empty, time_seconds, lighting);
         self.render_scene(clear, &scene)
+    }
+}
+
+/// Builds the single-queue scene for one specialized pass.
+///
+/// Caller lighting is passed through for every pass kind; no branch may
+/// silently substitute `RenderLighting::default()`.
+fn pass_scene<'a>(
+    pass_kind: RenderPassKind,
+    draws: &'a [MeshDraw<'a>],
+    empty: &'a [MeshDraw<'a>],
+    time_seconds: f32,
+    lighting: RenderLighting,
+) -> RenderScene<'a> {
+    let mut scene = RenderScene {
+        opaque: empty,
+        terrain: empty,
+        shadows: empty,
+        water: empty,
+        sprites: empty,
+        time_seconds,
+        lighting,
+    };
+    match pass_kind {
+        RenderPassKind::Opaque => scene.opaque = draws,
+        RenderPassKind::Terrain => scene.terrain = draws,
+        RenderPassKind::Shadow => scene.shadows = draws,
+        RenderPassKind::Water => scene.water = draws,
+        RenderPassKind::Sprite => scene.sprites = draws,
+    }
+    scene
+}
+
+#[cfg(test)]
+mod lighting_pass_through_tests {
+    use super::*;
+
+    #[test]
+    fn caller_lighting_reaches_every_pass_kind() {
+        let lighting = RenderLighting {
+            directional_color: [0.25, 0.5, 0.75],
+            fog_enabled: true,
+            fog_start: 10.0,
+            fog_end: 100.0,
+            ..Default::default()
+        };
+        let empty: [MeshDraw<'_>; 0] = [];
+        for kind in [
+            RenderPassKind::Opaque,
+            RenderPassKind::Terrain,
+            RenderPassKind::Shadow,
+            RenderPassKind::Water,
+            RenderPassKind::Sprite,
+        ] {
+            let scene = pass_scene(kind, &empty, &empty, 1.5, lighting);
+            assert_eq!(scene.lighting, lighting, "{kind:?} dropped caller lighting");
+            assert_eq!(scene.time_seconds, 1.5);
+        }
     }
 }
