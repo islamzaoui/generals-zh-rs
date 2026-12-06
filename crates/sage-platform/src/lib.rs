@@ -1,3 +1,4 @@
+//! Ported from: Core/GameEngineDevice/Source/Win32Device/Common/Win32GameEngine.cpp, Core/GameEngineDevice/Source/Win32Device/Common/Win32LocalFileSystem.cpp, Core/GameEngineDevice/Source/StdDevice/Common/StdLocalFileSystem.cpp, and Core/GameEngine/Source/GameClient/GUI/GameFont.cpp.
 //! Cross-platform windowing, input, and OS filesystem layer (`Win32Device` replacement).
 
 #![warn(missing_docs)]
