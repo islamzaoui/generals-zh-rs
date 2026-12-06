@@ -12,3 +12,6 @@ workspace = true
 sage-vfs.workspace = true
 thiserror.workspace = true
 sage-ini.workspace = true
+# Pure-Rust Bink Video v1 decoder (port of FFmpeg's bink.c/binkaudio.c);
+# see the spike decision in src/lib.rs. Exact-pinned while the crate is 0.x.
+infinitier_bik_decoder = "=0.1.0"

@@ -14,10 +14,36 @@
 //! * [`player`] is the `VideoPlayer`: the movie registry the shell fills from the `Video` INI
 //!   table, the open-stream list, focus handling, and the volume the movie audio uses.
 //!
-//! Deliberate deviation, recorded for Phase 3.5: Bink's frame decoder is a licensed library, so
-//! `.bik` streams report [`VideoError::UnsupportedCodec`] when a frame is requested and the shell
-//! skips the movie. The port's own `SAGEVID` container decodes fully and is what the video screen
-//! and the tests exercise end to end.
+//! Deliberate deviation, recorded for Phase 3.5: the RAD `binkw32.dll` decoder is licensed
+//! software and is not redistributed or linked here (see `Dependencies/Bink/BinkLoader.cpp` in
+//! the pinned upstream for the runtime-loading pattern this port must not copy). Instead `.bik`
+//! streams decode through the pure-Rust `infinitier_bik_decoder` crate (see "Bink decoder spike"
+//! below), which is safe Rust with no native libraries, so it satisfies this crate's
+//! `#![forbid(unsafe_code)]` and the MSVC CI build. The port's own `SAGEVID` container also
+//! decodes fully and remains the format the port's tools write.
+//!
+//! ## Bink decoder spike (Phase 2.5)
+//!
+//! Candidates evaluated against the pinned upstream FFmpeg backend
+//! (`Core/GameEngineDevice/Source/VideoDevice/FFmpeg/FFmpegVideoPlayer.cpp`):
+//!
+//! * **`infinitier_bik_decoder` 0.1.0 — chosen.** Pure Rust, a port of FFmpeg 6.1's
+//!   `libavcodec/bink.c`/`binkaudio.c`: BIKi/BIKf/BIKg/BIKh/BIKk plus BIKb video, DCT *and* RDFT
+//!   audio, driven from any `Read + Seek` source (a `Cursor<Vec<u8>>` over VFS bytes), sequential
+//!   `next_frame` semantics matching [`VideoStream`], and BT.601 YUV→RGBA output matching the
+//!   `BinkCopyToBuffer` conversions in `BinkVideoPlayer.cpp`'s `frameRender`. License
+//!   GPL-3.0-or-later: the "or later" grant lets this GPL-3.0-only workspace use it under GPLv3
+//!   terms, so the combined work is distributable under GPL-3.0. Prototype-verified against a
+//!   hand-built synthetic BIKi fixture (FFmpeg decodes it identically) and against FATE's BIKb
+//!   and audio-carrying BIKi samples.
+//! * **`mercs2_bink` 0.1.1 — rejected.** MIT and clean, with a `BinkCopyToBuffer`-equivalent
+//!   A8R8G8B8 converter, but BIKi+DCT-audio only; Zero Hour's movie variants (expected BIKi, but
+//!   not certain) and RDFT tracks would be unsupported. It also rejects the synthetic
+//!   FFmpeg-valid BIKi fixture used for this spike ("Y size 0 in a 92-byte video packet").
+//! * **`ffmpeg-next` — rejected.** Mirrors the upstream FFmpeg backend, but the sys crate needs
+//!   native FFmpeg libraries linked (a heavy MSVC CI burden through `ffmpeg-sys-next`) and its
+//!   FFI is `unsafe`, which `sage-video` may not use (`AGENTS.md` §3 restricts `unsafe` to
+//!   `sage-platform`/`sage-render`/`sage-audio`/`game-network`; this crate forbids it).
 
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
