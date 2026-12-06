@@ -67,6 +67,10 @@ pub struct AudioManager<M: AudioMixer> {
     pub(crate) script_volumes: [f32; 4],
     pub(crate) zoom_volume: f32,
     mute_reasons: MuteReasons,
+    /// Per-subsystem on/off switches (`m_musicOn` and siblings), indexed by [`volume_index`].
+    on: [bool; 4],
+    /// Named per-event volume overrides (`m_adjustedVolumes`); `-1` upstream means "no override".
+    pub(crate) volume_overrides: BTreeMap<String, f32>,
     pub(crate) music_tracks: Vec<String>,
     pub(crate) current_track: Option<usize>,
     pub(crate) completed_music: BTreeMap<String, u32>,
@@ -97,6 +101,8 @@ impl<M: AudioMixer> AudioManager<M> {
             script_volumes: [1.0; 4],
             zoom_volume: 1.0,
             mute_reasons: MuteReasons::empty(),
+            on: [true; 4],
+            volume_overrides: BTreeMap::new(),
             music_tracks: Vec::new(),
             current_track: None,
             completed_music: BTreeMap::new(),
@@ -263,6 +269,99 @@ impl<M: AudioMixer> AudioManager<M> {
         self.mute_reasons
     }
 
+    /// Whether new starts are currently blocked: any mute reason is raised or every sound is
+    /// paused. Upstream mute zeroes the system volumes (`muteAudio`), so a request accepted
+    /// while muted starts silent or not at all; the port refuses the start instead.
+    pub(crate) fn starts_blocked(&self) -> bool {
+        !self.mute_reasons.is_empty() || self.all_paused
+    }
+
+    /// Whether one subsystem is on (`isOn`): the first matching flag in music, sound,
+    /// sound-3D, speech order decides, as upstream's if/else chain does.
+    #[must_use]
+    pub fn is_on(&self, which: AudioAffect) -> bool {
+        if which.contains(AudioAffect::MUSIC) {
+            self.on[volume_index(VolumeType::Music)]
+        } else if which.contains(AudioAffect::SOUND) {
+            self.on[volume_index(VolumeType::Sound)]
+        } else if which.contains(AudioAffect::SOUND_3D) {
+            self.on[volume_index(VolumeType::Sound3D)]
+        } else {
+            self.on[volume_index(VolumeType::Speech)]
+        }
+    }
+
+    /// Turns subsystems on or off (`setOn`); requests for a silenced subsystem do not start.
+    pub fn set_on(&mut self, on: bool, which: AudioAffect) {
+        for (flag, index) in [
+            (AudioAffect::MUSIC, volume_index(VolumeType::Music)),
+            (AudioAffect::SOUND, volume_index(VolumeType::Sound)),
+            (AudioAffect::SOUND_3D, volume_index(VolumeType::Sound3D)),
+            (AudioAffect::SPEECH, volume_index(VolumeType::Speech)),
+        ] {
+            if which.contains(flag) {
+                self.on[index] = on;
+            }
+        }
+    }
+
+    /// Whether the volume layer a request would be billed to is on.
+    pub(crate) fn layer_on(&self, which: VolumeType) -> bool {
+        self.on[volume_index(which)]
+    }
+
+    /// Named volume override currently registered for `name`, if any.
+    #[must_use]
+    pub fn audio_event_volume_override(&self, name: &str) -> Option<f32> {
+        self.volume_overrides.get(name).copied()
+    }
+
+    /// Registers (or with `-1.0` clears) the named volume override
+    /// (`setAudioEventVolumeOverride`): live instances are re-scaled immediately and later
+    /// requests for the event start at the override instead of the event volume.
+    pub fn set_audio_event_volume_override(&mut self, name: &str, volume: f32) {
+        if name.is_empty() {
+            self.volume_overrides.clear();
+            return;
+        }
+        if volume == -1.0 {
+            self.volume_overrides.remove(name);
+            return;
+        }
+        self.adjust_volume_of_playing(name, volume);
+        self.volume_overrides.insert(name.to_owned(), volume);
+    }
+
+    /// Enables or disables one named event (`setAudioEventEnabled`): disabling registers a
+    /// zero override, enabling clears it.
+    pub fn set_audio_event_enabled(&mut self, name: &str, enable: bool) {
+        self.set_audio_event_volume_override(name, if enable { -1.0 } else { 0.0 });
+    }
+
+    /// Stops every live instance of events disabled through the override registry and drops
+    /// their queued requests (`removeDisabledEvents`); returns how many instances were stopped.
+    pub fn remove_disabled_events(&mut self) -> usize {
+        let disabled: Vec<String> = self
+            .volume_overrides
+            .iter()
+            .filter(|(_, volume)| **volume == 0.0)
+            .map(|(name, _)| name.clone())
+            .collect();
+        self.pending
+            .retain(|pending| !disabled.iter().any(|name| pending.request.event.name == *name));
+        let handles: Vec<AudioHandle> = self
+            .playing
+            .iter()
+            .filter(|(_, playing)| disabled.iter().any(|name| playing.event.name == *name))
+            .map(|(handle, _)| *handle)
+            .collect();
+        let removed = handles.len();
+        for handle in handles {
+            self.kill_event(handle);
+        }
+        removed
+    }
+
     /// Number of live handles, excluding queued requests.
     #[must_use]
     pub fn playing_count(&self) -> usize {
@@ -308,6 +407,21 @@ impl<M: AudioMixer> AudioManager<M> {
     pub fn play(&mut self, request: AudioRequest) -> Result<Option<AudioHandle>, AudioError> {
         if !self.events.contains_key(&request.event.name) {
             return Err(AudioError::UnknownEvent(request.event.name.clone()));
+        }
+        // Muted or fully paused audio never starts: upstream mute drives the system volumes
+        // to zero, so the audible equivalent is to refuse the start.
+        if self.starts_blocked() {
+            return Ok(None);
+        }
+        let layer = crate::playback::volume_type_for(
+            &request.event,
+            crate::playback::is_positional(&request.event, &request),
+        );
+        if !self.layer_on(layer) {
+            return Ok(None);
+        }
+        if self.audio_event_volume_override(&request.event.name) == Some(0.0) {
+            return Ok(None);
         }
         if !self.should_play_locally(&request) {
             return Ok(None);

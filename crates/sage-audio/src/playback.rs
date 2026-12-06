@@ -64,7 +64,9 @@ pub(crate) struct PendingRequest {
 
 impl<M: crate::AudioMixer> AudioManager<M> {
     pub(crate) fn advance_pending(&mut self, elapsed: Duration) {
-        if self.pending.is_empty() {
+        // While muted or fully paused, delayed requests keep waiting instead of starting
+        // silent (upstream mute zeroes the system volumes for their whole delay).
+        if self.pending.is_empty() || self.starts_blocked() {
             return;
         }
         let elapsed_ms = elapsed.as_secs_f32() * 1000.0;
@@ -158,9 +160,16 @@ impl<M: crate::AudioMixer> AudioManager<M> {
             return Ok(());
         };
 
+        // An event disabled while its request was queued never starts.
+        if self.audio_event_volume_override(&request.event.name) == Some(0.0)
+            && request.volume_override.is_none()
+        {
+            return Ok(());
+        }
         let position = request.position;
         let base = request
             .volume_override
+            .or_else(|| self.audio_event_volume_override(&request.event.name))
             .unwrap_or_else(|| request.event.base_volume(&mut self.random));
         let mut volume = base * self.attenuation(request, position);
         volume *= self.group_volume_for(&request.event, request);

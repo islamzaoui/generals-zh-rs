@@ -301,6 +301,109 @@ fn positional_voice_and_streaming_events_route_to_their_volume_layers() {
 }
 
 #[test]
+fn play_while_muted_or_paused_records_no_backend_start() {
+    let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
+    let event = Arc::clone(manager.event("TankFire").unwrap());
+
+    manager.mute(MuteReasons::WINDOW_FOCUS);
+    assert_eq!(
+        manager.play(AudioRequest::new(Arc::clone(&event))).unwrap(),
+        None,
+        "muted requests do not start"
+    );
+    assert_eq!(manager.mixer().calls, Vec::<MixerCall>::new());
+
+    manager.unmute(MuteReasons::WINDOW_FOCUS);
+    manager.pause_all();
+    assert_eq!(
+        manager.play(AudioRequest::new(Arc::clone(&event))).unwrap(),
+        None,
+        "paused requests do not start"
+    );
+    assert_eq!(manager.mixer().calls, Vec::<MixerCall>::new());
+
+    manager.resume_all();
+    assert!(manager.play(AudioRequest::new(event)).unwrap().is_some());
+    assert_eq!(manager.mixer().played_paths(), ["tank_fire.wav"]);
+}
+
+#[test]
+fn delayed_requests_wait_out_a_mute_before_starting() {
+    let mut boom = event("Explosion", "boom.wav");
+    boom.controls = AudioControls::POST_DELAY;
+    boom.delay_min_ms = 100;
+    boom.delay_max_ms = 100;
+    let mut manager = manager_with(vec![boom]);
+    let event = Arc::clone(manager.event("Explosion").unwrap());
+    manager.play(AudioRequest::new(event)).unwrap().unwrap();
+
+    manager.mute(MuteReasons::WINDOW_FOCUS);
+    manager.update(Duration::from_millis(500));
+    assert_eq!(manager.pending_count(), 1, "delay does not elapse while muted");
+    assert_eq!(manager.mixer().calls, Vec::<MixerCall>::new());
+
+    manager.unmute(MuteReasons::WINDOW_FOCUS);
+    manager.update(Duration::from_millis(500));
+    assert_eq!(manager.mixer().played_paths(), ["boom.wav"]);
+}
+
+#[test]
+fn subsystem_switches_gate_only_their_own_layer() {
+    let mut music = event("MenuMusic", "menu.mp3");
+    music.sound_type = AudioType::Music;
+    let mut manager = manager_with(vec![music, event("TankFire", "tank_fire.wav")]);
+    let music_event = Arc::clone(manager.event("MenuMusic").unwrap());
+    let sound_event = Arc::clone(manager.event("TankFire").unwrap());
+
+    assert!(manager.is_on(AudioAffect::MUSIC));
+    manager.set_on(false, AudioAffect::MUSIC);
+    assert!(!manager.is_on(AudioAffect::MUSIC));
+    assert_eq!(manager.play(AudioRequest::new(music_event.clone())).unwrap(), None);
+    assert!(manager.play(AudioRequest::new(sound_event)).unwrap().is_some());
+
+    manager.set_on(true, AudioAffect::MUSIC);
+    assert!(manager.is_on(AudioAffect::MUSIC));
+    assert!(manager.play(AudioRequest::new(music_event)).unwrap().is_some());
+}
+
+#[test]
+fn named_volume_overrides_apply_clear_and_disable() {
+    let mut manager = manager_with(vec![event("TankFire", "tank_fire.wav")]);
+    let event = Arc::clone(manager.event("TankFire").unwrap());
+
+    manager.set_audio_event_volume_override("TankFire", 0.5);
+    assert_eq!(manager.audio_event_volume_override("TankFire"), Some(0.5));
+    let handle = manager
+        .play(AudioRequest::new(Arc::clone(&event)))
+        .unwrap()
+        .expect("plays at the override");
+    assert!((manager.playing_settings(handle).unwrap().0 - 0.5).abs() < 1e-6);
+
+    manager.set_audio_event_volume_override("TankFire", -1.0);
+    assert_eq!(manager.audio_event_volume_override("TankFire"), None);
+    let second = manager
+        .play(AudioRequest::new(Arc::clone(&event)).from_owner(3, Affiliation::Local))
+        .unwrap()
+        .expect("plays at full volume again");
+    assert!((manager.playing_settings(second).unwrap().0 - 1.0).abs() < 1e-6);
+
+    manager.set_audio_event_enabled("TankFire", false);
+    assert_eq!(manager.audio_event_volume_override("TankFire"), Some(0.0));
+    assert_eq!(
+        manager
+            .play(AudioRequest::new(event).from_owner(4, Affiliation::Local))
+            .unwrap(),
+        None,
+        "a disabled event does not start"
+    );
+    assert_eq!(manager.remove_disabled_events(), 2, "both live instances are removed");
+    assert_eq!(manager.playing_count(), 0);
+
+    manager.set_audio_event_volume_override("", 0.25);
+    assert_eq!(manager.audio_event_volume_override("TankFire"), None, "empty name clears all");
+}
+
+#[test]
 fn mixer_settings_carry_the_event_category() {
     let mut music = event("MenuMusic", "menu.mp3");
     music.sound_type = AudioType::Music;
