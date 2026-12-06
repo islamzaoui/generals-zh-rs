@@ -2,15 +2,16 @@
 
 use std::collections::BTreeMap;
 
-use sage_ui::{WindowId, WindowManager};
+use sage_ui::{WindowBounds, WindowId, WindowManager};
 
 use super::GameClientUi;
 
-mod style;
+mod api;
 mod effects;
+mod style;
 pub use style::{
-    UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual,
-    UiTransitionWindowDefinition,
+    MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
+    UiTransitionVisual, UiTransitionWindowDefinition,
 };
 
 #[derive(Debug, Clone)]
@@ -21,6 +22,8 @@ struct WindowTransitionState {
     frame_length: u32,
     count_up_target: Option<u32>,
     count_up_step: u32,
+    main_menu_grow_marker: Option<(WindowId, WindowBounds)>,
+    main_menu_grow_source: Option<WindowBounds>,
     visual: UiTransitionVisual,
     started: bool,
     finished: bool,
@@ -85,6 +88,21 @@ impl TransitionGroupState {
                             }
                             _ => (definition.style.frame_length(), None, 1, true),
                         };
+                    let main_menu_grow_marker = if definition.style == UiTransitionStyle::MainMenuScaleUp {
+                        manager
+                            .find_window("MainMenu.wnd:WinGrowMarker")
+                            .and_then(|marker| manager.bounds(marker).map(|bounds| (marker, bounds)))
+                    } else {
+                        None
+                    };
+                    let main_menu_grow_source = if definition.style == UiTransitionStyle::MainMenuScaleUp {
+                        manager.bounds(window)
+                    } else {
+                        None
+                    };
+                    let valid = valid
+                        && (definition.style != UiTransitionStyle::MainMenuScaleUp
+                            || main_menu_grow_marker.is_some() && main_menu_grow_source.is_some());
                     WindowTransitionState {
                         window,
                         style: definition.style,
@@ -92,6 +110,8 @@ impl TransitionGroupState {
                         frame_length,
                         count_up_target,
                         count_up_step,
+                        main_menu_grow_marker,
+                        main_menu_grow_source,
                         visual: if definition.frame_delay == 0 && valid {
                             definition.style.visual(0)
                         } else {
@@ -147,6 +167,16 @@ impl TransitionGroupState {
             {
                 self.visibility_changes.push((window.window, self.direction < 0));
             }
+            if window.style == UiTransitionStyle::MainMenuScaleUp {
+                if let Some((marker, _)) = window.main_menu_grow_marker {
+                    if self.direction > 0 {
+                        self.visibility_changes.push((window.window, true));
+                        self.visibility_changes.push((marker, false));
+                    } else {
+                        self.visibility_changes.push((marker, true));
+                    }
+                }
+            }
             window.visual = if self.direction > 0 {
                 window.style.visual(window.frame_length)
             } else {
@@ -191,6 +221,35 @@ impl TransitionGroupState {
                         window.visual.count_up_value = Some(
                             window.count_up_step.saturating_mul(local_frame).min(target),
                         );
+                    }
+                }
+                if window.style == UiTransitionStyle::MainMenuScaleUp {
+                    if let (Some((marker, target_bounds)), Some(source_bounds)) =
+                        (window.main_menu_grow_marker, window.main_menu_grow_source)
+                    {
+                        if self.direction > 0 && local == 1 {
+                            self.visibility_changes.push((window.window, true));
+                            self.visibility_changes.push((marker, true));
+                        } else if self.direction > 0 && local == length {
+                            self.visibility_changes.push((window.window, true));
+                            self.visibility_changes.push((marker, false));
+                        } else if self.direction < 0 && local == length - 1 {
+                            self.visibility_changes.push((window.window, true));
+                            self.visibility_changes.push((marker, true));
+                        } else if self.direction < 0 && local <= 0 {
+                            self.visibility_changes.push((marker, true));
+                        }
+                        if local > 0 && local < length {
+                            window.visual.main_menu_grow = Some(
+                                super::MainMenuGrowVisual {
+                                    source_bounds,
+                                    target_bounds,
+                                    progress: local_frame as f32 / length as f32,
+                                },
+                            );
+                        } else {
+                            window.visual.main_menu_grow = None;
+                        }
                     }
                 }
                 if let Some(event) = effects::event_for_frame(
@@ -429,66 +488,3 @@ impl TransitionHandler {
     }
 }
 
-impl GameClientUi {
-    /// Registers a reusable WND transition group.
-    pub fn register_transition_group(&mut self, definition: UiTransitionGroupDefinition) {
-        self.transitions
-            .definitions
-            .insert(definition.name.to_ascii_lowercase(), definition);
-    }
-
-    fn apply_transition_visibility_changes(&mut self) {
-        for (window, hidden) in self.transitions.take_visibility_changes() {
-            if let Err(failure) = self.windows.set_hidden(window, hidden) {
-                tracing::warn!(window = window.get(), %failure, "Could not apply transition window visibility");
-            }
-        }
-    }
-
-    /// Starts a named group or queues it behind the active group.
-    pub fn set_transition_group(&mut self, name: &str, immediate: bool) {
-        self.transitions.set_group(name, immediate, &self.windows);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Reverses the active group, cancels a pending group, or replays a group in reverse.
-    pub fn reverse_transition_group(&mut self, name: &str) {
-        self.transitions.reverse_group(name, &self.windows);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Removes a current or pending transition group.
-    pub fn remove_transition_group(&mut self, name: &str, skip_pending: bool) {
-        self.transitions.remove_group(name, skip_pending);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Advances active transitions by a count of 30-Hz logical UI frames.
-    pub fn advance_transitions(&mut self, delta_frames: f32) {
-        self.transitions.update(delta_frames);
-        self.apply_transition_visibility_changes();
-    }
-
-    /// Returns the active transition visual for a window, if one is running.
-    #[must_use]
-    pub fn transition_visual(&self, window: WindowId) -> Option<UiTransitionVisual> {
-        self.transitions.visuals.get(&window).copied()
-    }
-
-    /// Returns the active full-screen fade alpha in the inclusive range 0..=1.
-    #[must_use]
-
-    /// Returns the number of registered transition groups.
-    #[must_use]
-    pub fn transition_group_count(&self) -> usize {
-        self.transitions.definitions.len()
-    }
-
-    /// Returns whether a named transition group was registered from the mounted INI assets.
-    #[must_use]
-    pub fn has_transition_group(&self, name: &str) -> bool {
-        self.transitions
-            .definitions
-            .contains_key(&name.to_ascii_lowercase())
-    }
-}

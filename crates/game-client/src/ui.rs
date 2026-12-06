@@ -6,22 +6,21 @@
 
 use std::collections::BTreeMap;
 
-use sage_render::{RenderError, SpriteBatch};
-use sage_ui::{DrawData, MappedImageCollection};
+use sage_ui::DrawData;
 
+mod build;
 mod controls;
 mod draw_callbacks;
 mod sprites;
 mod text;
 mod transitions;
-pub use transitions::{UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
+pub use transitions::{MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle, UiTransitionVisual, UiTransitionWindowDefinition};
 use transitions::TransitionHandler;
 pub use sprites::{UiSpriteBatch, font_texture_key};
 use sage_ui::{
     GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, LayoutScript,
     MouseEvent, WindowCallbackDispatcher,
-    WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint,
-    WindowStatus,
+    WindowId, WindowLayoutId, WindowManager, WindowManagerError, WindowPoint, WindowStatus,
 };
 
 #[cfg(test)]
@@ -44,6 +43,7 @@ pub struct GameClientUi {
     tooltip_hover_frames: BTreeMap<WindowId, u32>,
     tooltip_overrides: BTreeMap<WindowId, Option<String>>,
     draw_callbacks: BTreeMap<String, Vec<DrawData>>,
+    transition_draw_overrides: BTreeMap<WindowId, DrawData>,
     transitions: TransitionHandler,
 }
 
@@ -140,107 +140,6 @@ impl GameClientUi {
     /// Dispatches draw callbacks using the retained manager's WND z-order.
     pub fn draw<D: WindowCallbackDispatcher>(&self, dispatcher: &mut D) {
         self.windows.draw(dispatcher);
-    }
-
-    /// Builds contiguous, z-ordered WND sprite batches with optional atlas textures.
-    ///
-    /// Each batch binds at most one mapped-image texture. Consecutive draws with the
-    /// same texture are combined without reordering windows or their border passes.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when a WND rectangle cannot be represented as a valid
-    /// finite sprite quad.
-    pub fn build_sprite_batches(
-        &self,
-        images: &MappedImageCollection,
-    ) -> Result<Vec<UiSpriteBatch>, RenderError> {
-        let mut batches = Vec::new();
-        for id in self.windows.draw_order() {
-            let hidden = self.windows.is_hidden(id);
-            let Some(window) = self.windows.window(id) else {
-                continue;
-            };
-            let status = window.status();
-            let Some(bounds) = self.windows.bounds(id) else {
-                continue;
-            };
-            let transition = self.transition_visual(id).unwrap_or_default();
-            let bounds = transition.transform_bounds(bounds);
-            if hidden {
-                if transition.full_fade_alpha > 0.0 {
-                    sprites::push_transition_full_fade(
-                        &mut batches,
-                        bounds,
-                        transition.full_fade_alpha,
-                    )?;
-                }
-                continue;
-            }
-            if status.contains(WindowStatus::SEE_THRU) {
-                continue;
-            }
-            if bounds.width <= 0 || bounds.height <= 0 || transition.opacity <= 0.0 {
-                continue;
-            }
-            if transition.hide_window_content {
-                continue;
-            }
-            let draw_data = if !self.windows.is_enabled(id) {
-                &window.definition().disabled_draw
-            } else if self
-                .windows
-                .gadget(id)
-                .is_some_and(|gadget| gadget.is_hovered())
-                && !window.definition().hilite_draw.is_empty()
-            {
-                &window.definition().hilite_draw
-            } else {
-                &window.definition().enabled_draw
-            };
-            for draw in draw_data {
-                sprites::push_window_draw_data(
-                    &mut batches,
-                    bounds,
-                    draw,
-                    status.contains(WindowStatus::BORDER),
-                    images,
-                    transition.opacity,
-                )?;
-            }
-            draw_callbacks::append_window(&self.draw_callbacks, window.definition().callbacks.draw.as_str(), &mut batches, bounds, images, transition.opacity)?;
-            sprites::push_transition_flash(
-                &mut batches,
-                bounds,
-                images,
-                transition.opacity,
-                transition.flash_fill_alpha,
-                transition.flash_border_alpha,
-                transition.flash_gradient_alpha,
-            )?;
-            if transition.full_fade_alpha > 0.0 {
-                sprites::push_transition_full_fade(
-                    &mut batches,
-                    bounds,
-                    transition.full_fade_alpha,
-                )?;
-            }
-        }
-        Ok(batches)
-    }
-
-    /// Builds the color-only compatibility batch when no mapped-image collection is supplied.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when a WND rectangle cannot be represented as a valid
-    /// finite sprite quad.
-    pub fn build_sprite_batch(&self) -> Result<SpriteBatch, RenderError> {
-        let batches = self.build_sprite_batches(&MappedImageCollection::default())?;
-        Ok(batches
-            .into_iter()
-            .find(|batch| batch.texture.is_none())
-            .map_or_else(SpriteBatch::default, |batch| batch.batch))
     }
 
     /// Routes one platform-neutral mouse event through the retained window tree

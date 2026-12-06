@@ -1,3 +1,5 @@
+mod main_menu_grow;
+
 use super::*;
 use sage_ui::{MappedImageCollection, WindowBounds};
 

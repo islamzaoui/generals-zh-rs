@@ -100,7 +100,8 @@ impl UiTransitionStyle {
                 hide_window_content: frame == 0,
                 ..UiTransitionVisual::default()
             },
-            Self::MainMenuScaleUp | Self::MainMenuMediumScaleUp => UiTransitionVisual {
+            Self::MainMenuScaleUp => UiTransitionVisual::default(),
+            Self::MainMenuMediumScaleUp => UiTransitionVisual {
                 scale: 0.2 + 0.8 * progress,
                 ..UiTransitionVisual::default()
             },
@@ -191,6 +192,17 @@ pub enum UiTransitionEvent {
     PlaySound(&'static str),
 }
 
+/// Main Menu grow-marker image interpolation during a scale-up transition.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MainMenuGrowVisual {
+    /// Original button rectangle in absolute screen coordinates.
+    pub source_bounds: WindowBounds,
+    /// Destination grow-marker rectangle in absolute screen coordinates.
+    pub target_bounds: WindowBounds,
+    /// Linear interpolation progress in the inclusive range 0..=1.
+    pub progress: f32,
+}
+
 /// Visual transform applied to one retained window while a transition is active.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UiTransitionVisual {
@@ -214,6 +226,8 @@ pub struct UiTransitionVisual {
     pub full_fade_alpha: f32,
     /// Full-viewport black overlay alpha for SCREENFADE.
     pub screen_fade_alpha: f32,
+    /// Disabled button artwork moving from the source window to `WinGrowMarker`.
+    pub main_menu_grow: Option<MainMenuGrowVisual>,
 }
 
 impl Default for UiTransitionVisual {
@@ -229,6 +243,7 @@ impl Default for UiTransitionVisual {
             count_up_value: None,
             full_fade_alpha: 0.0,
             screen_fade_alpha: 0.0,
+            main_menu_grow: None,
         }
     }
 }
