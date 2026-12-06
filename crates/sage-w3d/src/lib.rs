@@ -20,7 +20,7 @@ pub use assets::{
     W3dAabTree, W3dAabTreeNode, W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject,
     W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBitChannel, W3dBox, W3dCollection,
     W3dCollectionPlacedObject, W3dCompressedAnimation, W3dCompressedBitChannel,
-    W3dCompressedChannel, W3dEmitter, W3dEmitterBlurAnimation, W3dEmitterColorKey,
+    W3dCompressedChannel, W3dDazzle, W3dEmitter, W3dEmitterBlurAnimation, W3dEmitterColorKey,
     W3dEmitterExtraInfo, W3dEmitterFrameAnimation, W3dEmitterInfo, W3dEmitterInfoV2,
     W3dEmitterLineProperties, W3dEmitterProperties, W3dEmitterRotation, W3dEmitterScalarKey,
     W3dEmitterUserData, W3dFxShader, W3dHierarchy, W3dHlod, W3dHlodLevel, W3dHlodSubObject,

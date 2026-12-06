@@ -333,6 +333,28 @@ fn null_object_decodes_version_attributes_pad_and_name() {
 }
 
 #[test]
+fn dazzle_decodes_name_and_type_strings() {
+    let root = container(
+        0x900,
+        vec![
+            leaf(0x901, b"Light.SunDazzle\0".to_vec()),
+            leaf(0x902, b"SmallLensflare\0".to_vec()),
+        ],
+    );
+    let W3dAsset::Dazzle(dazzle) = decode_asset(&root).unwrap() else {
+        panic!("dazzle expected")
+    };
+    assert_eq!(dazzle.name, "Light.SunDazzle");
+    assert_eq!(dazzle.type_name, "SmallLensflare");
+    // Missing strings default to empty, mirroring upstream unset fields.
+    let W3dAsset::Dazzle(empty) = decode_asset(&container(0x900, vec![])).unwrap() else {
+        panic!("dazzle expected")
+    };
+    assert_eq!(empty.name, "");
+    assert_eq!(empty.type_name, "");
+}
+
+#[test]
 fn box_and_emitter_headers_decode() {
     let mut b = vec![0; 76];
     b[8..12].copy_from_slice(b"Box1");

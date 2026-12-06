@@ -187,6 +187,12 @@ pub enum W3dChunkType {
     Points = 0x440,
     /// Null-object chunk.
     NullObject = 0x750,
+    /// Dazzle (glare) root chunk.
+    Dazzle = 0x900,
+    /// Dazzle object name string.
+    DazzleName = 0x901,
+    /// Dazzle type name string.
+    DazzleTypeName = 0x902,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose

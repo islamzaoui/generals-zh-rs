@@ -57,6 +57,19 @@ pub struct W3dNullObject {
     pub name: String,
 }
 
+/// Dazzle (glare/flare) object: two strings in the file
+/// (`GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/dazzle.cpp`
+/// `DazzlePrototypeClass::Load_W3D`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dDazzle {
+    /// Dazzle name (`<container>.<object>`).
+    pub name: String,
+    /// Dazzle type name, looked up in `dazzle.ini` upstream.
+    pub type_name: String,
+    /// Original dazzle child chunks.
+    pub chunks: Vec<W3dChunk>,
+}
+
 /// Collision box metadata.
 #[derive(Debug, Clone, PartialEq)]
 pub struct W3dBox {

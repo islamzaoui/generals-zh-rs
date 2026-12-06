@@ -1,12 +1,13 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp`, `boxrobj.cpp`,
-//! `agg_def.cpp`, `collect.cpp`, `snappts.cpp` and `w3d_file.h`.
+//! `agg_def.cpp`, `collect.cpp`, `snappts.cpp`, `GeneralsMD` `dazzle.cpp` and
+//! `w3d_file.h`.
 //! W3D HLOD, collision box, and aggregate decoder.
 
 use crate::{W3dChunk, W3dError};
 
 use super::{
     W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dCollection,
-    W3dCollectionPlacedObject, W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dNullObject,
+    W3dCollectionPlacedObject, W3dDazzle, W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dNullObject,
     W3dTextureParams, W3dTextureReplacer,
     common::{
         child, decode_vec3_array, ensure, f32_at, invalid_array, name, optional_child, u16_at,
@@ -235,6 +236,17 @@ pub(super) fn decode_null_object(root: &W3dChunk) -> Result<W3dNullObject, W3dEr
         pad: [u32_at(&root.data, 8), u32_at(&root.data, 12)],
         name: name(&root.data[16..48]),
     })
+}
+
+/// Decodes a dazzle object: name and type-name string chunks
+/// (`GeneralsMD` `dazzle.cpp` `DazzlePrototypeClass::Load_W3D`). Missing
+/// strings default to empty, as upstream leaves them unset.
+pub(super) fn decode_dazzle(root: &W3dChunk) -> W3dDazzle {
+    W3dDazzle {
+        name: optional_child(root, 0x901).map(name).unwrap_or_default(),
+        type_name: optional_child(root, 0x902).map(name).unwrap_or_default(),
+        chunks: root.children.clone(),
+    }
 }
 
 /// Decodes a snap-points leaf (`snappts.cpp` `SnapPointsClass::Load_W3D`):
