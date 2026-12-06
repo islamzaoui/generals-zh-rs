@@ -102,7 +102,7 @@ fn run() -> Result<String, String> {
     let options = parse_options(&std::env::args().skip(1).collect::<Vec<_>>())?;
     let bytes = std::fs::read(&options.input)
         .map_err(|failure| format!("cannot read {}: {failure}", options.input))?;
-    let (width, height, fps, frames) = match options.raw_size {
+    let bundle = match options.raw_size {
         Some((width, height)) => {
             let frame_bytes = (width * height * 4) as usize;
             if frame_bytes == 0 || bytes.len() % frame_bytes != 0 {
@@ -112,10 +112,21 @@ fn run() -> Result<String, String> {
                 ));
             }
             let frames = bytes.chunks(frame_bytes).map(<[u8]>::to_vec).collect();
-            (width, height, options.fps, frames)
+            Transcoded {
+                width,
+                height,
+                fps: options.fps,
+                frames,
+            }
         }
         None => transcode_bink(&bytes)?,
     };
+    let Transcoded {
+        width,
+        height,
+        fps,
+        frames,
+    } = bundle;
     let encoded = SageClip::encode(width, height, fps.0, fps.1, &frames)
         .map_err(|failure: VideoError| failure.to_string())?;
     std::fs::write(&options.output, &encoded)
@@ -130,9 +141,15 @@ fn run() -> Result<String, String> {
     ))
 }
 
-fn transcode_bink(
-    bytes: &[u8],
-) -> Result<(u32, u32, (u32, u32), Vec<Vec<u8>>), String> {
+/// A decoded movie ready to encode: dimensions, frame rate, and RGBA frames.
+struct Transcoded {
+    width: u32,
+    height: u32,
+    fps: (u32, u32),
+    frames: Vec<Vec<u8>>,
+}
+
+fn transcode_bink(bytes: &[u8]) -> Result<Transcoded, String> {
     let mut stream = BinkVideoStream::from_bytes("sagevid-encode", bytes.to_vec())
         .map_err(|failure| failure.to_string())?;
     let (width, height) = (stream.width(), stream.height());
@@ -140,7 +157,8 @@ fn transcode_bink(
     let fps = (header.frame_rate_numerator, header.frame_rate_denominator);
     let mut buffer = VideoBuffer::new(PixelFormat::X8R8G8B8, width, height)
         .map_err(|failure| failure.to_string())?;
-    let mut frames = Vec::with_capacity(stream.frame_count().max(0) as usize);
+    let count = usize::try_from(stream.frame_count()).unwrap_or(0);
+    let mut frames = Vec::with_capacity(count);
     for _ in 0..stream.frame_count() {
         stream
             .frame_decompress()
@@ -151,5 +169,10 @@ fn transcode_bink(
         frames.push(buffer.bytes().to_vec());
         stream.frame_next();
     }
-    Ok((width, height, fps, frames))
+    Ok(Transcoded {
+        width,
+        height,
+        fps,
+        frames,
+    })
 }
