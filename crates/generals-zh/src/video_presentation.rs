@@ -8,6 +8,9 @@ use tracing::warn;
 
 use crate::{ui_assets::UiImageAssets, ui_render::VIDEO_FRAME_TEXTURE_KEY};
 
+/// One decoded frame with its movie name and the audio decoded alongside it.
+type DecodedFrame = (String, VideoFrame, Vec<DecodedAudio>);
+
 /// Owns the open movie and the last decoded frame shown by the shell.
 pub(crate) struct VideoPresentation {
     player: VideoPlayer,
@@ -123,7 +126,7 @@ impl VideoPresentation {
 
     fn decode_ready_frame(
         &mut self,
-    ) -> Result<Option<(String, VideoFrame, Vec<DecodedAudio>)>, (String, VideoError)> {
+    ) -> Result<Option<DecodedFrame>, (String, VideoError)> {
         let Some(stream) = self.player.first_stream() else {
             return Ok(None);
         };
