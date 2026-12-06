@@ -37,12 +37,25 @@ impl GameClientUi {
             };
             let transition = self.transition_visual(id).unwrap_or_default();
             if let Some(grow) = transition.main_menu_grow {
-                if let Some(draw) = window.definition().disabled_draw.first() {
-                    let bounds = interpolate_bounds(
-                        grow.source_bounds,
-                        grow.target_bounds,
-                        grow.progress,
-                    );
+                let draw = if grow.disabled_art {
+                    window.definition().disabled_draw.first()
+                } else {
+                    window.definition().enabled_draw.first()
+                };
+                if let Some(draw) = draw {
+                    let bounds = if grow.centered {
+                        interpolate_centered_bounds(
+                            grow.source_bounds,
+                            grow.target_bounds,
+                            grow.progress,
+                        )
+                    } else {
+                        interpolate_bounds(
+                            grow.source_bounds,
+                            grow.target_bounds,
+                            grow.progress,
+                        )
+                    };
                     sprites::push_window_draw_data(
                         &mut batches,
                         bounds,
@@ -133,6 +146,18 @@ impl GameClientUi {
             .find(|batch| batch.texture.is_none())
             .map_or_else(SpriteBatch::default, |batch| batch.batch))
     }
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn interpolate_centered_bounds(
+    source: sage_ui::WindowBounds,
+    target: sage_ui::WindowBounds,
+    progress: f32,
+) -> sage_ui::WindowBounds {
+    let mut bounds = interpolate_bounds(source, target, progress);
+    bounds.x = source.x.saturating_add((source.width - bounds.width) / 2);
+    bounds.y = source.y.saturating_add((source.height - bounds.height) / 2);
+    bounds
 }
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
