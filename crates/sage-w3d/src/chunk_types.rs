@@ -245,7 +245,7 @@ pub enum W3dChunkType {
 /// HMODEL/LODMODEL/COLLECTION/AGGREGATE/EMITTER/HLOD roots and their array
 /// wrappers, plus LIGHT/LIGHTSCAPE/SOUNDROBJ/SHDMESH wrappers).
 ///
-/// Upstream `ChunkLoadClass::Open_Chunk` (`WWLib/chunkio.cpp`) navigates by
+/// Upstream `ChunkLoadClass::Open_Chunk` (`Core/Libraries/Source/WWVegas/WWLib/chunkio.cpp`) navigates by
 /// masked size alone and never consults the size high bit, and some writers
 /// clear that bit on genuine containers, so the parser recurses into these
 /// types regardless of the bit.

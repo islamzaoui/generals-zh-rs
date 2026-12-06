@@ -1,5 +1,5 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/sphereobj.cpp`,
-//! `ringobj.cpp`, `prim_anim.h` and `WWLib/chunkio.h` (micro-chunks).
+//! `ringobj.cpp`, `prim_anim.h` and `Core/Libraries/Source/WWVegas/WWLib/chunkio.h` (micro-chunks).
 //! W3D procedural sphere and ring decoder.
 //!
 //! Format (both objects): the root chunk wraps a definition sub-chunk

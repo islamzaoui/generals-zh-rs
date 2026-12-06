@@ -3,7 +3,7 @@
 //! Westwood 3D (`.w3d`) binary chunk parser.
 //!
 //! The file format is an IFF-like hierarchy: each chunk has a little-endian
-//! type and size. Upstream `ChunkLoadClass` (`WWLib/chunkio.cpp` `Open_Chunk`)
+//! type and size. Upstream `ChunkLoadClass` (`Core/Libraries/Source/WWVegas/WWLib/chunkio.cpp` `Open_Chunk`)
 //! navigates purely by the masked size (`Get_Size` in `chunkio.h`), so the
 //! high size bit is *not* authoritative: some writers clear it on container
 //! chunks (e.g. the mesh chunk in `Light.w3d`). The parser therefore recurses
