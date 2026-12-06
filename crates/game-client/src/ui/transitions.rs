@@ -55,14 +55,12 @@ impl TransitionGroupState {
                                 .map(|window| window.definition().text_label.as_str())
                         })
                         .unwrap_or_default();
-                    let transition_visibility_valid = match definition.style {
-                        UiTransitionStyle::TextOnFrame if manager.is_hidden(window) => false,
-                        UiTransitionStyle::TextOnFrame | UiTransitionStyle::FullFade => {
-                            visibility_changes.push((window, true));
-                            true
-                        }
-                        _ => true,
-                    };
+                    let transition_visibility_valid = effects::visibility_valid(
+                        definition.style,
+                        window,
+                        manager,
+                        &mut visibility_changes,
+                    );
                     let (frame_length, count_up_target, count_up_step, valid) =
                         match definition.style {
                             UiTransitionStyle::TextType => (
@@ -129,11 +127,14 @@ impl TransitionGroupState {
     }
 
     #[allow(clippy::cast_precision_loss)]
-    fn reverse(&mut self) {
+    fn reverse(&mut self, manager: &WindowManager, from_end: bool) {
         self.direction = -1;
-        self.current_frame = self.total_frames() as f32;
+        if from_end {
+            self.current_frame = self.total_frames() as f32;
+        }
         for window in &mut self.windows {
-            window.finished = false;
+            window.finished = window.style == UiTransitionStyle::CountUp
+                && manager.is_hidden(window.window);
         }
     }
 
@@ -199,6 +200,9 @@ impl TransitionGroupState {
                     window.frame_length,
                 ) {
                     self.events.push(event);
+                }
+                if window.style == UiTransitionStyle::CountUp && self.direction < 0 && local <= 0 {
+                    self.visibility_changes.push((window.window, true));
                 }
                 if window.style == UiTransitionStyle::TextOnFrame
                     && ((self.direction > 0 && local >= length)
@@ -300,7 +304,7 @@ impl TransitionHandler {
         let next = self.create_group(name, manager);
         if let Some(current) = self.current.as_mut() {
             if !current.fire_once && current.direction > 0 {
-                current.reverse();
+                current.reverse(manager, false);
             }
             self.pending = next;
             self.collect_visibility_changes();
@@ -318,7 +322,7 @@ impl TransitionHandler {
         }
         if self.current.as_ref().is_some_and(|group| group.name.eq_ignore_ascii_case(&key)) {
             if let Some(current) = self.current.as_mut() {
-                current.reverse();
+                current.reverse(manager, false);
             }
             return;
         }
@@ -336,7 +340,7 @@ impl TransitionHandler {
         self.current = self.create_group(name, manager);
         if let Some(current) = self.current.as_mut() {
             current.skip();
-            current.reverse();
+            current.reverse(manager, true);
         }
         self.pending = None;
         self.collect_visibility_changes();
