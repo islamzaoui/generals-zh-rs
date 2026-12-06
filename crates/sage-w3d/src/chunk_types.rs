@@ -163,6 +163,10 @@ pub enum W3dChunkType {
     HlodProxyArray = 0x706,
     /// Box render-object chunk.
     Box = 0x740,
+    /// Sphere render-object chunk.
+    Sphere = 0x741,
+    /// Ring render-object chunk.
+    Ring = 0x742,
     /// Aggregate root chunk.
     Aggregate = 0x600,
     /// Aggregate header (version + name).
@@ -255,6 +259,8 @@ pub(crate) const fn is_known_container_type(chunk_type: u32) -> bool {
             | 0x702 // HLOD_LOD_ARRAY
             | 0x705 // HLOD_AGGREGATE_ARRAY
             | 0x706 // HLOD_PROXY_ARRAY
+            | 0x741 // SPHERE (definition + channel sub-chunks)
+            | 0x742 // RING (definition + channel sub-chunks)
             | 0x800 // LIGHTSCAPE
             | 0x801 // LIGHTSCAPE_LIGHT
             | 0x900 // DAZZLE

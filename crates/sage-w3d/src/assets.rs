@@ -7,10 +7,12 @@ use crate::{W3dChunk, W3dError};
 mod animation_types;
 mod mesh_types;
 mod object_types;
+mod sphere_ring_types;
 
 pub use animation_types::*;
 pub use mesh_types::*;
 pub use object_types::*;
+pub use sphere_ring_types::*;
 
 /// A decoded top-level W3D render asset.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +45,10 @@ pub enum W3dAsset {
     HModel(W3dHModel),
     /// LOD model.
     LodModel(W3dLodModel),
+    /// Procedural sphere.
+    Sphere(W3dSphere),
+    /// Procedural ring.
+    Ring(W3dRing),
     /// Unrecognized root retained without interpretation.
     Other {
         /// Unrecognized root chunk identifier.
@@ -62,6 +68,7 @@ mod common;
 mod emitter;
 mod mesh;
 mod objects;
+mod sphere_ring;
 #[cfg(test)]
 use animation::{
     decode_adaptive_delta_channel, decode_classic_bit_channels, decode_compressed_bit_channels,
@@ -98,6 +105,8 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x900 => Ok(W3dAsset::Dazzle(objects::decode_dazzle(root))),
         0x300 => objects::decode_hmodel(root).map(W3dAsset::HModel),
         0x400 => objects::decode_lod_model(root).map(W3dAsset::LodModel),
+        0x741 => sphere_ring::decode_sphere(root).map(W3dAsset::Sphere),
+        0x742 => sphere_ring::decode_ring(root).map(W3dAsset::Ring),
         kind => Ok(W3dAsset::Other {
             chunk_type: kind,
             chunk_size: root.header.chunk_size,

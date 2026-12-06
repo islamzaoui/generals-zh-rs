@@ -28,24 +28,7 @@ fn decode_volume_randomizer(data: &[u8], offset: usize) -> W3dVolumeRandomizer {
 
 fn decode_shader_record(data: &[u8]) -> Result<W3dShader, W3dError> {
     ensure(data, 16, 0x500, 0x504)?;
-    Ok(W3dShader {
-        depth_compare: data[0],
-        depth_mask: data[1],
-        color_mask: data[2],
-        destination_blend: data[3],
-        fog_function: data[4],
-        primary_gradient: data[5],
-        secondary_gradient: data[6],
-        source_blend: data[7],
-        texturing: data[8],
-        detail_color_function: data[9],
-        detail_alpha_function: data[10],
-        shader_preset: data[11],
-        alpha_test: data[12],
-        post_detail_color_function: data[13],
-        post_detail_alpha_function: data[14],
-        reserved: data[15],
-    })
+    Ok(super::common::shader_record(data))
 }
 
 fn decode_emitter_info_v2(data: &[u8]) -> Result<W3dEmitterInfoV2, W3dError> {

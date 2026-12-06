@@ -1,7 +1,7 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/w3d_file.h` binary record layouts.
 //! Shared bounded binary reader helpers for W3D chunk decoders.
 
-use super::W3dVertex;
+use super::{W3dShader, W3dVertex};
 use crate::{W3dChunk, W3dError};
 
 pub(super) fn child(root: &W3dChunk, kind: u32) -> Result<&[u8], W3dError> {
@@ -83,6 +83,29 @@ pub(super) fn name(data: &[u8]) -> String {
         .unwrap_or(data.len());
     String::from_utf8_lossy(&data[..end]).into_owned()
 }
+/// Decodes one 16-byte fixed-function shader record (`W3dShaderStruct`).
+/// Callers must have validated at least 16 bytes at `data`.
+pub(super) fn shader_record(data: &[u8]) -> W3dShader {
+    W3dShader {
+        depth_compare: data[0],
+        depth_mask: data[1],
+        color_mask: data[2],
+        destination_blend: data[3],
+        fog_function: data[4],
+        primary_gradient: data[5],
+        secondary_gradient: data[6],
+        source_blend: data[7],
+        texturing: data[8],
+        detail_color_function: data[9],
+        detail_alpha_function: data[10],
+        shader_preset: data[11],
+        alpha_test: data[12],
+        post_detail_color_function: data[13],
+        post_detail_alpha_function: data[14],
+        reserved: data[15],
+    }
+}
+
 pub(super) fn ensure(
     data: &[u8],
     expected: usize,
