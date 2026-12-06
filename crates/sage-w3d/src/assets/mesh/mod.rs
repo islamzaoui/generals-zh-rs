@@ -138,6 +138,13 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         Vec::new()
     };
     let user_text = optional_child(root, 0x00c).map(name);
+    let points = optional_child(root, 0x440)
+        .map(|bytes| {
+            decode_vec3_array(bytes, 0x000, 0x440)
+                .map(|vertices| vertices.into_iter().map(|vertex| vertex.value).collect())
+        })
+        .transpose()?
+        .unwrap_or_default();
 
     let triangles = if let Some(bytes) = optional_child(root, 0x020) {
         if bytes.len() % 32 != 0 {
@@ -304,6 +311,7 @@ pub(super) fn decode_mesh(root: &W3dChunk) -> Result<W3dMesh, W3dError> {
         binormals,
         vertex_shade_indices,
         user_text,
+        points,
         triangles,
         texcoords,
         triangle_texcoord_indices,

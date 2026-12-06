@@ -443,6 +443,20 @@ fn mesh_without_prelit_bits_ignores_wrappers() {
 }
 
 #[test]
+fn mesh_decodes_attached_snap_points() {
+    let header = vec![0; 116];
+    let mut points = Vec::new();
+    for value in [7.0_f32, 8.0, 9.0] {
+        points.extend_from_slice(&value.to_le_bytes());
+    }
+    let root = container(0, vec![leaf(0x1f, header), leaf(0x440, points)]);
+    let W3dAsset::Mesh(mesh) = decode_asset(&root).unwrap() else {
+        panic!("mesh expected")
+    };
+    assert_eq!(mesh.points, [[7.0, 8.0, 9.0]]);
+}
+
+#[test]
 fn mesh_decodes_first_pass_uvs_and_diffuse_vertex_colors() {
     let mut header = vec![0; 116];
     header[40..44].copy_from_slice(&1_u32.to_le_bytes());

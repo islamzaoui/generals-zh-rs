@@ -53,6 +53,8 @@ pub struct W3dMesh {
     pub vertex_shade_indices: Vec<u32>,
     /// Optional original mesh user text.
     pub user_text: Option<String>,
+    /// Optional snap points (`W3D_CHUNK_POINTS`) attached to the mesh.
+    pub points: Vec<[f32; 3]>,
     /// Decoded triangle records and face planes.
     pub triangles: Vec<W3dTriangle>,
     /// Optional axis-aligned collision/culling tree.

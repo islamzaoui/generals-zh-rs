@@ -1,5 +1,5 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp`, `boxrobj.cpp`,
-//! `agg_def.cpp`, `collect.cpp` and `w3d_file.h`.
+//! `agg_def.cpp`, `collect.cpp`, `snappts.cpp` and `w3d_file.h`.
 //! W3D HLOD, collision box, and aggregate decoder.
 
 use crate::{W3dChunk, W3dError};
@@ -224,6 +224,15 @@ fn decode_placed_object(
         transform,
         name: name(&data[56..56 + name_len]),
     })
+}
+
+/// Decodes a snap-points leaf (`snappts.cpp` `SnapPointsClass::Load_W3D`):
+/// a bare array of `W3dVectorStruct`s with no header.
+pub(super) fn decode_points(root: &W3dChunk) -> Result<Vec<[f32; 3]>, W3dError> {
+    Ok(decode_vec3_array(&root.data, 0x440, 0x440)?
+        .into_iter()
+        .map(|vertex| vertex.value)
+        .collect())
 }
 
 /// Decodes a collection (`collect.cpp` `CollectionDefClass::Load`).

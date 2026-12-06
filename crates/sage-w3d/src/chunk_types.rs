@@ -183,6 +183,8 @@ pub enum W3dChunkType {
     Placeholder = 0x423,
     /// Collection transform-node record.
     TransformNode = 0x424,
+    /// Snap-points array (array of vectors).
+    Points = 0x440,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose
