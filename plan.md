@@ -108,8 +108,7 @@ Detailed spec: [`docs/game-client-ui-porting.md`](docs/game-client-ui-porting.md
   - [x] Mapped-image backgrounds, localized glyph labels, delayed static tooltips, native mouse/keyboard/text, and animated 2D cursor presentation are connected.
   - [x] Named transition groups are loaded from mounted WindowTransitions INIs and wired to Main Menu dropdown/faction-hover navigation; `WINFADE`, scale, `FLASH`, `BUTTONFLASH`, `FULLFADE`, and viewport-sized `SCREENFADE` render through retained overlays, with typed transition sound events routed to LauncherAudio.
   - [x] Supported SAGEVID frames are rendered in a letterboxed full-screen pass using a reusable RGBA GPU texture; the retained frame survives renderer recreation and the shell UI resumes after playback. Retail Bink decoding/audio remain unavailable without the licensed provider.
-   - [x] Supported SAGEVID frames are rendered in an aspect-preserving full-screen pass from a reusable RGBA GPU texture; the retained frame survives renderer recreation and the shell resumes after playback. Retail Bink decoding/audio remain unavailable without the licensed provider.
-   - [ ] Retail shell-map/background scene, remaining specialized transition styles, dynamic options layout, full shell callbacks, W3D cursor, and licensed Bink playback remain.
+      - [ ] Retail shell-map/background scene, remaining specialized transition styles, dynamic options layout, full shell callbacks, W3D cursor, and licensed Bink playback remain.
 
 ---
 
