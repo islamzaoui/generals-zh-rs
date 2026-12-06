@@ -3,6 +3,7 @@ use super::*;
 mod controls;
 mod tooltip;
 mod transitions;
+mod draw_callbacks;
 mod text;
 use sage_ui::{
     ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, FontMetrics, GadgetKey,
