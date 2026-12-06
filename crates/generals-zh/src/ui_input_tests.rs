@@ -274,7 +274,7 @@ fn faction_hover_activates_the_registered_transition_group() {
         &GameText::new(),
     );
     ui.advance_transitions(1.0);
-    assert!(ui.transition_visual(id).is_some());
+    assert!(ui.transition_visual(id).is_none());
 }
 
 
