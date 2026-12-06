@@ -101,13 +101,8 @@ impl UiTransitionStyle {
                 ..UiTransitionVisual::default()
             },
             Self::MainMenuScaleUp => UiTransitionVisual::default(),
-            Self::MainMenuMediumScaleUp => UiTransitionVisual {
-                scale: 0.2 + 0.8 * progress,
-                ..UiTransitionVisual::default()
-            },
-            Self::MainMenuSmallScaleDown => UiTransitionVisual {
-                scale: 1.0 - 0.35 * progress,
-                ..UiTransitionVisual::default()
+            Self::MainMenuMediumScaleUp | Self::MainMenuSmallScaleDown => {
+                UiTransitionVisual::default()
             },
             Self::TextType => UiTransitionVisual {
                 text_reveal_characters: Some(frame as usize),
@@ -201,6 +196,10 @@ pub struct MainMenuGrowVisual {
     pub target_bounds: WindowBounds,
     /// Linear interpolation progress in the inclusive range 0..=1.
     pub progress: f32,
+    /// Whether the image expands or contracts around the source window's center.
+    pub centered: bool,
+    /// Whether the animated image comes from the source window's disabled draw state.
+    pub disabled_art: bool,
 }
 
 /// Visual transform applied to one retained window while a transition is active.
@@ -226,7 +225,7 @@ pub struct UiTransitionVisual {
     pub full_fade_alpha: f32,
     /// Full-viewport black overlay alpha for SCREENFADE.
     pub screen_fade_alpha: f32,
-    /// Disabled button artwork moving from the source window to `WinGrowMarker`.
+    /// Source button artwork moving to the authored Main Menu marker or sibling window.
     pub main_menu_grow: Option<MainMenuGrowVisual>,
 }
 
