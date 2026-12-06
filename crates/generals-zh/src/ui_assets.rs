@@ -79,6 +79,48 @@ impl UiImageAssets {
         );
     }
 
+    /// Uploads or updates a named dynamic RGBA texture.
+    ///
+    /// Existing same-sized RGBA textures are updated in place. A dimension change replaces
+    /// the allocation, while all callers continue to resolve it through the same normalized key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the frame dimensions or pixel buffer are invalid or GPU upload fails.
+    pub fn upload_dynamic_rgba8(
+        &mut self,
+        renderer: &GameClientRenderer,
+        path: &str,
+        width: u32,
+        height: u32,
+        pixels: &[u8],
+    ) -> Result<(), String> {
+        let image = TextureImage::rgba8(width, height, pixels.to_vec())
+            .map_err(|failure| failure.to_string())?;
+        let key = normalize_vfs_path(path);
+        if let Some(existing) = self.gpu_textures.get(&key) {
+            match existing.update_rgba8(renderer.renderer().queue(), width, height, pixels) {
+                Ok(()) => return Ok(()),
+                Err(
+                    TextureError::DynamicUpdateSizeMismatch { .. }
+                    | TextureError::UnsupportedDynamicUpdate,
+                ) => {}
+                Err(failure) => return Err(failure.to_string()),
+            }
+        }
+        let texture = renderer
+            .renderer()
+            .upload_texture(&image)
+            .map_err(|failure| failure.to_string())?;
+        self.gpu_textures.insert(key, texture);
+        Ok(())
+    }
+
+    /// Removes a dynamic texture, if it is currently uploaded.
+    pub fn remove_dynamic_texture(&mut self, path: &str) {
+        self.gpu_textures.remove(&normalize_vfs_path(path));
+    }
+
     /// Looks up an uploaded texture by its normalized virtual path.
     #[must_use]
     pub fn texture(&self, path: &str) -> Option<&GpuTexture> {
