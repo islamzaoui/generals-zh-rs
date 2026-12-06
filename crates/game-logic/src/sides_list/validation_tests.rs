@@ -2,7 +2,7 @@ use sage_core::{AsciiString, NameKey};
 
 use crate::dict::Dict;
 
-use super::super::{SidesList, SidesListKeys};
+use super::{SidesList, SidesListKeys};
 
 fn keys() -> SidesListKeys {
     SidesListKeys {
