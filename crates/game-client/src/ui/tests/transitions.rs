@@ -37,7 +37,9 @@ fn named_transition_groups_apply_fade_and_scale_on_the_frame_clock() {
     assert_eq!(ui.transition_visual(panel).unwrap().opacity, 0.0);
     ui.advance_transitions(5.0);
     let faded = ui.transition_visual(panel).expect("active fade");
-    assert!((faded.opacity - 0.5).abs() < 0.001);
+    // FADETRANSITION_FADE_IN_5 draws GameMakeColor(255, 255, 255, 125):
+    // alpha = 25 * frame, not frame / FADETRANSITION_END.
+    assert!((faded.opacity - 125.0 / 255.0).abs() < 0.001);
     ui.advance_transitions(5.0);
     // The final frame restores the original WND, so no transition override remains.
     assert!(ui.transition_visual(panel).is_none());
@@ -406,9 +408,12 @@ fn count_up_reverses_the_displayed_value_ticks_and_hides_at_frame_zero() {
     ui.take_transition_events();
     ui.reverse_transition_group("ScoreCountUpReverse");
     ui.advance_transitions(1.0);
+    // CountUpTransition::update adds m_countState on every intermediate frame in
+    // both directions (m_currentValue is an accumulator), so the reversed tick
+    // continues from 1000 to 1100 rather than counting down.
     assert_eq!(
         ui.transition_visual(score).and_then(|visual| visual.count_up_value),
-        Some(900)
+        Some(1100)
     );
     assert_eq!(
         ui.take_transition_events(),

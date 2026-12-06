@@ -1,4 +1,7 @@
 //! Transition style tokens and visual parameters.
+//!
+//! Ported from: Core/GameEngine/Include/GameClient/GameWindowTransitions.h
+//! Ported from: Core/GameEngine/Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
 
 use sage_ui::{MappedImage, WindowBounds};
 
@@ -86,13 +89,25 @@ impl UiTransitionStyle {
     }
 
     /// Evaluates this style at one logical frame of its transition sequence.
+    ///
+    /// This is the forward (`m_isForward == TRUE`) evaluation. Reverse playback
+    /// differs only for BUTTONFLASH; use [`Self::visual_for`] when the group
+    /// direction is known.
     #[allow(clippy::cast_precision_loss)]
     pub fn visual(self, frame: u32) -> UiTransitionVisual {
         let progress = frame as f32 / self.frame_length().max(1) as f32;
         let progress = progress.clamp(0.0, 1.0);
         match self {
+            // FadeTransition::draw draws the enabled image with alpha 25 * frame
+            // (FADETRANSITION_FADE_IN_1..FADETRANSITION_FADE_IN_9) and shows the
+            // untouched window on FADETRANSITION_END.
             Self::WindowFade => UiTransitionVisual {
-                opacity: progress,
+                opacity: match frame {
+                    0 => 0.0,
+                    // FADETRANSITION_END
+                    10.. => 1.0,
+                    _ => (frame * 25) as f32 / 255.0,
+                },
                 ..UiTransitionVisual::default()
             },
             Self::WindowScaleUp | Self::ScoreScaleUp => UiTransitionVisual {
@@ -131,22 +146,7 @@ impl UiTransitionStyle {
                 }
             }
             Self::ButtonFlash => {
-                let (fill, border, gradient) = match frame {
-                    1 => (75.0, 100.0, 0.0),
-                    2 => (150.0, 150.0, 0.0),
-                    3 => (200.0, 200.0, 0.0),
-                    4 => (150.0, 250.0, 0.0),
-                    5 => (100.0, 250.0, 0.0),
-                    6 => (50.0, 250.0, 0.0),
-                    7 => (15.0, 250.0, 0.0),
-                    11 => (0.0, 0.0, 100.0),
-                    12 => (0.0, 0.0, 200.0),
-                    13 => (0.0, 0.0, 150.0),
-                    14 => (0.0, 0.0, 100.0),
-                    15 => (0.0, 0.0, 50.0),
-                    16 => (0.0, 0.0, 17.0),
-                    _ => (0.0, 0.0, 0.0),
-                };
+                let (fill, border, gradient) = button_flash_alphas(frame);
                 UiTransitionVisual {
                     flash_fill_alpha: fill / 255.0,
                     flash_border_alpha: border / 255.0,
@@ -177,6 +177,79 @@ impl UiTransitionStyle {
             | Self::ControlBarArrow
             | Self::ReverseSound => UiTransitionVisual::default(),
         }
+    }
+
+    /// Evaluates one logical frame in the group's current playback direction.
+    ///
+    /// `ButtonFlashTransition::update` remaps `m_drawState` when `m_isForward` is
+    /// false, so reverse playback is not the forward envelope played backwards.
+    #[must_use]
+    pub fn visual_for(self, frame: u32, reversed: bool) -> UiTransitionVisual {
+        if reversed && self == Self::ButtonFlash {
+            let (fill, border, gradient) = button_flash_reverse_alphas(frame);
+            return UiTransitionVisual {
+                flash_fill_alpha: fill / 255.0,
+                flash_border_alpha: border / 255.0,
+                flash_gradient_alpha: gradient / 255.0,
+                ..UiTransitionVisual::default()
+            };
+        }
+        self.visual(frame)
+    }
+}
+
+/// Forward BUTTONFLASH draw-state alphas copied from `ButtonFlashTransition::draw`.
+fn button_flash_alphas(frame: u32) -> (f32, f32, f32) {
+    match frame {
+        1 => (75.0, 100.0, 0.0),
+        2 => (150.0, 150.0, 0.0),
+        3 => (200.0, 200.0, 0.0),
+        // BUTTONFLASHTRANSITION_FADE_TO_BACKGROUND_1..4
+        4 => (150.0, 250.0, 0.0),
+        5 => (100.0, 250.0, 0.0),
+        6 => (50.0, 250.0, 0.0),
+        7 => (15.0, 250.0, 0.0),
+        // BUTTONFLASHTRANSITION_FADE_TO_GRADE_IN_1..FADE_TO_GRADE_OUT_4
+        11 => (0.0, 0.0, 100.0),
+        12 => (0.0, 0.0, 200.0),
+        13 => (0.0, 0.0, 150.0),
+        14 => (0.0, 0.0, 100.0),
+        15 => (0.0, 0.0, 50.0),
+        16 => (0.0, 0.0, 17.0),
+        _ => (0.0, 0.0, 0.0),
+    }
+}
+
+/// Reverse BUTTONFLASH draw states from `ButtonFlashTransition::update`.
+fn button_flash_reverse_alphas(frame: u32) -> (f32, f32, f32) {
+    match frame {
+        // FADE_IN_1 -> FADE_TO_BACKGROUND_4
+        1 => (15.0, 250.0, 0.0),
+        // FADE_IN_2 -> FADE_TO_BACKGROUND_3
+        2 => (50.0, 250.0, 0.0),
+        // FADE_IN_3 -> FADE_TO_BACKGROUND_2
+        3 => (100.0, 250.0, 0.0),
+        // FADE_TO_BACKGROUND_1 stays FADE_TO_BACKGROUND_1
+        4 => (150.0, 250.0, 0.0),
+        // FADE_TO_BACKGROUND_2 -> FADE_IN_3
+        5 => (200.0, 200.0, 0.0),
+        // FADE_TO_BACKGROUND_3 -> FADE_IN_2
+        6 => (150.0, 150.0, 0.0),
+        // FADE_TO_BACKGROUND_4 -> FADE_IN_1
+        7 => (75.0, 100.0, 0.0),
+        // FADE_TO_GRADE_IN_1 -> FADE_TO_GRADE_OUT_4
+        11 => (0.0, 0.0, 17.0),
+        // FADE_TO_GRADE_IN_2 -> FADE_TO_GRADE_OUT_3
+        12 => (0.0, 0.0, 50.0),
+        // FADE_TO_GRADE_OUT_1 -> FADE_TO_GRADE_OUT_2
+        13 => (0.0, 0.0, 100.0),
+        // FADE_TO_GRADE_OUT_2 -> FADE_TO_GRADE_OUT_1
+        14 => (0.0, 0.0, 150.0),
+        // FADE_TO_GRADE_OUT_3 -> FADE_TO_GRADE_IN_2
+        15 => (0.0, 0.0, 200.0),
+        // FADE_TO_GRADE_OUT_4 -> FADE_TO_GRADE_IN_1
+        16 => (0.0, 0.0, 100.0),
+        _ => (0.0, 0.0, 0.0),
     }
 }
 

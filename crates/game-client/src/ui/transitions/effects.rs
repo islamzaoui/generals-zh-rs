@@ -1,4 +1,6 @@
 //! Transition-only audio and presentation side effects.
+//!
+//! Ported from: Core/GameEngine/Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
 
 use super::{
     GameClientUi, TransitionGroupState, TransitionHandler, UiTransitionEvent, UiTransitionStyle,
@@ -36,6 +38,13 @@ pub(super) fn event_for_frame(
         (UiTransitionStyle::ReverseSound, -1, 1) => {
             Some(UiTransitionEvent::PlaySound("GUITransitionFade"))
         }
+        // TextTypeTransition::update plays GUITypeText on every frame strictly
+        // between TEXTTYPETRANSITION_START and m_frameLength, in both directions.
+        (UiTransitionStyle::TextType, _, frame)
+            if frame > 0 && frame < frame_length =>
+        {
+            Some(UiTransitionEvent::PlaySound("GUITypeText"))
+        }
         (UiTransitionStyle::Flash, 1, 1) => {
             Some(UiTransitionEvent::PlaySound("GUIBoarderFadeIn"))
         }
@@ -43,7 +52,9 @@ pub(super) fn event_for_frame(
         | (UiTransitionStyle::MainMenuMediumScaleUp, 1, 1) => {
             Some(UiTransitionEvent::PlaySound("GUILogoMouseOver"))
         }
-        (UiTransitionStyle::MainMenuScaleUp, 1, 1) => {
+        // MainMenuScaleUpTransition::update plays GUILogoSelect on frame 1
+        // regardless of m_isForward, so the reverse pass emits it as well.
+        (UiTransitionStyle::MainMenuScaleUp, _, 1) => {
             Some(UiTransitionEvent::PlaySound("GUILogoSelect"))
         }
         (UiTransitionStyle::ScoreScaleUp, 1, 1) => {

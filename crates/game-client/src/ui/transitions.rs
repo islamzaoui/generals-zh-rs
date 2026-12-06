@@ -1,4 +1,7 @@
 //! Named WND transition groups and frame-driven transition state.
+//!
+//! Ported from: Core/GameEngine/Source/GameClient/GUI/GameWindowTransitions.cpp
+//! Ported from: Core/GameEngine/Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
 
 use std::collections::BTreeMap;
 
@@ -9,8 +12,10 @@ use super::GameClientUi;
 mod api;
 mod control_bar_arrow;
 mod effects;
+mod handler;
 mod main_menu;
 mod style;
+pub(crate) use handler::TransitionHandler;
 pub use style::{
     ControlBarArrowImage, ControlBarArrowVisual,
     MainMenuGrowVisual, UiTransitionEvent, UiTransitionGroupDefinition, UiTransitionStyle,
@@ -25,6 +30,9 @@ struct WindowTransitionState {
     frame_length: u32,
     count_up_target: Option<u32>,
     count_up_step: u32,
+    /// `CountUpTransition::m_currentValue`: a running accumulator, not a
+    /// function of the frame, so reverse playback continues to add `m_countState`.
+    count_up_current: u32,
     main_menu_grow_target: Option<(WindowId, WindowBounds)>,
     main_menu_grow_source: Option<WindowBounds>,
     control_bar_arrow: Option<control_bar_arrow::Geometry>,
@@ -117,6 +125,7 @@ impl TransitionGroupState {
                         frame_length,
                         count_up_target,
                         count_up_step,
+                        count_up_current: 0,
                         main_menu_grow_target,
                         main_menu_grow_source,
                         control_bar_arrow,
@@ -131,7 +140,11 @@ impl TransitionGroupState {
                             UiTransitionVisual::default()
                         },
                         started: definition.frame_delay == 0 && valid && transition_visibility_valid,
-                        finished: !valid || !transition_visibility_valid,
+                        // ReverseSoundTransition::init always sets m_isFinished = TRUE, so a
+                        // forward group is complete before its first update.
+                        finished: !valid
+                            || !transition_visibility_valid
+                            || definition.style == UiTransitionStyle::ReverseSound,
                     }
                 })
             })
@@ -225,12 +238,24 @@ impl TransitionGroupState {
                     continue;
                 }
                 let local_frame = u32::try_from(local).unwrap_or(0);
-                window.visual = window.style.visual(local_frame);
-                if window.style == UiTransitionStyle::CountUp && local_frame > 0 {
-                    if let Some(target) = window.count_up_target {
-                        window.visual.count_up_value = Some(
-                            window.count_up_step.saturating_mul(local_frame).min(target),
-                        );
+                window.visual = window.style.visual_for(local_frame, self.direction < 0);
+                if window.style == UiTransitionStyle::CountUp {
+                    if local == 0 {
+                        // COUNTUPTRANSITION_START on a reversed transition formats "0".
+                        window.count_up_current = 0;
+                    } else if local < length {
+                        // Every intermediate frame adds m_countState in *both*
+                        // directions, then clamps to m_intValue.
+                        if let Some(target) = window.count_up_target {
+                            window.count_up_current = window
+                                .count_up_current
+                                .saturating_add(window.count_up_step)
+                                .min(target);
+                            window.visual.count_up_value = Some(window.count_up_current);
+                        }
+                    } else if local == length {
+                        // `frame == m_frameLength` restores the authored full text.
+                        window.visual.count_up_value = window.count_up_target;
                     }
                 }
                 main_menu::update(
@@ -297,199 +322,6 @@ impl TransitionGroupState {
             }
         }
     }
-
 }
 
-#[derive(Debug, Default)]
-pub(super) struct TransitionHandler {
-    definitions: BTreeMap<String, UiTransitionGroupDefinition>,
-    current: Option<TransitionGroupState>,
-    pending: Option<TransitionGroupState>,
-    draw_current: Option<TransitionGroupState>,
-    draw_secondary: Option<TransitionGroupState>,
-    visuals: BTreeMap<WindowId, UiTransitionVisual>,
-    visibility_changes: Vec<(WindowId, bool)>,
-    events: Vec<UiTransitionEvent>,
-}
-
-impl TransitionHandler {
-    fn create_group(
-        &self,
-        name: &str,
-        manager: &WindowManager,
-        control_bar_arrow_image: Option<&ControlBarArrowImage>,
-    ) -> Option<TransitionGroupState> {
-        self.definitions
-            .get(&name.to_ascii_lowercase())
-            .map(|definition| TransitionGroupState::new(definition, manager, control_bar_arrow_image))
-    }
-
-    fn collect_visibility_changes(&mut self) {
-        if let Some(current) = self.current.as_mut() {
-            self.visibility_changes.append(&mut current.visibility_changes);
-        }
-        if let Some(pending) = self.pending.as_mut() {
-            self.visibility_changes.append(&mut pending.visibility_changes);
-        }
-    }
-
-    fn take_visibility_changes(&mut self) -> Vec<(WindowId, bool)> {
-        self.collect_visibility_changes();
-        std::mem::take(&mut self.visibility_changes)
-    }
-
-    fn set_group(&mut self, name: &str, immediate: bool, manager: &WindowManager,
-        control_bar_arrow_image: Option<&ControlBarArrowImage>) {
-        if !name.is_empty() && !self.definitions.contains_key(&name.to_ascii_lowercase()) {
-            return;
-        }
-        if name.is_empty() && immediate {
-            self.current = None;
-            self.pending = None;
-            self.rebuild_visuals();
-            return;
-        }
-        if immediate && self.current.is_some() {
-            if let Some(current) = self.current.as_mut() {
-                current.skip();
-            }
-            self.collect_visibility_changes();
-            self.current = self.create_group(name, manager, control_bar_arrow_image);
-            self.pending = None;
-            self.collect_visibility_changes();
-            self.rebuild_visuals();
-            return;
-        }
-        let next = self.create_group(name, manager, control_bar_arrow_image);
-        if let Some(current) = self.current.as_mut() {
-            if !current.fire_once && current.direction > 0 {
-                current.reverse(manager, false);
-            }
-            self.pending = next;
-            self.collect_visibility_changes();
-            return;
-        }
-        self.current = next;
-        self.collect_visibility_changes();
-        self.rebuild_visuals();
-    }
-
-    fn reverse_group(
-        &mut self,
-        name: &str,
-        manager: &WindowManager,
-        control_bar_arrow_image: Option<&ControlBarArrowImage>,
-    ) {
-        let key = name.to_ascii_lowercase();
-        if !self.definitions.contains_key(&key) {
-            return;
-        }
-        if self.current.as_ref().is_some_and(|group| group.name.eq_ignore_ascii_case(&key)) {
-            if let Some(current) = self.current.as_mut() {
-                current.reverse(manager, false);
-            }
-            return;
-        }
-        if self.pending.as_ref().is_some_and(|group| group.name.eq_ignore_ascii_case(&key)) {
-            self.pending = None;
-            return;
-        }
-        if let Some(current) = self.current.as_mut() {
-            current.skip();
-        }
-        if let Some(pending) = self.pending.as_mut() {
-            pending.skip();
-        }
-        self.collect_visibility_changes();
-        self.current = self.create_group(name, manager, control_bar_arrow_image);
-        if let Some(current) = self.current.as_mut() {
-            current.skip();
-            current.reverse(manager, true);
-        }
-        self.pending = None;
-        self.collect_visibility_changes();
-        self.rebuild_visuals();
-    }
-
-    fn remove_group(&mut self, name: &str, skip_pending: bool) {
-        let key = name.to_ascii_lowercase();
-        if self.pending.as_ref().is_some_and(|group| group.name.eq_ignore_ascii_case(&key)) {
-            if skip_pending {
-                if let Some(pending) = self.pending.as_mut() {
-                    pending.skip();
-                }
-                self.collect_visibility_changes();
-            }
-            self.pending = None;
-        }
-        if self.current.as_ref().is_some_and(|group| group.name.eq_ignore_ascii_case(&key)) {
-            if let Some(current) = self.current.as_mut() {
-                current.skip();
-            }
-            self.collect_visibility_changes();
-            self.current = self.pending.take();
-        }
-        self.collect_visibility_changes();
-        self.rebuild_visuals();
-    }
-
-    fn update(&mut self, delta_frames: f32) {
-        self.draw_secondary = self.draw_current.take();
-        self.draw_current = self.current.clone();
-        let finished_fire_once = if let Some(current) = self.current.as_mut() {
-            current.update(delta_frames);
-            self.visibility_changes.append(&mut current.visibility_changes);
-            self.events.append(&mut current.events);
-            current.is_finished() && current.fire_once
-        } else {
-            false
-        };
-        // The native handler keeps a pointer to the current group for drawing.
-        // Refresh this snapshot after updating so a completed FireOnce group still
-        // presents its true final frame after the runtime clears the current group.
-        if self.current.is_some() {
-            self.draw_current = self.current.clone();
-        }
-        if finished_fire_once {
-            self.current = None;
-        }
-        if self.current.as_ref().is_some_and(TransitionGroupState::is_finished)
-            && self.pending.is_some()
-        {
-            self.current = self.pending.take();
-        }
-        if self.current.is_none() && self.pending.is_some() {
-            self.current = self.pending.take();
-        }
-        if self.current.as_ref().is_some_and(|group| {
-            group.is_finished() && group.direction < 0
-        }) {
-            self.current = None;
-        }
-        self.rebuild_visuals();
-    }
-
-
-    fn rebuild_visuals(&mut self) {
-        self.visuals.clear();
-        if let Some(group) = self.draw_current.as_ref() {
-            group.append_visuals(&mut self.visuals);
-        }
-        let secondary_is_same_group = self
-            .draw_current
-            .as_ref()
-            .zip(self.draw_secondary.as_ref())
-            .is_some_and(|(current, secondary)| {
-                current.name.eq_ignore_ascii_case(&secondary.name)
-            });
-        if !secondary_is_same_group {
-            if let Some(group) = self.draw_secondary.as_ref() {
-                group.append_visuals(&mut self.visuals);
-            }
-        }
-        if let Some(group) = self.current.as_ref() {
-            group.append_visuals(&mut self.visuals);
-        }
-    }
-}
 

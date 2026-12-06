@@ -26,8 +26,12 @@ pub(super) fn resolve(
 
     if matches!(
         style,
-        UiTransitionStyle::MainMenuMediumScaleUp | UiTransitionStyle::MainMenuSmallScaleDown
+        UiTransitionStyle::MainMenuScaleUp
+            | UiTransitionStyle::MainMenuMediumScaleUp
+            | UiTransitionStyle::MainMenuSmallScaleDown
     ) {
+        // Every Main Menu image transition calls update(START) during init() with
+        // m_isForward = FALSE, and each START case hides the grow/sibling window.
         if let Some((target, _)) = target {
             visibility_changes.push((target, true));
         }

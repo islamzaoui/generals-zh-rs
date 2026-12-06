@@ -11,11 +11,10 @@ pub(super) struct Geometry {
     start_y: i32,
     width: i32,
     height: i32,
-    increment_y: f32,
+    increment_y: i32,
 }
 
 /// Resolves the active scheme's arrow image against the live ControlBar button rectangle.
-#[allow(clippy::cast_precision_loss)]
 pub(super) fn resolve(
     manager: &WindowManager,
     image: Option<&ControlBarArrowImage>,
@@ -37,18 +36,20 @@ pub(super) fn resolve(
         start_y: 20_i32.saturating_sub(height),
         width,
         height,
-        increment_y: bounds.y as f32 / 16.0,
+        // ControlBarArrowTransition::init assigns `screenPos.y * m_percent`
+        // (m_percent = 1 / CONTROLBARARROWTRANSITION_BEGIN_FADE) to an ICoord2D,
+        // so the increment truncates to an integer before each draw.
+        increment_y: bounds.y / 16,
     })
 }
 
 /// Applies one of the 23 drawable frames (0 through 22) to a transition visual.
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 pub(super) fn visual(geometry: Geometry, frame: u32) -> ControlBarArrowVisual {
     let frame = frame.min(22);
     let travel_frame = frame.min(15);
     let y = geometry
         .start_y
-        .saturating_add((geometry.increment_y * travel_frame as f32).round() as i32);
+        .saturating_add(geometry.increment_y.saturating_mul(travel_frame as i32));
     let alpha = if frame <= 16 {
         1.0
     } else {
