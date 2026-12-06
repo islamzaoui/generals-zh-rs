@@ -157,7 +157,8 @@ impl UiCursorAssets {
                 .insert(key.clone(), event_loop.create_custom_cursor(source));
         }
         if let Some(cursor) = self.native.get(&key) {
-            window.set_cursor(cursor.clone());
+            // Route through the platform cursor runtime API.
+            sage_platform::set_custom_cursor(window, cursor.clone());
             self.last_applied = Some(key);
         }
     }

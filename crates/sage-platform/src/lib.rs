@@ -2,12 +2,19 @@
 
 #![warn(missing_docs)]
 
+mod cursor;
 mod filesystem;
 mod font;
 mod keyboard;
 mod mouse;
 mod window;
 
+pub use cursor::{
+    CURSOR_CAPTURE_DEFAULT, CURSOR_CAPTURE_IN_FULLSCREEN_GAME, CURSOR_CAPTURE_IN_FULLSCREEN_MENU,
+    CURSOR_CAPTURE_IN_WINDOWED_GAME, CURSOR_CAPTURE_IN_WINDOWED_MENU, CursorCaptureBlockReason,
+    CursorRuntime, PlatformCursor, set_cursor, set_cursor_icon, set_cursor_position,
+    set_custom_cursor,
+};
 pub use filesystem::{DEFAULT_BUFFER_SIZE, PlatformFileInfo, PlatformFileSystem};
 pub use font::PlatformFontRasterizer;
 pub use keyboard::{
@@ -38,6 +45,9 @@ pub enum PlatformError {
     /// Cursor capture failed.
     #[error("cursor capture failed: {0}")]
     CursorCapture(String),
+    /// Moving the OS cursor to a position failed.
+    #[error("cursor position failed: {0}")]
+    CursorPosition(String),
     /// A platform filesystem operation failed.
     #[error("platform filesystem operation failed: {0}")]
     Io(#[from] std::io::Error),
