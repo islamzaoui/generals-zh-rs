@@ -7,6 +7,7 @@
 
 mod gpu_mesh;
 mod gpu_mesh_w3d;
+mod gpu_mesh_w3d_batches;
 mod mapper;
 mod material;
 mod vertex;
