@@ -6,14 +6,16 @@
 //! revision. DXT2/DXT4 are the premultiplied-alpha variants of BC2/BC3:
 //! same block layout, colors stored premultiplied by alpha.
 
+#![allow(clippy::cast_possible_truncation, clippy::needless_range_loop)]
+
 use super::format::{TextureError, TextureFormat};
 
 fn expand5(value: u16) -> u8 {
-    let value = (value & 0x1f) as u16;
+    let value = value & 0x1f;
     ((value << 3) | (value >> 2)) as u8
 }
 fn expand6(value: u16) -> u8 {
-    let value = (value & 0x3f) as u16;
+    let value = value & 0x3f;
     ((value << 2) | (value >> 4)) as u8
 }
 fn rgb565(packed: u16) -> [u8; 3] {
@@ -59,9 +61,9 @@ fn bc1_palette(c0: u16, c1: u16) -> [[u8; 4]; 4] {
             [a[0], a[1], a[2], 255],
             [b[0], b[1], b[2], 255],
             [
-                ((u16::from(a[0]) + u16::from(b[0])) / 2) as u8,
-                ((u16::from(a[1]) + u16::from(b[1])) / 2) as u8,
-                ((u16::from(a[2]) + u16::from(b[2])) / 2) as u8,
+                u16::midpoint(u16::from(a[0]), u16::from(b[0])) as u8,
+                u16::midpoint(u16::from(a[1]), u16::from(b[1])) as u8,
+                u16::midpoint(u16::from(a[2]), u16::from(b[2])) as u8,
                 255,
             ],
             [0, 0, 0, 0],

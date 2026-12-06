@@ -203,9 +203,7 @@ fn classic_pivot_motion(
         .decoded_bit_channels
         .iter()
         .filter(|c| c.pivot as usize == index)
-        .fold(true, |visible, channel| {
-            visible && sample_classic_visibility(channel, frame)
-        });
+        .all(|channel| sample_classic_visibility(channel, frame));
     Ok((translation, rotation, visibility))
 }
 
@@ -241,9 +239,7 @@ fn compressed_pivot_motion(
         .decoded_bit_channels
         .iter()
         .filter(|c| c.pivot as usize == index)
-        .fold(true, |visible, channel| {
-            visible && sample_compressed_visibility(channel, frame)
-        });
+        .all(|channel| sample_compressed_visibility(channel, frame));
     Ok((
         translation,
         quaternion.unwrap_or(Quat::IDENTITY),

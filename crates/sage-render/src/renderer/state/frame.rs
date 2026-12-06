@@ -52,14 +52,11 @@ impl WgpuRenderer {
         clear: [f64; 4],
         scene: &RenderScene<'_>,
     ) -> Result<(), RenderError> {
-        let (surface, config) = match (&self.surface, &self.config) {
-            (Some(surface), Some(config)) => (surface, config),
-            _ => {
-                return Err(RenderError::Surface(
-                    "renderer has no presentation surface (headless); use render_scene_to_texture"
-                        .into(),
-                ))
-            }
+        let (Some(surface), Some(config)) = (&self.surface, &self.config) else {
+            return Err(RenderError::Surface(
+                "renderer has no presentation surface (headless); use render_scene_to_texture"
+                    .into(),
+            ));
         };
         let frame = match surface.get_current_texture() {
             Ok(frame) => frame,

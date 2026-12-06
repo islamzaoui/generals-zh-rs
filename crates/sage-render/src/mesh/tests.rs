@@ -15,6 +15,7 @@ fn pinned_ww3d2_limits_are_preserved() {
 /// Needs a GPU adapter, so it is ignored by default (run with `--ignored`).
 #[test]
 #[ignore = "needs a GPU adapter; run explicitly on a developer machine"]
+#[allow(clippy::too_many_lines)]
 fn from_w3d_groups_triangles_by_shader() {
     use sage_w3d::{
         W3dMaterialPass, W3dMesh, W3dShader, W3dTriangle, W3dVertex, W3dVertexMaterial,

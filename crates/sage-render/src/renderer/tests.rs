@@ -102,6 +102,7 @@ mod offscreen_golden {
 
     #[test]
     #[ignore = "needs a GPU adapter; run explicitly on a developer machine"]
+    #[allow(clippy::too_many_lines)]
     fn offscreen_golden_synthetic_scenes() {
         let mut renderer = pollster::block_on(WgpuRenderer::new_headless(
             RendererConfig::default(),

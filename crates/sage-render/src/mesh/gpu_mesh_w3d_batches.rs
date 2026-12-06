@@ -3,7 +3,8 @@
 //! Ported from: Core/Libraries/Source/WWVegas/WW3D2/meshgeometry.cpp and
 //! GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/meshmatdesc.cpp at the pinned upstream revision.
 //!
-//! Split from gpu_mesh_w3d to keep each source file within the 500-line limit.
+//! Split from the `gpu_mesh_w3d` module to keep each source file within the
+//! 500-line limit.
 
 #![allow(clippy::cast_possible_truncation, clippy::too_many_lines, clippy::type_complexity)]
 

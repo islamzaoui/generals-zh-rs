@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(image.mips[0].data.len(), 8);
     }
 
-    fn header(width: u32, height: u32, flags: u32, fourcc: &[u8; 4], bit_count: u32, masks: [u32; 4]) -> Vec<u8> {
+    fn header(width: u32, height: u32, flags: u32, fourcc: &[u8], bit_count: u32, masks: [u32; 4]) -> Vec<u8> {
         let mut dds = vec![0; 128];
         dds[..4].copy_from_slice(b"DDS ");
         dds[4..8].copy_from_slice(&124_u32.to_le_bytes());

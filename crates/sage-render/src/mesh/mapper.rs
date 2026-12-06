@@ -291,10 +291,11 @@ mod tests {
         }
     }
 
-    /// Wire codes from w3d_file.h W3DVERTMAT_STAGE*_MAPPING_* (669-713)
-    /// mapped to runtime TextureMapperClass IDs (vertmaterial.cpp
-    /// Parse_Mapping_Args dispatch).
+    /// Wire codes from `w3d_file.h` `W3DVERTMAT_STAGE*_MAPPING_*` (669-713)
+    /// mapped to runtime `TextureMapperClass` IDs (`vertmaterial.cpp`
+    /// `Parse_Mapping_Args` dispatch).
     #[test]
+    #[allow(clippy::cast_possible_truncation)]
     fn every_wire_mapper_code_maps_on_both_stages() {
         const EXPECTED: [u32; 21] = [
             0, 3, 2, 4, 1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
