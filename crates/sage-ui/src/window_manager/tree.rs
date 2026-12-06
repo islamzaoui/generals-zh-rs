@@ -33,7 +33,7 @@ impl WindowManager {
             layout.roots = roots;
         }
 
-        self.dispatch_layout(layout_id, &script.init, LayoutCallbackPhase::Initialize, dispatcher);
+        Self::dispatch_layout(layout_id, &script.init, LayoutCallbackPhase::Initialize, dispatcher);
         layout_id
     }
 
@@ -181,7 +181,7 @@ impl WindowManager {
             .layouts
             .remove(&layout_id)
             .ok_or(WindowManagerError::UnknownLayout(layout_id))?;
-        self.dispatch_layout(
+        Self::dispatch_layout(
             layout_id,
             &layout.shutdown,
             LayoutCallbackPhase::Shutdown,
@@ -199,7 +199,7 @@ impl WindowManager {
     pub fn destroy_all<D: WindowCallbackDispatcher>(&mut self, dispatcher: &mut D) {
         let layouts = std::mem::take(&mut self.layouts);
         for (id, layout) in layouts {
-            self.dispatch_layout(id, &layout.shutdown, LayoutCallbackPhase::Shutdown, dispatcher);
+            Self::dispatch_layout(id, &layout.shutdown, LayoutCallbackPhase::Shutdown, dispatcher);
         }
         let roots = self.roots.clone();
         for root in roots {
@@ -231,7 +231,7 @@ impl WindowManager {
             .map(|(id, layout)| (*id, layout.update.clone()))
             .collect();
         for (id, callback) in callbacks {
-            self.dispatch_layout(id, &callback, LayoutCallbackPhase::Update, dispatcher);
+            Self::dispatch_layout(id, &callback, LayoutCallbackPhase::Update, dispatcher);
         }
     }
 
@@ -345,7 +345,6 @@ impl WindowManager {
     }
 
     fn dispatch_layout<D: WindowCallbackDispatcher>(
-        &self,
         id: WindowLayoutId,
         callback: &str,
         phase: LayoutCallbackPhase,

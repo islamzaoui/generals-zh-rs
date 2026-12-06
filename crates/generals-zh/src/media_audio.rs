@@ -14,6 +14,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
+use game_client::UiTransitionEvent;
 use game_logic::ini::{block::parse_document, tables::audio_event::AudioEventInfo};
 use sage_audio::{
     Affiliation, AudioClip, AudioControls, AudioEvent, AudioListener, AudioManager, AudioMixer,
@@ -295,6 +296,27 @@ impl LauncherAudio {
     /// Resumes after suspension.
     pub fn resume(&mut self) {
         self.manager.resume_all();
+    }
+
+    /// Plays one named event registered from the mounted SoundEffects.ini table.
+    pub fn play_named(&mut self, name: &str) -> bool {
+        self.manager.play_named(name)
+    }
+
+    /// Plays sound effects emitted by the WND transition scheduler.
+    pub fn play_transition_events(
+        &mut self,
+        events: impl IntoIterator<Item = UiTransitionEvent>,
+    ) {
+        for event in events {
+            match event {
+                UiTransitionEvent::PlaySound(name) => {
+                    if !self.play_named(name) {
+                        tracing::debug!(event = name, "WND transition sound event has no playable clip");
+                    }
+                }
+            }
+        }
     }
 
     /// Plays the first event that has a mounted clip, so a fresh install still proves the decode

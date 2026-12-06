@@ -43,6 +43,7 @@ game-network = { path = "crates/game-network" }
 
 # Math & determinism
 glam = { version = "0.29", features = ["bytemuck"] }
+ab_glyph = "0.2.32"
 libm = "0.2"
 bytemuck = { version = "1.21", features = ["derive"] }
 

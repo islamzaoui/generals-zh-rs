@@ -6,6 +6,12 @@ mod launch_config;
 mod localization;
 mod media;
 mod media_audio;
+mod ui_assets;
+mod ui_input;
+mod ui_render;
+mod ui_fonts;
+mod ui_cursors;
+mod ui_transitions;
 
 use std::{
     path::Path,
@@ -16,30 +22,34 @@ use std::{
     time::{Duration, Instant},
 };
 
-use game_client::{GameClientRenderer, PreparedMeshSubmission, PreparedW3dMesh};
+use game_client::{GameClientRenderer, GameClientUi, PreparedW3dMesh};
 use glam::{Mat4, Vec3};
 use launch_config::configure_launch;
 use media::start_media;
 use media_audio::LauncherAudio;
 use sage_platform::{PlatformEventHandler, WindowConfig, WindowRuntime};
-use sage_render::{RenderLighting, RenderPassKind, W3dAnimationRef, evaluate_pose};
+use sage_ui::GameText;
 use sage_vfs::{AssetDiscoveryOptions, VirtualFileSystem, discover_asset_locations};
 use sage_video::VideoPlayer;
+use ui_assets::UiImageAssets;
+use ui_input::{UiEventAdapter, UiShellCallbacks, apply_main_menu_commands};
+use ui_fonts::UiFontAssets;
+use ui_cursors::UiCursorAssets;
 use sage_w3d::{W3dAnimation, W3dAsset, W3dCompressedAnimation, W3dHierarchy, parse_assets};
 use tracing::{error, info, warn};
-use winit::{dpi::PhysicalSize, window::Window};
+use winit::{dpi::PhysicalSize, event_loop::ActiveEventLoop, window::Window};
 
-enum LoadedAnimation {
+pub(crate) enum LoadedAnimation {
     Classic(W3dAnimation),
     Compressed(W3dCompressedAnimation),
 }
 
-struct LoadedModel {
-    mesh: PreparedW3dMesh,
-    hierarchy: Option<W3dHierarchy>,
-    animation: Option<LoadedAnimation>,
-    center: Vec3,
-    radius: f32,
+pub(crate) struct LoadedModel {
+    pub(crate) mesh: PreparedW3dMesh,
+    pub(crate) hierarchy: Option<W3dHierarchy>,
+    pub(crate) animation: Option<LoadedAnimation>,
+    pub(crate) center: Vec3,
+    pub(crate) radius: f32,
 }
 
 struct ClientApplication {
@@ -52,6 +62,13 @@ struct ClientApplication {
     video: VideoPlayer,
     last_tick: Instant,
     focused: bool,
+    ui: GameClientUi,
+    ui_events: UiEventAdapter,
+    ui_callbacks: UiShellCallbacks,
+    game_text: GameText,
+    ui_images: UiImageAssets,
+    ui_fonts: Option<UiFontAssets>,
+    ui_cursors: UiCursorAssets,
 }
 
 impl ClientApplication {
@@ -62,6 +79,8 @@ impl ClientApplication {
         self.last_tick = now;
         self.audio.tick(elapsed);
         self.video.update(elapsed);
+        self.ui.advance_transitions(elapsed.as_secs_f32() * 30.0);
+        self.audio.play_transition_events(self.ui.take_transition_events());
         self.decode_movie_frame();
         if self.video.stream_count() > 0 && !self.video.is_playing() {
             info!("Movie finished; closing the video stream");
@@ -222,53 +241,6 @@ impl ClientApplication {
         None
     }
 
-    fn render_model(&mut self) {
-        let (Some(renderer), Some(model)) = (self.renderer.as_mut(), self.model.as_ref()) else {
-            return;
-        };
-        let elapsed = self.started_at.elapsed().as_secs_f32();
-        if let Some(hierarchy) = model.hierarchy.as_ref() {
-            let animation = model.animation.as_ref().map(|animation| match animation {
-                LoadedAnimation::Classic(animation) => W3dAnimationRef::Classic(animation),
-                LoadedAnimation::Compressed(animation) => W3dAnimationRef::Compressed(animation),
-            });
-            match evaluate_pose(hierarchy, animation, elapsed) {
-                Ok(pose) => {
-                    if let Err(failure) = model.mesh.apply_pose(renderer.renderer(), &pose) {
-                        error!(%failure, "Could not upload the current W3D hierarchy pose");
-                        self.failed.store(true, Ordering::Release);
-                        return;
-                    }
-                }
-                Err(failure) => {
-                    error!(%failure, "Could not evaluate the current W3D hierarchy pose");
-                    self.failed.store(true, Ordering::Release);
-                    return;
-                }
-            }
-        }
-        let lighting = RenderLighting {
-            direction_to_light: [0.35, -0.45, 0.82],
-            directional_color: [0.85, 0.82, 0.76],
-            ambient_color: [0.32, 0.34, 0.38],
-            fog_color: [0.12, 0.16, 0.21, 1.0],
-            fog_start: model.radius * 4.0,
-            fog_end: model.radius * 30.0,
-            fog_enabled: false,
-        };
-        if let Err(failure) = renderer.render_prepared_scene(
-            [0.025, 0.035, 0.055, 1.0],
-            &[PreparedMeshSubmission {
-                mesh: &model.mesh,
-                pass: RenderPassKind::Opaque,
-            }],
-            elapsed,
-            lighting,
-        ) {
-            error!(%failure, "Game-client W3D frame submission failed");
-            self.failed.store(true, Ordering::Release);
-        }
-    }
 }
 
 impl PlatformEventHandler for ClientApplication {
@@ -277,9 +249,28 @@ impl PlatformEventHandler for ClientApplication {
             self.audio.resume();
             self.video.regain_focus();
         }
+        ui_input::load_main_menu_layout(
+            &self.vfs,
+            &mut self.ui,
+            &mut self.ui_callbacks,
+            window.inner_size(),
+            &self.game_text,
+        );
         match pollster::block_on(GameClientRenderer::new(window.clone())) {
             Ok(renderer) => {
                 info!("WGPU renderer initialized for the live game client");
+                if self.ui_fonts.is_none() {
+                    let size = window.inner_size();
+                    self.ui_fonts = Some(UiFontAssets::load(
+                        &self.vfs,
+                        &self.ui,
+                        [size.width.max(1), size.height.max(1)],
+                    ));
+                }
+                self.ui_images.upload_gpu(&renderer);
+                if let Some(fonts) = self.ui_fonts.as_ref() {
+                    fonts.upload_gpu(&renderer, &mut self.ui_images);
+                }
                 self.model = self.load_first_renderable_mesh(&renderer);
                 if let Some(model) = &self.model {
                     model
@@ -302,6 +293,40 @@ impl PlatformEventHandler for ClientApplication {
         }
     }
 
+    fn window_event(&mut self, window: &Window, event: &winit::event::WindowEvent) {
+        if let Err(failure) = self.ui_events.route(&mut self.ui, &mut self.ui_callbacks, event) {
+            warn!(%failure, "Could not route native input to retained UI");
+        }
+        apply_main_menu_commands(
+            &mut self.ui,
+            &mut self.ui_callbacks,
+            &self.vfs,
+            window.inner_size(),
+            &self.game_text,
+        );
+    }
+
+    fn window_event_with_loop(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window: &Window,
+        event: &winit::event::WindowEvent,
+    ) {
+        self.window_event(window, event);
+        self.ui_cursors
+            .apply(event_loop, window, self.started_at.elapsed());
+    }
+
+    fn about_to_wait(&mut self, _window: &Window) {
+        self.ui.update(&mut self.ui_callbacks);
+    }
+
+    fn about_to_wait_with_loop(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
+        self.about_to_wait(window);
+        self.ui_cursors
+            .apply(event_loop, window, self.started_at.elapsed());
+    }
+
     fn resized(&mut self, _window: &Window, size: PhysicalSize<u32>) {
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size);
@@ -319,29 +344,34 @@ impl PlatformEventHandler for ClientApplication {
         }
     }
 
-    fn redraw_requested(&mut self, _window: &Window) {
+    fn redraw_requested(&mut self, window: &Window) {
         self.tick_media();
-        if self.model.is_some() {
-            self.render_model();
-            return;
-        }
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
-        if let Err(failure) = renderer.render(
-            [0.025, 0.035, 0.055, 1.0],
-            &sage_render::RenderScene {
-                opaque: &[],
-                terrain: &[],
-                shadows: &[],
-                water: &[],
-                sprites: &[],
-                time_seconds: self.started_at.elapsed().as_secs_f32(),
-                lighting: RenderLighting::default(),
-            },
-        ) {
-            error!(%failure, "Empty game-client frame submission failed");
-            self.failed.store(true, Ordering::Release);
+        let elapsed = self.started_at.elapsed().as_secs_f32();
+        let size = window.inner_size();
+        if let Some(model) = self.model.as_ref() {
+            ui_render::render_model(
+                &self.ui,
+                renderer,
+                model,
+                size,
+                elapsed,
+                &self.ui_images,
+                self.ui_fonts.as_ref(),
+                &self.failed,
+            );
+        } else {
+            ui_render::render_empty_scene(
+                &self.ui,
+                renderer,
+                size,
+                elapsed,
+                &self.ui_images,
+                self.ui_fonts.as_ref(),
+                &self.failed,
+            );
         }
     }
 
@@ -353,6 +383,7 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn exiting(&mut self) {
+        self.ui.window_manager_mut().destroy_all(&mut self.ui_callbacks);
         self.audio.suspend();
         self.video.deinit();
         info!(
@@ -364,7 +395,7 @@ impl PlatformEventHandler for ClientApplication {
     }
 
     fn exit_requested(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+        self.failed.load(Ordering::Acquire) || self.ui_callbacks.quit_requested()
     }
 }
 
@@ -419,6 +450,9 @@ fn main() {
         return;
     }
 
+    let ui_images = UiImageAssets::load(&vfs);
+    let ui_cursors = UiCursorAssets::load(&vfs);
+    let window_title = localization::window_title(&game_text, &WindowConfig::default().title);
     let failed = Arc::new(AtomicBool::new(false));
     let handler = ClientApplication {
         renderer: None,
@@ -430,9 +464,16 @@ fn main() {
         video,
         last_tick: Instant::now(),
         focused: true,
+        ui: GameClientUi::new(),
+        ui_events: UiEventAdapter::default(),
+        ui_callbacks: UiShellCallbacks::default(),
+        game_text,
+        ui_images,
+        ui_fonts: None,
+        ui_cursors,
     };
     let window = WindowConfig {
-        title: localization::window_title(&game_text, &WindowConfig::default().title),
+        title: window_title,
         width: f64::from(resolution.width),
         height: f64::from(resolution.height),
         frame_interval: global_data

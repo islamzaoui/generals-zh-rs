@@ -34,7 +34,7 @@ pub use image::{
 };
 pub use gadget::{
     ComboBoxConfig, ComboBoxItem, EntryFieldConfig, EntryFilter, Gadget, GadgetError,
-    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType, ListBoxConfig,
+    GadgetInput, GadgetKey, GadgetKeyState, GadgetMessage, GadgetType, ListBoxCell, ListBoxConfig,
     MAX_TAB_PANES, TabControlConfig, TabEdge, TabOrientation,
 };
 pub use csf::{CsfEntry, CsfError, CsfTable, parse_csf};

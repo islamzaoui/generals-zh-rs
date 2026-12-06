@@ -84,7 +84,7 @@ List boxes expose item add/remove/clear operations, bounded capacity with option
 
 Tests cover entry filtering, length enforcement, secret masking, programmatic text replacement, backspace and commit messages; list capacity, purge, selection policy, pointer mapping, keyboard navigation, scrolling, and invalid indices. Configuration is explicit through typed APIs. The pinned source marks the historical parseData routine obsolete, so this work does not reintroduce an undocumented WND DATA grammar.
 
-ComboBox and TabControl remain the next gadget controls. Renderer integration, list row visual presentation, and game-shell translation of typed gadget notifications are also pending.
+ComboBox and TabControl have since landed with selection, dropdown, pane visibility, and keyboard/pointer behavior. Basic retained rendering now includes checkbox/radio markers, slider tracks/thumbs, progress fills, list selection rows, combo dropdown rows, and tab strips. Exact retail control skins, list-column/cell formatting, and the remaining upstream shell callback semantics remain.
 
 
 ### Phase 3.4 follow-on: combo boxes and tab controls
@@ -95,7 +95,7 @@ Tab controls model the upstream eight-pane limit, tab count, dimensions, orienta
 
 Tests cover editable and read-only combo behavior, option add/clear/selection, text filtering and limits, pointer/drop-down behavior, keyboard navigation and commit, tab hit regions on each edge, disabled/all-disabled tabs, invalid configuration, and manager pane visibility updates.
 
-The controls are now state/input complete at the engine abstraction level, but not visually complete. Combo popup placement/size and list-row/cell rendering, tab-label drawing, button/checkbox/radio/slider draw-state visuals, and translation of typed GadgetMessage values into game-client callback messages remain follow-up work.
+The controls are now state/input complete at the engine abstraction level, with a first visible draw pass for checkboxes, radio buttons, sliders, progress bars, list selection rows, combo dropdown rows, and tab strips. Exact upstream styles, list column/cell presentation, and dynamic shell callback/message parity remain follow-up work.
 
 
 ### Phase 3.4 client bridge: retained UI runtime in game-client
@@ -113,4 +113,59 @@ GameClientUi::process_mouse now uses the same retained-window target as callback
 
 WindowManager exposes the resolved mouse target, current region, grab owner, and grab button for the client adapter. Mouse target calculation preserves modal restrictions, capture routing, active grabs, release bounds, and DRAGABLE behavior. The low-level mouse routing implementation is split into its own module to keep the retained manager input module focused.
 
-Regression coverage now drives a checkbox entirely through GameClientUi mouse events, verifying hover state and selection notifications without manually constructing GadgetInput. Existing mouse callback bubbling and grab tests remain in the full workspace run. Wheel-to-list scrolling and native winit event conversion remain follow-up integration tasks.
+Regression coverage now drives a checkbox entirely through GameClientUi mouse events, verifying hover state and selection notifications without manually constructing GadgetInput. Existing mouse callback bubbling and grab tests remain in the full workspace run. Wheel-to-list scrolling and native Winit mouse, wheel, keyboard, and committed-text conversion are now integrated in the launcher.
+
+
+### Phase 3.4 client input completion: list-wheel and focused text/key routing
+
+The retained client bridge now routes mouse-wheel events to the hit-tested gadget after preserving the normal named WND input callback. Scroll-list wheel movement changes the first visible row, clamps to the rows that can actually be displayed, and emits a typed ListScrolled notification only when the offset changes. The scroll-offset setter uses the same visible-range clamp.
+
+GameClientUi also exposes focus-bound abstract key, committed-character, and text-commit entry points. This keeps native key-code translation at the platform/application boundary while ensuring keyboard actions and typed text reach the retained gadget that owns focus. Regression tests cover wheel direction and bounds, callback coexistence, focus dispatch, Backspace, and text commit.
+
+The remaining Phase 3 work is still substantial: the OS font rasterizer and GPU UI drawing path, WND transition/message parity and tooltip/image/border rendering, native event adaptation in the launcher, full gadget visual rendering, cursor/model-cursor presentation, shell/menu callbacks, and the Main Menu vertical slice are not claimed complete.
+
+
+### Phase 3.4/3.5: native input, localized menu loading, and first retained draw pass
+
+The launcher now adapts native Winit pointer movement, button presses/releases, line and pixel wheel deltas, Tab/Shift+Tab, arrow/activation/backspace keys, and committed text into the platform-neutral GameClientUi input API. Fractional trackpad movement is accumulated instead of discarded. MainMenu.wnd is located in the mounted VFS, parsed at the live window resolution, localized through the already-loaded GameText table (window TEXT and TOOLTIPTEXT labels), and its TABSTOP windows are registered in file order with an initial focus candidate.
+
+The retained draw path now emits ordered fill/border, mapped-image, glyph-atlas, tooltip, and basic gadget-control batches; the launcher uploads texture resources per renderer/device lifetime and composites them after the world pass. Hidden and SEE_THRU windows are excluded. The remaining visual work is full retail skin/callback parity and the actual shell-map scene.
+
+
+### Phase 3.3: platform OpenType glyph rasterizer
+
+`sage-platform::PlatformFontRasterizer` now implements the `sage-ui::GlyphRasterizer` boundary using `ab_glyph`. The platform adapter accepts font files or font bytes registered under a logical face name and weight, resolves exact face/weight matches with a regular-face fallback for bold requests, and rasterizes requested Unicode scalars into grayscale coverage bitmaps with baseline bearings, horizontal advances, and line metrics. The adapter deliberately keeps font discovery explicit so the launcher can source files from `Language.ini`, configured local fonts, or the host OS without putting OS APIs into `sage-ui`. Tests cover invalid face names, invalid font data, and normalized face keys. Launcher resource discovery and GPU atlas/text drawing are still pending; this does not yet claim the full Phase 3.3 milestone.
+
+
+### Phase 3 implementation update: resource-backed Main Menu UI and gadget visuals
+
+The launcher now discovers Language.ini font settings and local/VFS/host OpenType font files, rasterizes the glyphs needed by loaded WND labels and tooltips through PlatformFontRasterizer, uploads grayscale glyph atlases, and renders localized text. MappedImages definitions are preprocessed from the VFS, referenced TGA/DDS textures are decoded/uploaded, and rotated atlas entries preserve their per-corner UV orientation in ordered texture batches. Mouse.ini 2D cursor sequences are decoded and applied as animated native Winit cursors with their authored hotspots.
+
+GameClientUi now builds visible state-driven gadget visuals for checkboxes, radio buttons, sliders, progress bars, scroll-list selection rows, combo-box dropdown rows, and tab strips. Static TOOLTIPTEXT strings render after each window's TOOLTIPDELAY; the hover-frame counter resets as soon as the pointer leaves. The shell accepts case-insensitive named TOOLTIPCALLBACK text registrations, uses the authored localized tooltip label as a fallback, and supports explicit suppression with an empty response; game-state-specific tooltip producers are still pending.
+
+The Main Menu loader localizes TEXT/TOOLTIPTEXT IDs, registers TABSTOP controls, and adapts native mouse/keyboard/text input. Button selection now routes main/single-player/multiplayer/replay dropdowns and attempts to push the mounted Skirmish, Replay, SaveLoad, Credits, Options, and LAN Lobby WND destinations. Online remains a separate Phase 6 Steamworks destination; LAN lobby network discovery/transport itself is not claimed. Back/Cancel destroys the pushed layout, restores the Main Menu, and refreshes its tab order.
+
+The remaining Phase 3 blockers are Main Menu grow-window image swaps, ControlBarArrow's ControlBarScheme GenArrow asset and live ControlBar.wnd anchor, COUNTUP reverse parity, exact upstream GWM side effects, application-specific TOOLTIPCALLBACK/DRAWCALLBACK producers, complete retail gadget skins and list columns, dynamic options-layout integration, W3D model cursors, the actual Shell::showShellMap game-scene startup path, and intro video-frame presentation (retail Bink decode remains unavailable).
+
+
+### Phase 3.2/3.5 update: WindowTransitions groups and Main Menu animation routing
+
+The launcher now scans the mounted `Data/INI/WindowTransitions` tree, preprocesses each INI, parses nested `WindowTransitions` / `Window` blocks (`FireOnce`, `WinName`, `Style`, `FrameDelay`), and registers the resulting named groups against the retained Main Menu windows. `GameClientUi` has a 30-Hz frame-clock scheduler for per-window delays, current/pending group handoff, `FireOnce`, reverse, skip, and remove behavior.
+
+The retained 2D renderer applies `WINFADE` opacity and bounds-based scale transforms, and draws the upstream Zero Hour `FLASH` overlay alpha sequence plus the supported `BUTTONFLASH` highlight/gradient alpha envelope. ButtonFlash uses its 17-frame upstream boundary. `FULLFADE` now draws the upstream 10-frame per-window black fill and Zero Hour blue frame with its midpoint window-visibility switch; `SCREENFADE` is composed as a 30-frame viewport-wide black overlay after all retained WND and tooltip layers. Main Menu callbacks now start/reverse the configured default, single-player, multiplayer, replay, credits/destination, and faction-hover transition groups, when those groups are present in the mounted INI data.
+
+This is a partial transition port, not full parity. `TEXTTYPE` now reveals a static WND label one character per 30-Hz logical frame, capped at 30 characters, hides the regular window draw during the reveal, and restores the original control when complete. Forward `COUNTUP` parses numeric static-text labels, chooses a bounded step (ones/hundreds/thousands), displays intermediate values for up to 30 frames, and restores the original label. `TEXTONFRAME` now hides/restores its real WND at the upstream frame; `COUNTUP` tick, `REVERSESOUND`, `FLASH`, and logo-scale sound cues are emitted as typed events and played through the launcher's mounted audio table. MainMenu grow-window image swaps, `ControlBarArrow` asset/scene integration, COUNTUP reverse parity, remaining side effects, and in-game visual comparison remain.
+
+
+### Phase 3.2 transition completion update: screen fades and audio side effects
+
+The retained transition scheduler now implements TEXTONFRAME window visibility, the 10-frame Zero Hour FULLFADE black/blue envelope with its midpoint visibility change, and the 30-frame viewport-sized SCREENFADE black overlay. The viewport pass runs after WND and tooltip geometry, including in the launcher's no-font fallback path, and persists beyond the source window's local transition frame.
+
+Transition side effects are represented as typed UiTransitionEvent values. COUNTUP intermediate frames emit GUIScoreScreenTick; reverse REVERSESOUND emits GUITransitionFade; FLASH and the supported logo scale-up effects emit their upstream entry cues. The launcher resolves these through its already-mounted SoundEffects.ini event registry and mixer. The asset-dependent Main Menu grow-marker image swap and the ControlBarArrow control-bar image/scene path are still not claimed complete.
+
+
+### Phase 3.2 callback and ButtonFlash update
+
+BUTTONFLASH now separates its initial white fill/outline sequence from its later six-frame gradient sequence. The later frames draw the mounted Gradient mapped image with the upstream per-frame alpha values, falling back to a translucent solid rectangle only when the Gradient asset is absent. Ordinary WIN/SCORE scale-up is also aligned to the upstream zero-size start and sixth-frame full-size reveal, and SCORESCALEUP emits GUIScoreScreenPictures on its first animated frame.
+
+GameClientUi now has named, replaceable DRAWCALLBACK DrawData snapshots; registered data is rendered for each WND using that callback and inherits the window's bounds, draw order, and transition opacity. UiShellCallbacks similarly supports case-insensitive named TOOLTIPCALLBACK text with localized-label fallback and empty-text suppression. These are extension points, not a claim that game-state-specific callback producers or every original GWM callback has been ported.

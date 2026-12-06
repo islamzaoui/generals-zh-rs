@@ -48,6 +48,8 @@ pub enum GadgetInput {
     PointerEnter,
     /// Pointer left the gadget's hit region.
     PointerLeave,
+    /// Mouse wheel movement over a scroll-list control; positive values scroll up.
+    MouseWheel { delta: i32 },
     /// Primary button pressed.
     LeftButtonDown {
         /// Pointer position in display pixels.
@@ -125,6 +127,11 @@ pub enum GadgetMessage {
     TextCommitted,
     /// A list-box selection changed.
     ListSelectionChanged,
+    /// A list box changed its first visible row after wheel input.
+    ListScrolled {
+        /// New first visible row.
+        offset: usize,
+    },
     /// A list-box item was activated with Enter/Space.
     ListDoubleClicked { index: usize },
     /// A combo-box drop-down was opened.
@@ -151,6 +158,7 @@ impl Gadget {
         match input {
             GadgetInput::PointerEnter => pointer_enter(self),
             GadgetInput::PointerLeave => pointer_leave(self),
+            GadgetInput::MouseWheel { delta } => self.list_box_wheel(delta).unwrap_or_default(),
             GadgetInput::LeftButtonDown { position } => left_button_down(self, position, bounds),
             GadgetInput::LeftButtonUp { position } => left_button_up(self, position, bounds),
             GadgetInput::LeftDrag { position } => left_drag(self, position, bounds),

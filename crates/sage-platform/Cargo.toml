@@ -9,6 +9,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+ab_glyph.workspace = true
+sage-ui.workspace = true
 winit.workspace = true
 raw-window-handle.workspace = true
 thiserror.workspace = true

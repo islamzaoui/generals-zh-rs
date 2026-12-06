@@ -2,6 +2,9 @@
 
 use std::collections::BTreeSet;
 
+mod columns;
+pub use columns::ListBoxCell;
+
 use crate::window_manager::{WindowBounds, WindowPoint};
 
 use super::{Gadget, GadgetBehavior, GadgetError, GadgetMessage};
@@ -42,6 +45,8 @@ impl Default for ListBoxConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ListBoxState {
     items: Vec<String>,
+    cells: Vec<Vec<Option<ListBoxCell>>>,
+    column_width_percentages: Vec<u32>,
     selected: BTreeSet<usize>,
     scroll_offset: usize,
     config: ListBoxConfig,
@@ -51,6 +56,8 @@ impl Default for ListBoxState {
     fn default() -> Self {
         Self {
             items: Vec::new(),
+            cells: Vec::new(),
+            column_width_percentages: vec![100],
             selected: BTreeSet::new(),
             scroll_offset: 0,
             config: ListBoxConfig::default(),
@@ -195,6 +202,7 @@ impl Gadget {
                 return Err(GadgetError::ListBoxFull);
             }
             state.items.remove(0);
+            state.cells.remove(0);
             state.selected = state
                 .selected
                 .iter()
@@ -202,7 +210,11 @@ impl Gadget {
                 .collect();
             state.scroll_offset = state.scroll_offset.saturating_sub(1);
         }
-        state.items.push(item.into());
+        let item = item.into();
+        state.items.push(item.clone());
+        let mut cells = vec![None; state.column_width_percentages.len()];
+        cells[0] = Some(ListBoxCell { text: item, color: None });
+        state.cells.push(cells);
         let index = state.items.len() - 1;
         if state.config.auto_scroll {
             state.ensure_visible(index);
@@ -224,6 +236,7 @@ impl Gadget {
             return Err(GadgetError::InvalidListBoxIndex(index));
         }
         let removed = state.items.remove(index);
+        state.cells.remove(index);
         state.selected = state
             .selected
             .iter()
@@ -250,6 +263,7 @@ impl Gadget {
         match &mut self.behavior {
             GadgetBehavior::ListBox(state) => {
                 state.items.clear();
+                state.cells.clear();
                 state.selected.clear();
                 state.scroll_offset = 0;
                 Ok(())
@@ -315,11 +329,40 @@ impl Gadget {
     pub fn set_list_box_scroll_offset(&mut self, offset: usize) -> Result<(), GadgetError> {
         match &mut self.behavior {
             GadgetBehavior::ListBox(state) => {
-                state.scroll_offset = offset.min(state.items.len().saturating_sub(1));
+                state.scroll_offset = offset.min(
+                    state.items.len().saturating_sub(state.config.visible_rows),
+                );
                 Ok(())
             }
             _ => Err(GadgetError::WrongType),
         }
+    }
+
+    /// Scrolls the list by signed wheel steps; positive values move toward the first row.
+    ///
+    /// Returns a notification only when the visible row actually changes.
+    pub(super) fn list_box_wheel(&mut self, delta: i32) -> Option<Vec<GadgetMessage>> {
+        let GadgetBehavior::ListBox(state) = &mut self.behavior else {
+            return None;
+        };
+        if delta == 0 {
+            return Some(Vec::new());
+        }
+        let previous = state.scroll_offset;
+        let maximum = state.items.len().saturating_sub(state.config.visible_rows);
+        let steps = usize::try_from(delta.unsigned_abs()).unwrap_or(usize::MAX);
+        state.scroll_offset = if delta > 0 {
+            state.scroll_offset.saturating_sub(steps)
+        } else {
+            state.scroll_offset.saturating_add(steps).min(maximum)
+        };
+        Some(if state.scroll_offset == previous {
+            Vec::new()
+        } else {
+            vec![GadgetMessage::ListScrolled {
+                offset: state.scroll_offset,
+            }]
+        })
     }
 
     pub(super) fn list_box_pointer_up(

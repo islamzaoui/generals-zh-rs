@@ -82,6 +82,19 @@ pub trait PlatformEventHandler {
     /// Called for events associated with the application window.
     fn window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
 
+    /// Called for window events with access to the active event loop.
+    ///
+    /// The default preserves the original callback. Handlers that create
+    /// platform-owned resources (for example custom cursors) can override it.
+    fn window_event_with_loop(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        window: &Window,
+        event: &WindowEvent,
+    ) {
+        self.window_event(window, event);
+    }
+
     /// Called when the window receives a redraw request.
     fn redraw_requested(&mut self, _window: &Window) {}
 
@@ -99,6 +112,11 @@ pub trait PlatformEventHandler {
 
     /// Called before the event loop waits for more events.
     fn about_to_wait(&mut self, _window: &Window) {}
+
+    /// Called before waiting, with access to the active event loop.
+    fn about_to_wait_with_loop(&mut self, _event_loop: &ActiveEventLoop, window: &Window) {
+        self.about_to_wait(window);
+    }
 
     /// Returns whether the game requested a graceful application exit.
     fn exit_requested(&self) -> bool {
@@ -254,7 +272,7 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
             WindowEvent::RedrawRequested => self.handler.redraw_requested(window),
             _ => {}
         }
-        self.handler.window_event(window, &event);
+        self.handler.window_event_with_loop(event_loop, window, &event);
         if matches!(event, WindowEvent::CloseRequested) {
             event_loop.exit();
         }
@@ -273,7 +291,7 @@ impl<H: PlatformEventHandler> ApplicationHandler for WindowApplication<H> {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(window) = self.window.as_ref() {
-            self.handler.about_to_wait(window);
+            self.handler.about_to_wait_with_loop(event_loop, window);
         }
         if self.handler.exit_requested() {
             event_loop.exit();

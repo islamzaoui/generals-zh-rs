@@ -1,6 +1,14 @@
 use super::*;
+
+mod controls;
+mod tooltip;
+mod transitions;
+mod draw_callbacks;
+mod text;
 use sage_ui::{
-    GadgetKey, GadgetKeyState, LayoutCallbackPhase, MouseButton, WindowCallbacks,
+    ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, FontMetrics, GadgetKey,
+    GadgetKeyState, GlyphAtlasBuilder, GlyphBitmap, ImageRect, LayoutCallbackPhase, MappedImage,
+    MappedImageCollection, MappedImageStatus, MouseButton, WindowCallbacks,
     WindowCallbackResult, WindowInputEvent, WindowSystemMessage, WindowType, ScreenRect,
     WindowDefinition,
 };
@@ -300,6 +308,157 @@ fn gadget_messages_reach_shell_and_focus_requests_use_registered_tab_order() {
         GadgetMessage::FocusNext,
     )));
 }
+
+#[test]
+fn mouse_wheel_routes_to_list_box_gadget_and_named_callback() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window(
+            "List",
+            WindowType::ScrollListBox,
+            "",
+            "ListInput",
+            "",
+        )]),
+        &mut recorder,
+    );
+    let list = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    let gadget = ui.window_manager_mut().gadget_mut(list).unwrap();
+    gadget
+        .set_list_box_config(sage_ui::ListBoxConfig {
+            visible_rows: 1,
+            ..sage_ui::ListBoxConfig::default()
+        })
+        .expect("list config");
+    for item in ["zero", "one", "two"] {
+        gadget.add_list_box_item(item).expect("append");
+    }
+
+    assert!(ui
+        .process_mouse(
+            MouseEvent::Wheel {
+                position: WindowPoint::new(20, 20),
+                delta: -1,
+            },
+            &mut recorder,
+        )
+        .expect("route wheel"));
+    assert_eq!(ui.window_manager().gadget(list).unwrap().list_box_scroll_offset(), Some(1));
+    assert!(recorder.events.contains(&RecordedEvent::Input(
+        "ListInput".to_owned(),
+        WindowInputEvent::MouseWheel {
+            position: WindowPoint::new(20, 20),
+            delta: -1,
+        },
+    )));
+    assert!(recorder.events.contains(&RecordedEvent::Gadget(
+        list,
+        GadgetMessage::ListScrolled { offset: 1 },
+    )));
+}
+
+#[test]
+fn focused_keyboard_and_text_input_reach_the_retained_gadget() {
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(
+        &layout(vec![window(
+            "Entry",
+            WindowType::EntryField,
+            "EntrySystem",
+            "",
+            "",
+        )]),
+        &mut recorder,
+    );
+    let entry = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+    ui.set_focus(Some(entry), &mut recorder).expect("focus entry");
+
+    assert_eq!(
+        ui.process_focused_text_character('x', &mut recorder).expect("type"),
+        vec![GadgetMessage::TextChanged]
+    );
+    assert_eq!(
+        ui.process_focused_gadget_key(GadgetKey::Backspace, GadgetKeyState::Down, &mut recorder)
+            .expect("backspace"),
+        vec![GadgetMessage::TextChanged]
+    );
+    assert_eq!(
+        ui.commit_focused_text(&mut recorder).expect("commit"),
+        vec![GadgetMessage::TextCommitted]
+    );
+    assert!(ui.process_focused_text_character('y', &mut recorder).unwrap().contains(&GadgetMessage::TextChanged));
+}
+
+#[test]
+fn ui_sprite_batch_draws_window_fill_and_border_and_skips_hidden_windows() {
+    let mut definition = window("Panel", WindowType::User, "", "", "");
+    definition.status.insert(WindowStatus::BORDER);
+    definition.enabled_draw.push(DrawData {
+        image: "NoImage".to_owned(),
+        color: ColorRgba::new(24, 32, 48, 255),
+        border_color: ColorRgba::new(220, 200, 160, 255),
+    });
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    let layout_id = ui.load_layout(&layout(vec![definition]), &mut recorder);
+    let panel = ui.window_manager().layout_roots(layout_id).unwrap()[0];
+
+    let batch = ui.build_sprite_batch().expect("build window sprites");
+    assert_eq!(batch.quad_count(), 5);
+
+    ui.window_manager_mut()
+        .set_hidden(panel, true)
+        .expect("hide panel");
+    assert_eq!(
+        ui.build_sprite_batch()
+            .expect("build sprites without hidden panel")
+            .quad_count(),
+        0
+    );
+}
+
+#[test]
+fn mapped_image_batches_preserve_atlas_texture_and_border_order() {
+    let mut panel = window("Panel", WindowType::User, "", "", "");
+    panel.status.insert(WindowStatus::BORDER);
+    panel.enabled_draw.push(DrawData {
+        image: "PanelImage".to_owned(),
+        color: ColorRgba::new(255, 255, 255, 255),
+        border_color: ColorRgba::new(220, 200, 160, 255),
+    });
+    let mut images = MappedImageCollection::default();
+    images
+        .insert(
+            MappedImage::new(
+                "PanelImage",
+                "textures/panel.tga",
+                [128, 64],
+                ImageRect {
+                    left: 32,
+                    top: 8,
+                    right: 96,
+                    bottom: 40,
+                },
+                MappedImageStatus::ROTATED_90_CLOCKWISE,
+            )
+            .expect("mapped image"),
+        )
+        .expect("insert mapped image");
+
+    let mut ui = GameClientUi::new();
+    let mut recorder = Recorder::default();
+    ui.load_layout(&layout(vec![panel]), &mut recorder);
+
+    let batches = ui.build_sprite_batches(&images).expect("build batches");
+    assert_eq!(batches.len(), 2);
+    assert_eq!(batches[0].texture.as_deref(), Some("textures/panel.tga"));
+    assert_eq!(batches[0].batch.quad_count(), 1);
+    assert_eq!(batches[1].texture, None);
+    assert_eq!(batches[1].batch.quad_count(), 4);
+}
+
 
 #[test]
 fn key_routing_without_focus_is_ignored() {
