@@ -44,6 +44,7 @@ pub struct GameClientUi {
     tooltip_overrides: BTreeMap<WindowId, Option<String>>,
     draw_callbacks: BTreeMap<String, Vec<DrawData>>,
     transition_draw_overrides: BTreeMap<WindowId, DrawData>,
+    control_bar_arrow_image: Option<transitions::ControlBarArrowImage>,
     transitions: TransitionHandler,
 }
 
