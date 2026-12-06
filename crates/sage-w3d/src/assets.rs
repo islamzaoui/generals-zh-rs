@@ -29,6 +29,8 @@ pub enum W3dAsset {
     Box(W3dBox),
     /// Particle emitter.
     Emitter(W3dEmitter),
+    /// Aggregate (hierarchy model plus bone-attached sub-objects).
+    Aggregate(W3dAggregate),
     /// Unrecognized root retained without interpretation.
     Other {
         /// Unrecognized root chunk identifier.
@@ -76,6 +78,7 @@ fn decode_asset(root: &W3dChunk) -> Result<W3dAsset, W3dError> {
         0x700 => objects::decode_hlod(root).map(W3dAsset::Hlod),
         0x740 => objects::decode_box(root).map(W3dAsset::Box),
         0x500 => objects::decode_emitter(root).map(W3dAsset::Emitter),
+        0x600 => objects::decode_aggregate(root).map(W3dAsset::Aggregate),
         kind => Ok(W3dAsset::Other {
             chunk_type: kind,
             chunk_size: root.header.chunk_size,

@@ -276,3 +276,71 @@ pub struct W3dEmitter {
     /// Original emitter definition chunks for unported properties and keyframes.
     pub chunks: Vec<W3dChunk>,
 }
+
+/// One aggregate sub-object attachment (`W3dAggregateSubobjectStruct`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct W3dAggregateSubobject {
+    /// Name of the sub-object render object to attach.
+    pub name: String,
+    /// Name of the hierarchy bone it attaches to.
+    pub bone_name: String,
+}
+
+/// Texture animation parameters (`W3dTextureInfoStruct`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct W3dTextureParams {
+    /// Texture flags.
+    pub attributes: u16,
+    /// Texture animation logic.
+    pub animation_type: u16,
+    /// Number of animation frames (1 if not animated).
+    pub frame_count: u32,
+    /// Texture animation frames per second.
+    pub frame_rate: f32,
+}
+
+/// One aggregate texture replacement (`W3dTextureReplacerStruct`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dTextureReplacer {
+    /// Mesh path entries (15 fixed slots of 32 bytes).
+    pub mesh_path: Vec<String>,
+    /// Bone path entries (15 fixed slots of 32 bytes).
+    pub bone_path: Vec<String>,
+    /// Texture name being replaced.
+    pub old_texture_name: String,
+    /// Replacement texture name.
+    pub new_texture_name: String,
+    /// Parameters applied to the replacement texture.
+    pub texture_params: W3dTextureParams,
+}
+
+/// Aggregate misc/class info (`W3dAggregateMiscInfo`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct W3dAggregateClassInfo {
+    /// Original class identifier that created the aggregate.
+    pub original_class_id: u32,
+    /// Misc flags (e.g. `W3D_AGGREGATE_FORCE_SUB_OBJ_LOD`).
+    pub flags: u32,
+    /// Reserved values retained from the file.
+    pub reserved: [u32; 3],
+}
+
+/// Aggregate asset: a hierarchy model plus sub-objects attached to its bones
+/// (`agg_def.cpp` `AggregateDefClass`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct W3dAggregate {
+    /// File format version.
+    pub version: u32,
+    /// Aggregate name.
+    pub name: String,
+    /// Base hierarchy-model name.
+    pub base_model_name: String,
+    /// Sub-object attachments in file order.
+    pub subobjects: Vec<W3dAggregateSubobject>,
+    /// Texture replacements in file order.
+    pub texture_replacers: Vec<W3dTextureReplacer>,
+    /// Optional class/misc info.
+    pub class_info: Option<W3dAggregateClassInfo>,
+    /// Original aggregate child chunks.
+    pub chunks: Vec<W3dChunk>,
+}

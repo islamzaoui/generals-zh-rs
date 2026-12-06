@@ -17,14 +17,16 @@ mod chunk_types;
 mod error;
 
 pub use assets::{
-    W3dAabTree, W3dAabTreeNode, W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBitChannel, W3dBox,
-    W3dCompressedAnimation, W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter,
-    W3dEmitterBlurAnimation, W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterFrameAnimation,
-    W3dEmitterInfo, W3dEmitterInfoV2, W3dEmitterLineProperties, W3dEmitterProperties,
-    W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData, W3dFxShader, W3dHierarchy,
-    W3dHlod, W3dHlodLevel, W3dHlodSubObject, W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dPivot,
-    W3dShader, W3dSkinInfluence, W3dTexture, W3dTextureStage, W3dTriangle, W3dVertex,
-    W3dVertexMaterial, W3dVertexMaterialInfo, W3dVolumeRandomizer, decode_assets,
+    W3dAabTree, W3dAabTreeNode, W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject,
+    W3dAnimation, W3dAnimationChannel, W3dAsset, W3dBitChannel, W3dBox, W3dCompressedAnimation,
+    W3dCompressedBitChannel, W3dCompressedChannel, W3dEmitter, W3dEmitterBlurAnimation,
+    W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterFrameAnimation, W3dEmitterInfo,
+    W3dEmitterInfoV2, W3dEmitterLineProperties, W3dEmitterProperties, W3dEmitterRotation,
+    W3dEmitterScalarKey, W3dEmitterUserData, W3dFxShader, W3dHierarchy, W3dHlod, W3dHlodLevel,
+    W3dHlodSubObject, W3dMaterialInfo, W3dMaterialPass, W3dMesh, W3dPivot, W3dShader,
+    W3dSkinInfluence, W3dTexture, W3dTextureParams, W3dTextureReplacer, W3dTextureStage,
+    W3dTriangle, W3dVertex, W3dVertexMaterial, W3dVertexMaterialInfo, W3dVolumeRandomizer,
+    decode_assets,
 };
 pub use chunk_types::W3dChunkType;
 pub use error::W3dError;
@@ -220,6 +222,21 @@ mod tests {
         assert_eq!(parsed[0].data.len(), 0);
         let assets = parse_assets(&parent).unwrap();
         assert!(matches!(assets[0], W3dAsset::Mesh(_)));
+    }
+
+    #[test]
+    fn aggregate_header_chunk_is_leaf_not_container() {
+        // W3D_CHUNK_AGGREGATE_HEADER (0x601) is a 20-byte leaf (agg_def.cpp
+        // Read_Header); its payload must not be recursed into.
+        let mut header_payload = vec![0_u8; 20];
+        header_payload[0..4].copy_from_slice(&0x0001_0003_u32.to_le_bytes());
+        header_payload[4..7].copy_from_slice(b"Agg");
+        let leaf = chunk(0x601, &header_payload, false);
+        let parent = chunk(0x600, &leaf, false);
+        let parsed = parse_chunks(&parent).unwrap();
+        assert_eq!(parsed[0].children.len(), 1);
+        assert_eq!(parsed[0].children[0].data, header_payload);
+        assert_eq!(parsed[0].children[0].children.len(), 0);
     }
 
     #[test]

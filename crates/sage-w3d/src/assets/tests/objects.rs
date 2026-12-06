@@ -182,6 +182,78 @@ fn emitter_decodes_version_one_particle_properties() {
 }
 
 #[test]
+fn aggregate_decodes_header_base_model_subobjects_and_class_info() {
+    let mut header = vec![0; 20];
+    header[0..4].copy_from_slice(&0x0001_0003_u32.to_le_bytes());
+    header[4..9].copy_from_slice(b"TankA");
+
+    let mut info = vec![0; 36 + 64];
+    info[..9].copy_from_slice(b"BaseModel");
+    info[32..36].copy_from_slice(&1_u32.to_le_bytes());
+    info[36..42].copy_from_slice(b"Turret");
+    info[36 + 32..36 + 32 + 11].copy_from_slice(b"bone_turret");
+
+    let mut replacer = vec![0; 4 + 1492];
+    replacer[0..4].copy_from_slice(&1_u32.to_le_bytes());
+    replacer[4..9].copy_from_slice(b"MeshA");
+    replacer[4 + 480..4 + 480 + 5].copy_from_slice(b"BoneA");
+    replacer[4 + 960..4 + 960 + 7].copy_from_slice(b"old.tga");
+    replacer[4 + 1220..4 + 1220 + 7].copy_from_slice(b"new.tga");
+    let params = 4 + 1480;
+    replacer[params..params + 2].copy_from_slice(&5_u16.to_le_bytes());
+    replacer[params + 2..params + 4].copy_from_slice(&2_u16.to_le_bytes());
+    replacer[params + 4..params + 8].copy_from_slice(&4_u32.to_le_bytes());
+    replacer[params + 8..params + 12].copy_from_slice(&30.0_f32.to_le_bytes());
+
+    let mut class_info = vec![0; 20];
+    class_info[0..4].copy_from_slice(&0x1234_u32.to_le_bytes());
+    class_info[4..8].copy_from_slice(&1_u32.to_le_bytes());
+    class_info[8..12].copy_from_slice(&7_u32.to_le_bytes());
+
+    let root = container(
+        0x600,
+        vec![
+            leaf(0x601, header),
+            leaf(0x602, info),
+            leaf(0x603, replacer),
+            leaf(0x604, class_info),
+        ],
+    );
+    let W3dAsset::Aggregate(aggregate) = decode_asset(&root).unwrap() else {
+        panic!("aggregate expected")
+    };
+    assert_eq!(aggregate.version, 0x0001_0003);
+    assert_eq!(aggregate.name, "TankA");
+    assert_eq!(aggregate.base_model_name, "BaseModel");
+    assert_eq!(aggregate.subobjects[0].name, "Turret");
+    assert_eq!(aggregate.subobjects[0].bone_name, "bone_turret");
+    let replacer = &aggregate.texture_replacers[0];
+    assert_eq!(replacer.mesh_path[0], "MeshA");
+    assert_eq!(replacer.bone_path[0], "BoneA");
+    assert_eq!(replacer.old_texture_name, "old.tga");
+    assert_eq!(replacer.new_texture_name, "new.tga");
+    assert_eq!(replacer.texture_params.frame_count, 4);
+    assert_eq!(replacer.texture_params.frame_rate, 30.0);
+    let class_info = aggregate.class_info.unwrap();
+    assert_eq!(class_info.original_class_id, 0x1234);
+    assert_eq!(class_info.flags, 1);
+    assert_eq!(class_info.reserved, [7, 0, 0]);
+}
+
+#[test]
+fn aggregate_rejects_subobject_count_mismatch() {
+    let mut header = vec![0; 20];
+    header[4..7].copy_from_slice(b"Agg");
+    let mut info = vec![0; 36];
+    info[32..36].copy_from_slice(&2_u32.to_le_bytes());
+    let root = container(0x600, vec![leaf(0x601, header), leaf(0x602, info)]);
+    assert!(matches!(
+        decode_asset(&root),
+        Err(W3dError::InvalidArraySize { child: 0x602, .. })
+    ));
+}
+
+#[test]
 fn box_and_emitter_headers_decode() {
     let mut b = vec![0; 76];
     b[8..12].copy_from_slice(b"Box1");

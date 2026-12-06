@@ -1,15 +1,16 @@
 //! Ported from: `Core/Libraries/Source/WWVegas/WW3D2/hmdldef.cpp`, `boxrobj.cpp`,
-//! `part_emt.cpp` and `w3d_file.h`.
+//! `part_emt.cpp`, `agg_def.cpp` and `w3d_file.h`.
 //! W3D HLOD, collision box, and particle emitter decoder.
 
 use crate::{W3dChunk, W3dError};
 
 use super::{
-    W3dBox, W3dEmitter, W3dEmitterBlurAnimation, W3dEmitterColorKey, W3dEmitterExtraInfo,
-    W3dEmitterFrameAnimation, W3dEmitterInfo, W3dEmitterInfoV2, W3dEmitterLineProperties,
-    W3dEmitterProperties, W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData, W3dHlod,
-    W3dHlodLevel, W3dHlodSubObject, W3dShader, W3dVolumeRandomizer,
-    common::{child, ensure, f32_at, name, optional_child, u32_at, vec3},
+    W3dAggregate, W3dAggregateClassInfo, W3dAggregateSubobject, W3dBox, W3dEmitter,
+    W3dEmitterBlurAnimation, W3dEmitterColorKey, W3dEmitterExtraInfo, W3dEmitterFrameAnimation,
+    W3dEmitterInfo, W3dEmitterInfoV2, W3dEmitterLineProperties, W3dEmitterProperties,
+    W3dEmitterRotation, W3dEmitterScalarKey, W3dEmitterUserData, W3dHlod, W3dHlodLevel,
+    W3dHlodSubObject, W3dShader, W3dTextureParams, W3dTextureReplacer, W3dVolumeRandomizer,
+    common::{child, ensure, f32_at, invalid_array, name, optional_child, u16_at, u32_at, vec3},
 };
 
 fn decode_hlod_subobjects(array: &W3dChunk) -> Result<(f32, Vec<W3dHlodSubObject>), W3dError> {
@@ -421,6 +422,95 @@ pub(super) fn decode_emitter(root: &W3dChunk) -> Result<W3dEmitter, W3dError> {
         rotation,
         frame_animation,
         blur_animation,
+        chunks: root.children.clone(),
+    })
+}
+
+/// Decodes an aggregate (`agg_def.cpp` `AggregateDefClass::Load_W3D`).
+/// Sub-objects are trailing 64-byte records inside the info chunk after
+/// `W3dAggregateInfoStruct`, not sub-chunks (see `Read_Info`/`Read_Subobject`).
+pub(super) fn decode_aggregate(root: &W3dChunk) -> Result<W3dAggregate, W3dError> {
+    let header = child(root, 0x601)?;
+    ensure(header, 20, 0x600, 0x601)?;
+    let info = child(root, 0x602)?;
+    ensure(info, 36, 0x600, 0x602)?;
+    let subobject_count = u32_at(info, 32) as usize;
+    if subobject_count > 1_048_576 {
+        return Err(invalid_array(0x600, 0x602, 64, info.len()));
+    }
+    let expected = 36usize
+        .checked_add(subobject_count.saturating_mul(64))
+        .ok_or_else(|| invalid_array(0x600, 0x602, 64, info.len()))?;
+    if info.len() != expected {
+        return Err(invalid_array(0x600, 0x602, 64, info.len()));
+    }
+    let subobjects = (0..subobject_count)
+        .map(|index| {
+            let offset = 36 + index * 64;
+            W3dAggregateSubobject {
+                name: name(&info[offset..offset + 32]),
+                bone_name: name(&info[offset + 32..offset + 64]),
+            }
+        })
+        .collect();
+
+    // Texture replacers: upstream marks this chunk obsolete and only reads
+    // the count, but the records (w3d_file.h W3dTextureReplacerStruct) are
+    // fixed-size and decoded here when the payload tiles exactly.
+    let mut texture_replacers = Vec::new();
+    if let Some(data) = optional_child(root, 0x603) {
+        ensure(data, 4, 0x600, 0x603)?;
+        let count = u32_at(data, 0) as usize;
+        let record_len = 15 * 32 + 15 * 32 + 260 + 260 + 12;
+        let expected = 4usize
+            .checked_add(count.saturating_mul(record_len))
+            .ok_or_else(|| invalid_array(0x600, 0x603, record_len, data.len()))?;
+        if count > 1_048_576 || data.len() != expected {
+            return Err(invalid_array(0x600, 0x603, record_len, data.len()));
+        }
+        for index in 0..count {
+            let base = 4 + index * record_len;
+            let entries = |offset: usize| {
+                (0..15)
+                    .map(|slot| {
+                        name(&data[base + offset + slot * 32..base + offset + (slot + 1) * 32])
+                    })
+                    .collect()
+            };
+            let params = base + 15 * 32 * 2 + 260 + 260;
+            texture_replacers.push(W3dTextureReplacer {
+                mesh_path: entries(0),
+                bone_path: entries(15 * 32),
+                old_texture_name: name(&data[base + 960..base + 960 + 260]),
+                new_texture_name: name(&data[base + 1220..base + 1220 + 260]),
+                texture_params: W3dTextureParams {
+                    attributes: u16_at(data, params),
+                    animation_type: u16_at(data, params + 2),
+                    frame_count: u32_at(data, params + 4),
+                    frame_rate: f32_at(data, params + 8),
+                },
+            });
+        }
+    }
+
+    let class_info = optional_child(root, 0x604)
+        .map(|data| {
+            ensure(data, 20, 0x600, 0x604)?;
+            Ok::<W3dAggregateClassInfo, W3dError>(W3dAggregateClassInfo {
+                original_class_id: u32_at(data, 0),
+                flags: u32_at(data, 4),
+                reserved: [u32_at(data, 8), u32_at(data, 12), u32_at(data, 16)],
+            })
+        })
+        .transpose()?;
+
+    Ok(W3dAggregate {
+        version: u32_at(header, 0),
+        name: name(&header[4..20]),
+        base_model_name: name(&info[..32]),
+        subobjects,
+        texture_replacers,
+        class_info,
         chunks: root.children.clone(),
     })
 }

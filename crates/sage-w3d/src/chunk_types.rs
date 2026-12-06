@@ -163,6 +163,16 @@ pub enum W3dChunkType {
     HlodProxyArray = 0x706,
     /// Box render-object chunk.
     Box = 0x740,
+    /// Aggregate root chunk.
+    Aggregate = 0x600,
+    /// Aggregate header (version + name).
+    AggregateHeader = 0x601,
+    /// Aggregate info (base model + trailing subobject records).
+    AggregateInfo = 0x602,
+    /// Aggregate texture-replacer table.
+    TextureReplacerInfo = 0x603,
+    /// Aggregate class/misc info.
+    AggregateClassInfo = 0x604,
 }
 
 /// Returns whether `chunk_type` is a known W3D wrapper/container chunk whose
@@ -201,7 +211,6 @@ pub(crate) const fn is_known_container_type(chunk_type: u32) -> bool {
             | 0x460 // LIGHT
             | 0x500 // EMITTER
             | 0x600 // AGGREGATE
-            | 0x601 // AGGREGATE_HEADER (wraps AGGREGATE_INFO)
             | 0x700 // HLOD
             | 0x702 // HLOD_LOD_ARRAY
             | 0x705 // HLOD_AGGREGATE_ARRAY
