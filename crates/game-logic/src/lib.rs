@@ -15,6 +15,9 @@ pub use data_chunk::{
     DataChunkReader, DataChunkTableOfContents,
 };
 pub use dict::{DICT_MAX_LEN, Dict, DictDataType, DictError, DictValue};
+pub use ini::tables::player_template::{
+    PlayerTemplateDefinition, PlayerTemplateError, PlayerTemplateRecord, PlayerTemplateStore,
+};
 pub use launch::{
     CommandLine, CommandLineError, GameData, GlobalData, LaunchOverrides, OptionPreferences,
     PreferenceFile, PreferencesError, Resolution, UserPreferences,
