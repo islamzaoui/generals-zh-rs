@@ -1,6 +1,7 @@
 //! Visible retained-control states layered over WND backgrounds and labels.
 
 mod detail;
+mod skins;
 
 use super::GameClientUi;
 use sage_render::RenderError;
@@ -64,27 +65,93 @@ pub(super) fn append_control_visuals(
         let key = resolve_font_key(ui, window, configuration, fonts, display_size);
 
         match gadget.gadget_type() {
-            GadgetType::CheckBox => detail::draw_check_box(
-                batches,
-                bounds,
-                gadget.is_checked().unwrap_or(false),
-                enabled,
-                hovered,
-                transition.opacity,
-            )?,
-            GadgetType::RadioButton => detail::draw_radio_button(
-                batches,
-                bounds,
-                gadget.is_radio_selected().unwrap_or(false),
-                enabled,
-                hovered,
-                transition.opacity,
-            )?,
+            GadgetType::PushButton => {
+                skins::draw_push_button(
+                    batches,
+                    bounds,
+                    window.definition(),
+                    enabled,
+                    hovered,
+                    gadget.is_checked().unwrap_or(false),
+                    transition.opacity,
+                )?;
+            }
+            GadgetType::CheckBox => {
+                let checked = gadget.is_checked().unwrap_or(false);
+                if !skins::draw_check_box(
+                    batches,
+                    bounds,
+                    window.definition(),
+                    enabled,
+                    hovered,
+                    checked,
+                    transition.opacity,
+                )? {
+                    detail::draw_check_box(
+                        batches,
+                        bounds,
+                        checked,
+                        enabled,
+                        hovered,
+                        transition.opacity,
+                    )?;
+                }
+            }
+            GadgetType::RadioButton => {
+                let selected = gadget.is_radio_selected().unwrap_or(false);
+                if !skins::draw_radio_button(
+                    batches,
+                    bounds,
+                    window.definition(),
+                    enabled,
+                    hovered,
+                    selected,
+                    transition.opacity,
+                )? {
+                    detail::draw_radio_button(
+                        batches,
+                        bounds,
+                        selected,
+                        enabled,
+                        hovered,
+                        transition.opacity,
+                    )?;
+                }
+            }
             GadgetType::HorizontalSlider | GadgetType::VerticalSlider => {
-                detail::draw_slider(batches, bounds, gadget.gadget_type(), gadget.slider_values(), transition.opacity)?;
+                let values = gadget.slider_values();
+                if !skins::draw_slider(
+                    batches,
+                    bounds,
+                    window.definition(),
+                    gadget.gadget_type(),
+                    values,
+                    enabled,
+                    hovered,
+                    transition.opacity,
+                )? {
+                    detail::draw_slider(
+                        batches,
+                        bounds,
+                        gadget.gadget_type(),
+                        values,
+                        transition.opacity,
+                    )?;
+                }
             }
             GadgetType::ProgressBar => {
-                detail::draw_progress(batches, bounds, gadget.progress().unwrap_or(0), transition.opacity)?;
+                let progress = gadget.progress().unwrap_or(0);
+                if !skins::draw_progress(
+                    batches,
+                    bounds,
+                    window.definition(),
+                    enabled,
+                    hovered,
+                    progress,
+                    transition.opacity,
+                )? {
+                    detail::draw_progress(batches, bounds, progress, transition.opacity)?;
+                }
             }
             GadgetType::ListBox => {
                 detail::draw_list_box(

@@ -1,10 +1,85 @@
 //! Mapped-image and solid-color sprite construction for retained WND windows.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
 use sage_render::{RenderError, SpriteBatch, SpriteQuad};
 use sage_ui::{
     ColorRgba, DrawData, FontConfiguration, FontKey, FontLibrary, MappedImageCollection,
     TextLayoutOptions, WindowBounds,
 };
+
+/// Atlas geometry resolved for one mapped image during a background pass.
+///
+/// The retained background pass resolves mapped images before the control pass
+/// runs, but the control pass receives no [`MappedImageCollection`] of its own.
+/// Caching the resolved geometry lets authored gadget artwork reuse the exact
+/// atlas region (including `ImageRect` UVs and rotation) that the background
+/// pass already looked up for the same image name.
+#[derive(Debug, Clone)]
+pub(super) struct CachedImage {
+    /// Mounted virtual texture path.
+    pub texture: String,
+    /// Logical display size in pixels.
+    pub size: [f32; 2],
+    /// Corner UVs in TL, TR, BL, BR order, honoring `ROTATED_90_CLOCKWISE`.
+    pub uv_corners: [[f32; 2]; 4],
+}
+
+thread_local! {
+    static IMAGE_GEOMETRY: RefCell<BTreeMap<String, CachedImage>> =
+        RefCell::new(BTreeMap::new());
+}
+
+fn remember_image(image: &sage_ui::MappedImage, command: &sage_ui::ImageDrawCommand) {
+    IMAGE_GEOMETRY.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        let key = image.name.to_ascii_lowercase();
+        cache.entry(key).or_insert_with(|| CachedImage {
+            texture: command.texture.clone(),
+            size: command.size,
+            uv_corners: command.uv_corners,
+        });
+    });
+}
+
+/// Returns geometry previously resolved for a mapped image name.
+#[must_use]
+pub(super) fn cached_image(name: &str) -> Option<CachedImage> {
+    IMAGE_GEOMETRY.with(|cache| cache.borrow().get(&name.to_ascii_lowercase()).cloned())
+}
+
+/// Pushes one cached mapped image into an explicit pixel rectangle.
+///
+/// Returns `false` when the image was never resolved by a background pass, so
+/// callers can fall back to procedural visuals.
+#[allow(clippy::cast_precision_loss)]
+pub(super) fn push_cached_image(
+    batches: &mut Vec<UiSpriteBatch>,
+    image: &str,
+    position: [f32; 2],
+    size: [f32; 2],
+    opacity: f32,
+) -> Result<bool, RenderError> {
+    let Some(cached) = cached_image(image) else {
+        return Ok(false);
+    };
+    if size[0] <= 0.0 || size[1] <= 0.0 {
+        return Ok(true);
+    }
+    let alpha = opacity.clamp(0.0, 1.0);
+    batch_for_texture(batches, Some(&cached.texture)).push_with_uvs(
+        SpriteQuad {
+            position,
+            size,
+            uv_min: [cached.uv_corners[0][0], cached.uv_corners[0][1]],
+            uv_max: [cached.uv_corners[3][0], cached.uv_corners[3][1]],
+            color: [1.0, 1.0, 1.0, alpha],
+        },
+        cached.uv_corners,
+    )?;
+    Ok(true)
+}
 
 /// One contiguous set of WND sprites sharing a single texture binding.
 #[derive(Debug, Default)]
@@ -50,6 +125,7 @@ pub(super) fn push_window_draw_data(
     color[3] *= opacity.clamp(0.0, 1.0);
     if let Some(image) = mapped_image {
         let command = image.draw_command(x, y, color);
+        remember_image(image, &command);
         let texture_batch = batch_for_texture(batches, Some(&command.texture));
         texture_batch.push_with_uvs(
             SpriteQuad {
