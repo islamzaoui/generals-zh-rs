@@ -49,15 +49,20 @@ impl TransitionHandler {
     }
 
     pub(super) fn screen_fade_alpha(&self) -> f32 {
-        [
-            self.draw_secondary.as_ref(),
-            self.draw_current.as_ref(),
-            self.current.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        .map(TransitionGroupState::screen_fade_alpha)
-        .fold(0.0, f32::max)
+        self.current
+            .as_ref()
+            .map(TransitionGroupState::screen_fade_alpha)
+            .or_else(|| {
+                self.draw_current
+                    .as_ref()
+                    .map(TransitionGroupState::screen_fade_alpha)
+            })
+            .or_else(|| {
+                self.draw_secondary
+                    .as_ref()
+                    .map(TransitionGroupState::screen_fade_alpha)
+            })
+            .unwrap_or(0.0)
     }
 }
 
